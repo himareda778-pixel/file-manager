@@ -155,7 +155,7 @@ class AnalysisScreen(a: MainActivity, private val mode: String?) : Screen(a) {
                 val h = md5(f) ?: continue
                 byHash.getOrPut(h) { ArrayList() }.add(f)
             }
-            for ((_, dup) in byHash) if (dup.size > 1) out.add(dup)
+            for ((_, dup) in byHash) if (dup.size > 1) out.add(dup.sortedBy { it.lastModified() })
         }
         return out.take(30)
     }

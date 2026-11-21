@@ -5,6 +5,7 @@ import android.app.usage.StorageStatsManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.net.Uri
+import android.os.Build
 import android.os.Process
 import android.provider.Settings
 import android.view.View
@@ -33,7 +34,12 @@ class AppsScreen(a: MainActivity) : Screen(a) {
 
     private fun hasUsageAccess(): Boolean {
         val ops = act.getSystemService(AppOpsManager::class.java)
-        val mode = ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), act.packageName)
+        val mode = if (Build.VERSION.SDK_INT >= 29) {
+            ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), act.packageName)
+        } else {
+            @Suppress("DEPRECATION")
+            ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), act.packageName)
+        }
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
