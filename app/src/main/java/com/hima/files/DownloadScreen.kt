@@ -64,7 +64,7 @@ class DownloadScreen(a: MainActivity) : Screen(a) {
         reloadFolders()
         body.addView(spacer(act, 14))
 
-        val start = btn(act, "ابدأ التنزيل", true, C.green)
+        val start = btn(act, "ابدأ التنزيل", true, C.brand)
         start.setOnClickListener { startDownload() }
         body.addView(start, lp(-1, -2))
         body.addView(spacer(act, 12))
@@ -81,10 +81,10 @@ class DownloadScreen(a: MainActivity) : Screen(a) {
         folderList.removeAllViews()
         val dirs = storageRoot().listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.sortedBy { it.name.lowercase() } ?: emptyList()
         for (d in dirs) {
-            val rowC = card(act, pad = 12, bgColor = if (d == selectedDir) C.greenSoft else C.card)
+            val rowC = card(act, pad = 12, bgColor = if (d == selectedDir) C.brandSoft else C.card)
             val r = row(act)
             r.addView(tv(act, d.name, 15f, C.ink, d == selectedDir), lp(0, -2).apply { weight = 1f })
-            if (d == selectedDir) r.addView(tv(act, "✓", 16f, C.green, true))
+            if (d == selectedDir) r.addView(tv(act, "✓", 16f, C.brand, true))
             rowC.addView(r)
             rowC.setOnClickListener { selectedDir = d; reloadFolders() }
             folderList.addView(rowC)

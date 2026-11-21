@@ -36,6 +36,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ThemeManager.applySaved(this)
         handleShare(intent)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
@@ -52,7 +53,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dpf(8), 0, dpf(8), 0)
         }
         titleView = tv(this, "", 20f, C.ink, true)
-        val badge = chip(this, "١٫٠", C.amber, C.amberSoft)
+        val badge = chip(this, "١٫١", C.amber, C.amberSoft)
         top.addView(backBtn, lp(-2, -2))
         top.addView(titleView, lp(0, -2).apply { weight = 1f; marginStart = dpf(4) })
         top.addView(badge, lp(-2, -2))
@@ -62,7 +63,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(container, lp(-1, 0).apply { weight = 1f })
 
         navBar = row(this).apply {
-            setBackgroundColor(android.graphics.Color.WHITE)
+            setBackgroundColor(C.card)
             setPadding(0, dpf(6), 0, dpf(6))
             elevation = dpf(8).toFloat()
         }
@@ -96,7 +97,7 @@ class MainActivity : AppCompatActivity() {
         for (i in 0 until navBar.childCount) {
             val c = navBar.getChildAt(i) as TextView
             val active = c.tag == id
-            c.setTextColor(if (active) C.green else C.sub)
+            c.setTextColor(if (active) C.brand else C.sub)
             c.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         }
     }
@@ -158,6 +159,7 @@ class MainActivity : AppCompatActivity() {
         "appdetail" -> AppDetailScreen(this, arg ?: "")
         "analysis" -> AnalysisScreen(this, arg)
         "about" -> AboutScreen(this)
+        "settings" -> SettingsScreen(this)
         else -> HomeScreen(this)
     }
 

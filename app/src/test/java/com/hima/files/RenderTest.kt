@@ -123,6 +123,24 @@ class RenderTest {
         capture(act.window.decorView.rootView, "06-analysis-dupes")
     }
 
+    @Test fun renderSettingsThemes() {
+        val act = activity()
+        act.show("settings", null, replace = true)
+        capture(act.window.decorView.rootView, "08-settings-themes", wrapHeight = true)
+    }
+
+    @Test fun renderHomeDarkTheme() {
+        // user picked obsidian_sky before launch; activity applies it on create
+        RuntimeEnvironment.getApplication()
+            .getSharedPreferences("fm_settings", 0).edit().putString("theme_id", "obsidian_sky").commit()
+        val act = activity()
+        capture(act.window.decorView.rootView, "09-home-obsidian")
+        // restore original palette for any later tests in this JVM
+        RuntimeEnvironment.getApplication()
+            .getSharedPreferences("fm_settings", 0).edit().clear().commit()
+        ThemeManager.applyPalette(null)
+    }
+
     @Test fun deleteDialogCancelKeepsFile_confirmDeletes() {
         val act = activity()
         val root = Environment.getExternalStorageDirectory()

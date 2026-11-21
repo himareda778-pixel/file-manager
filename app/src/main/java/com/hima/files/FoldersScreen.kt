@@ -17,7 +17,7 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
     var path: String = startPath ?: storageRootPath()
     private val body = col(act, act.dpf(16))
     private val scroll = ScrollView(act)
-    private val crumbs = tv(act, "", 13f, C.green)
+    private val crumbs = tv(act, "", 13f, C.brand)
 
     init {
         scroll.addView(body)

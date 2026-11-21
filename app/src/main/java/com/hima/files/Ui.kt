@@ -16,10 +16,17 @@ import com.google.android.material.card.MaterialCardView
 import java.util.Locale
 
 object C {
-    val bg = Color.parseColor("#F7F7F5")
-    val card = Color.WHITE
-    val ink = Color.parseColor("#1F2937")
-    val sub = Color.parseColor("#6B7280")
+    // Themable: overwritten by ThemeManager before any screen is built.
+    // Defaults below are the app's original palette (used until the user picks a theme).
+    var bg = Color.parseColor("#F7F7F5")
+    var card = Color.WHITE
+    var ink = Color.parseColor("#1F2937")
+    var sub = Color.parseColor("#6B7280")
+    var line = Color.parseColor("#E5E2DC")
+    var track = Color.parseColor("#EAE8E3")
+    var brand = Color.parseColor("#0E7A6D")
+    var brandSoft = Color.parseColor("#DBF0E8")
+    // Semantic accents, constant across themes:
     val amber = Color.parseColor("#B45309")
     val amberSoft = Color.parseColor("#FDE8CF")
     val green = Color.parseColor("#0E7A6D")
@@ -30,9 +37,19 @@ object C {
     val blueSoft = Color.parseColor("#DBE8FE")
     val purple = Color.parseColor("#7C3AED")
     val purpleSoft = Color.parseColor("#EDE9FE")
-    val line = Color.parseColor("#E5E2DC")
-    val track = Color.parseColor("#EAE8E3")
 }
+
+/** Blend [fg] over [bg] at [amount] (0..1 of fg). */
+fun blend(fg: Int, bg: Int, amount: Float): Int {
+    val a = amount.coerceIn(0f, 1f)
+    val r = (Color.red(fg) * a + Color.red(bg) * (1 - a)).toInt()
+    val g = (Color.green(fg) * a + Color.green(bg) * (1 - a)).toInt()
+    val b = (Color.blue(fg) * a + Color.blue(bg) * (1 - a)).toInt()
+    return Color.rgb(r, g, b)
+}
+
+fun luminance(c: Int): Double =
+    0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)
 
 fun ViewGroup.dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
 fun Context.dpf(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
@@ -97,8 +114,11 @@ fun btn(ctx: Context, text: String, filled: Boolean = true, color: Int = C.ink):
     MaterialButton(ctx).apply {
         this.text = text
         cornerRadius = ctx.dpf(10)
-        if (filled) { setBackgroundColor(color); setTextColor(Color.WHITE) }
-        else {
+        if (filled) {
+            setBackgroundColor(color)
+            // readable label on any brand color, light or dark
+            setTextColor(if (luminance(color) > 150) Color.parseColor("#1F2937") else Color.WHITE)
+        } else {
             setBackgroundColor(Color.TRANSPARENT); setTextColor(color)
             strokeWidth = ctx.dpf(1); strokeColor = android.content.res.ColorStateList.valueOf(C.line)
         }
@@ -115,6 +135,7 @@ fun chip(ctx: Context, text: String, fg: Int, bgColor: Int): TextView =
     }
 
 fun spacer(ctx: Context, h: Int): View = View(ctx).apply { layoutParams = lp(1, ctx.dpf(h)) }
+fun spacerH(ctx: Context, w: Int): View = View(ctx).apply { layoutParams = lp(ctx.dpf(w), 1) }
 
 fun progress(ctx: Context): ProgressBar =
     ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
