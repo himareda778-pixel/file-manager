@@ -220,4 +220,27 @@ class RenderTest {
         assertEquals("home screen must be the single remaining screen", 1, container.childCount)
         assertEquals("مدير الملفات", currentScreen(act).title)
     }
+
+    @Test fun renderCategoryShowMore() {
+        val root = Environment.getExternalStorageDirectory()
+        val bulk = File(root, "bulk-fixture")
+        bulk.mkdirs()
+        for (i in 1..12) File(bulk, "img-%03d.jpg".format(i)).writeBytes(ByteArray(64))
+        CategoriesScreen.fixtureRoot = bulk
+        try {
+            val act = activity()
+            act.show("categories", "images", replace = true); pump()
+            // small page size so the continuation button fits the capture
+            val scr = currentScreen(act) as CategoriesScreen
+            val shownF = CategoriesScreen::class.java.getDeclaredField("shown").apply { isAccessible = true }
+            shownF.setInt(scr, 5)
+            val showF = CategoriesScreen::class.java.getDeclaredMethod("showResults", String::class.java).apply { isAccessible = true }
+            showF.invoke(scr, "images")
+            pump()
+            capture(act.window.decorView.rootView, "14-categories-show-more")
+        } finally {
+            CategoriesScreen.fixtureRoot = null
+            bulk.deleteRecursively()
+        }
+    }
 }
