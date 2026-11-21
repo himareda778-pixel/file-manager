@@ -25,7 +25,7 @@ import java.io.FileOutputStream
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "xxhdpi")
 class RenderTest {
 
     private val outDir = File("/downloads/fm-render")
@@ -51,15 +51,28 @@ class RenderTest {
     }
 
     private fun capture(v: View, name: String, wrapHeight: Boolean = false) {
+        if (wrapHeight) { pump() }
+        if (wrapHeight && v.width > 0 && v.height > 0) {
+            val bmp0 = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+            v.draw(Canvas(bmp0))
+            FileOutputStream(File(outDir, "$name.png")).use { bmp0.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            return
+        }
         val w = 1080; val h = 2200
         v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
                   View.MeasureSpec.makeMeasureSpec(h, if (wrapHeight) View.MeasureSpec.AT_MOST else View.MeasureSpec.EXACTLY))
         val hh = if (wrapHeight) v.measuredHeight else h
+        if (wrapHeight) dumpTree(v, "POST ")
         v.layout(0, 0, w, hh)
         val bmp = Bitmap.createBitmap(w, hh, Bitmap.Config.ARGB_8888)
         v.draw(Canvas(bmp))
         FileOutputStream(File(outDir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         if (!wrapHeight) assertTrue("blank render: $name", File(outDir, "$name.png").length() > 20000)
+    }
+
+    private fun dumpTree(v: View, indent: String = "") {
+        println("DUMP " + indent + v.javaClass.simpleName + " vis=" + v.visibility + " " + v.measuredWidth + "x" + v.measuredHeight)
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) dumpTree(v.getChildAt(i), indent + "  ")
     }
 
     private fun pump() {
@@ -123,7 +136,8 @@ class RenderTest {
         m.invoke(screen, victim)
         val dlg = ShadowDialog.getLatestDialog() as? androidx.appcompat.app.AlertDialog
         assertNotNull(dlg)
-        capture(dlg!!.window!!.decorView, "07-delete-confirm", wrapHeight = true)
+        dumpTree(dlg!!.window!!.decorView)
+        capture(dlg.window!!.decorView, "07-delete-confirm", wrapHeight = true)
         dlg.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
         pump()
         assertTrue("cancel must leave file untouched", victim.exists())

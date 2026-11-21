@@ -107,11 +107,11 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
             .setPositiveButton("إضافة") { _, _ ->
                 val name = input.text.toString().trim()
                 if (name.isNotEmpty()) {
-                    val nf = File(path, name)
-                    if (nf.mkdirs() || nf.exists()) {
+                    val (nf, err) = FileOps.createFolder(File(path), name)
+                    if (nf != null) {
                         Toast.makeText(act, "اتعمل «$name»", Toast.LENGTH_SHORT).show()
                         reload()
-                    } else Toast.makeText(act, "مقدرتش أعمل الفولدر", Toast.LENGTH_SHORT).show()
+                    } else Toast.makeText(act, err ?: "مقدرتش أعمل الفولدر", Toast.LENGTH_SHORT).show()
                 }
             }
             .setNegativeButton("إلغاء", null)

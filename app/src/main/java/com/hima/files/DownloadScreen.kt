@@ -41,7 +41,7 @@ class DownloadScreen(a: MainActivity) : Screen(a) {
 
     private fun build() {
         body.removeAllViews()
-        body.addView(tv(act, "وهو بينزّل فيه مباشرة.", 14f, C.sub))
+        body.addView(tv(act, "حط الرابط واختار الفولدر، والملف بينزّل فيه مباشرة.", 14f, C.sub))
         body.addView(spacer(act, 12))
 
         body.addView(tv(act, "رابط الملف", 14f, C.ink, true))
@@ -103,8 +103,9 @@ class DownloadScreen(a: MainActivity) : Screen(a) {
                 .setPositiveButton("إضافة") { _, _ ->
                     val n = input.text.toString().trim()
                     if (n.isNotEmpty()) {
-                        val nf = File(storageRoot(), n)
-                        if (nf.mkdirs() || nf.exists()) { selectedDir = nf; reloadFolders() }
+                        val (nf, err) = FileOps.createFolder(storageRoot(), n)
+                        if (nf != null) { selectedDir = nf; reloadFolders() }
+                        else Toast.makeText(act, err ?: "مقدرتش أعمل الفولدر", Toast.LENGTH_SHORT).show()
                     }
                 }
                 .setNegativeButton("إلغاء", null)
@@ -121,6 +122,7 @@ class DownloadScreen(a: MainActivity) : Screen(a) {
             return
         }
         downloading = true
+        cancelRequested = false
         statusArea.removeAllViews()
         val pCard = card(act)
         val pv = col(act)
@@ -130,6 +132,10 @@ class DownloadScreen(a: MainActivity) : Screen(a) {
         pv.addView(spacer(act, 8))
         pv.addView(bar, lp(-1, -2))
         pCard.addView(pv)
+        val cancelBtn = btn(act, "إلغاء التنزيل", false, C.red)
+        cancelBtn.setOnClickListener { cancelRequested = true }
+        pv.addView(spacer(act, 8))
+        pv.addView(cancelBtn, lp(-2, -2))
         statusArea.addView(pCard)
 
         CoroutineScope(Dispatchers.Main).launch {
@@ -159,51 +165,16 @@ class DownloadScreen(a: MainActivity) : Screen(a) {
         }
     }
 
+    @Volatile private var cancelRequested = false
+
     private fun doDownload(url: String, bar: ProgressBar, label: android.widget.TextView): Pair<Boolean, String> {
-        return try {
-            var conn = URL(url).openConnection() as HttpURLConnection
-            conn.instanceFollowRedirects = true
-            conn.connectTimeout = 15000
-            conn.readTimeout = 30000
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) FileManager/1.0")
-            conn.connect()
-            val code = conn.responseCode
-            if (code in 300..399) {
-                val loc = conn.getHeaderField("Location") ?: return false to "تحويل بدون وجهة"
-                conn = URL(URL(url), loc).openConnection() as HttpURLConnection
-                conn.connect()
+        val r = FileOps.download(url, selectedDir, progress = { done, total ->
+            if (total > 0) {
+                val pct = (done * 100 / total).toInt()
+                CoroutineScope(Dispatchers.Main).launch { bar.progress = pct; label.text = "بينزّل… " + ar("$pct") + "٪" }
             }
-            if (conn.responseCode !in 200..299) return false to "السيرفر رد بكود " + ar("${conn.responseCode}")
-            val total = conn.contentLengthLong
-            var name = conn.getHeaderField("Content-Disposition")?.let {
-                Regex("filename=\"?([^\";]+)").find(it)?.groupValues?.get(1)
-            } ?: URL(url).path.substringAfterLast('/').ifBlank { "download.bin" }
-            name = name.substringBefore('?')
-            val out = File(selectedDir, name)
-            var final = out
-            var i = 1
-            while (final.exists()) {
-                final = File(selectedDir, name.substringBeforeLast('.') + "-$i." + name.substringAfterLast('.', "bin"))
-                i++
-            }
-            conn.inputStream.use { inp ->
-                FileOutputStream(final).use { fos ->
-                    val buf = ByteArray(65536)
-                    var read: Int
-                    var done = 0L
-                    while (inp.read(buf).also { read = it } != -1) {
-                        fos.write(buf, 0, read)
-                        done += read
-                        if (total > 0) {
-                            val pct = (done * 100 / total).toInt()
-                            CoroutineScope(Dispatchers.Main).launch { bar.progress = pct; label.text = "بينزّل… " + ar("$pct") + "٪" }
-                        }
-                    }
-                }
-            }
-            true to (final.name + " · " + fmtSize(final.length()))
-        } catch (e: Exception) {
-            false to (e.message ?: "خطأ غير معروف")
-        }
+        }, isCancelled = { cancelRequested })
+        return if (r.ok) true to (r.file!!.name + " · " + fmtSize(r.file.length()))
+        else false to r.message
     }
 }

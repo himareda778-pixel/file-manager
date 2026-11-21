@@ -53,15 +53,14 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     }
 
     private fun moveLatest(f: File, folderName: String) {
-        val dest = File(storageRoot(), folderName)
-        if (!dest.exists()) dest.mkdirs()
-        val ok = f.renameTo(File(dest, f.name))
+        val (dest, derr) = FileOps.createFolder(storageRoot(), folderName)
+        val (ok, merr) = if (dest != null) FileOps.move(f, dest) else false to derr
         act.runOnUiThread {
             body.removeAllViews()
             val done = card(act, bgColor = C.greenSoft)
             val v = col(act)
             v.addView(tv(act, "✓", 22f, C.green, true))
-            v.addView(tv(act, if (ok) "انتقل بنجاح — الملف بقى في «$folderName»." else "مقدرتش أنقل الملف.", 15f, C.green, true))
+            v.addView(tv(act, if (ok) "انتقل بنجاح — الملف بقى في «$folderName»." else (merr ?: "مقدرتش أنقل الملف."), 15f, C.green, true))
             if (ok) {
                 v.addView(spacer(act, 8))
                 val open = btn(act, "افتح الفولدر", false, C.green)

@@ -30,9 +30,17 @@ object FileOps {
         if (!src.exists()) return false to "الملف مش موجود"
         if (!destDir.isDirectory) return false to "الوجهة مش فولدر"
         val dest = File(destDir, src.name)
-        if (dest.exists()) return false to "فيه ملف بنفس الاسم في «${destDir.name}»"
         if (src.canonicalPath == dest.canonicalPath) return false to "نفس المكان"
-        return if (src.renameTo(dest)) true to null else false to "النقل فشل"
+        // atomic no-replace: the filesystem itself refuses an existing destination,
+        // so a same-name file appearing after any check can never be overwritten
+        return try {
+            Files.move(src.toPath(), dest.toPath())
+            true to null
+        } catch (e: java.nio.file.FileAlreadyExistsException) {
+            false to "فيه ملف بنفس الاسم في «${destDir.name}»"
+        } catch (e: Exception) {
+            false to "النقل فشل"
+        }
     }
 
     /**
@@ -131,5 +139,133 @@ object FileOps {
         }
         if (!survivor.exists()) notes.add("WARNING: survivor missing after deletion")
         return DupeDeleteResult(deleted, skipped, survivor, notes)
+    }
+/** Create [name] inside [parent]; success when created or already an existing folder. */
+    fun createFolder(parent: File, name: String): Pair<File?, String?> {
+        val n = name.trim()
+        if (n.isEmpty()) return null to "اكتب اسم الفولدر"
+        if (n.contains('/') || n.contains('\\') || n == "." || n == "..") return null to "اسم غير صالح"
+        val f = File(parent, n)
+        if (f.exists()) return (if (f.isDirectory) f else null) to (if (f.isDirectory) null else "فيه ملف بنفس الاسم")
+        return if (f.mkdirs()) f to null else null to "مقدرتش أعمل الفولدر"
+    }
+
+    /**
+     * Pick a non-existing destination for [name] in [dir]: the name itself, or
+     * "name-N.ext". Never returns a path that already exists, so an existing
+     * download is never overwritten.
+     */
+    fun uniqueDestination(dir: File, name: String): File {
+        var f = File(dir, name)
+        if (!f.exists()) return f
+        val base = name.substringBeforeLast('.')
+        val ext = name.substringAfterLast('.', "")
+        var i = 1
+        while (f.exists()) {
+            f = File(dir, if (ext.isEmpty()) "$base-$i" else "$base-$i.$ext")
+            i++
+        }
+        return f
+    }
+
+    /** Strip anything that could escape the destination folder or break the filesystem. */
+    fun sanitizeDownloadName(raw: String?): String {
+        var n = (raw ?: "").substringBefore('?').trim()
+        n = n.replace(Regex("[\\\\/\\x00-\\x1f]"), "")
+        n = n.trim('.', ' ')
+        if (n.isEmpty() || n == "." || n == "..") n = "download.bin"
+        if (n.length > 100) {
+            val ext = n.substringAfterLast('.', "")
+            n = if (ext.isNotEmpty() && ext.length <= 8) n.take(95) + "." + ext else n.take(100)
+        }
+        return n
+    }
+
+    /** Resolve the download filename from Content-Disposition, else the URL path. */
+    fun downloadNameFor(contentDisposition: String?, urlPath: String): String {
+        if (contentDisposition != null) {
+            Regex("filename\\*=UTF-8''([^;]+)").find(contentDisposition)?.let {
+                return sanitizeDownloadName(java.net.URLDecoder.decode(it.groupValues[1], "UTF-8"))
+            }
+            Regex("filename=\"?([^\";]+)").find(contentDisposition)?.let {
+                return sanitizeDownloadName(it.groupValues[1])
+            }
+        }
+        return sanitizeDownloadName(urlPath.substringAfterLast('/').ifBlank { null })
+    }
+
+    data class DownloadResult(val ok: Boolean, val file: File?, val message: String, val cancelled: Boolean = false)
+
+    /**
+     * Download [urlStr] (http/https only) into [destDir]. Follows up to 5
+     * redirects, streams to a temp file, and only then moves it into its
+     * final unique name, so an error or cancellation never leaves a partial
+     * file behind and never overwrites anything.
+     */
+    fun download(
+        urlStr: String,
+        destDir: File,
+        progress: (done: Long, total: Long) -> Unit = { _, _ -> },
+        isCancelled: () -> Boolean = { false }
+    ): DownloadResult {
+        if (!urlStr.startsWith("http://") && !urlStr.startsWith("https://"))
+            return DownloadResult(false, null, "حط رابط http/https صحيح")
+        var current = urlStr
+        var temp: File? = null
+        try {
+            var conn: java.net.HttpURLConnection? = null
+            var redirects = 0
+            while (true) {
+                conn = java.net.URL(current).openConnection() as java.net.HttpURLConnection
+                conn.instanceFollowRedirects = false
+                conn.connectTimeout = 15000
+                conn.readTimeout = 30000
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) FileManager/1.0")
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    if (++redirects > 5) { conn.disconnect(); return DownloadResult(false, null, "تحويلات كتير") }
+                    val loc = conn.getHeaderField("Location")
+                        ?: run { conn.disconnect(); return DownloadResult(false, null, "تحويل بدون وجهة") }
+                    val next = java.net.URL(java.net.URL(current), loc).toString()
+                    if (!next.startsWith("http://") && !next.startsWith("https://")) {
+                        conn.disconnect(); return DownloadResult(false, null, "تحويل لبروتوكول غير مدعوم")
+                    }
+                    conn.disconnect()
+                    current = next
+                    continue
+                }
+                if (code !in 200..299) { conn.disconnect(); return DownloadResult(false, null, "السيرفر رد بكود $code") }
+                break
+            }
+            val total = conn!!.contentLengthLong
+            val name = downloadNameFor(conn.getHeaderField("Content-Disposition"), java.net.URL(current).path ?: "")
+            temp = File.createTempFile(".dl-", ".part", destDir)
+            var done = 0L
+            conn.inputStream.use { inp ->
+                java.io.FileOutputStream(temp).use { fos ->
+                    val buf = ByteArray(65536)
+                    var r: Int
+                    while (inp.read(buf).also { r = it } != -1) {
+                        if (isCancelled()) {
+                            return DownloadResult(false, null, "اتلغى", cancelled = true)
+                        }
+                        fos.write(buf, 0, r)
+                        done += r
+                        progress(done, total)
+                    }
+                }
+            }
+            if (total >= 0 && done != total) {
+                return DownloadResult(false, null, "التنزيل اتقطع قبل ما يكمل")
+            }
+            val final = uniqueDestination(destDir, name)
+            Files.move(temp.toPath(), final.toPath())
+            temp = null
+            return DownloadResult(true, final, final.name)
+        } catch (e: Exception) {
+            return DownloadResult(false, null, e.message ?: "خطأ غير معروف", cancelled = isCancelled())
+        } finally {
+            temp?.delete()
+        }
     }
 }

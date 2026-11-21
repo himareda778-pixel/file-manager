@@ -62,6 +62,7 @@ fun tv(ctx: Context, text: String, sp: Float = 15f, color: Int = C.ink, bold: Bo
         this.text = text; textSize = sp; setTextColor(color)
         if (bold) setTypeface(typeface, Typeface.BOLD)
         layoutDirection = View.LAYOUT_DIRECTION_RTL
+        textAlignment = View.TEXT_ALIGNMENT_VIEW_START
     }
 
 fun col(ctx: Context, pad: Int = 0): LinearLayout =
