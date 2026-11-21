@@ -10,7 +10,7 @@ val ksProps = Properties().apply {
 android {
   namespace = "com.hima.files"
   compileSdk = 34
-  defaultConfig { applicationId = "com.hima.files"; minSdk = 26; targetSdk = 34; versionCode = 3; versionName = "1.2" }
+  defaultConfig { applicationId = "com.hima.files"; minSdk = 26; targetSdk = 34; versionCode = 4; versionName = "1.2.1" }
   signingConfigs { create("release") {
       storeFile = file("../" + (ksProps.getProperty("storeFile") ?: "keystore/fm-release.jks"))
       storePassword = ksProps.getProperty("storePassword") ?: ""
@@ -19,6 +19,7 @@ android {
   } }
   buildTypes { release { isMinifyEnabled = false; isShrinkResources = false; signingConfig = signingConfigs.getByName("release") } }
   compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+  buildFeatures { buildConfig = true }
   kotlinOptions { jvmTarget = "17" }
   lint { checkReleaseBuilds = false; abortOnError = false }
   testOptions {

@@ -180,4 +180,44 @@ class RenderTest {
             CategoriesScreen.fixtureRoot = null
         }
     }
+
+    @Test fun renderFoldersRootAndCreateDialog() {
+        val act = activity()
+        val root = Environment.getExternalStorageDirectory()
+        act.show("folders", root.absolutePath, replace = true)
+        pump()
+        capture(act.window.decorView.rootView, "12-folders-root")
+        val screen = currentScreen(act) as FoldersScreen
+        val m = FoldersScreen::class.java.getDeclaredMethod("createFolderDialog").apply { isAccessible = true }
+        m.invoke(screen)
+        pump()
+        val dlg = ShadowDialog.getLatestDialog() as? androidx.appcompat.app.AlertDialog
+        assertNotNull("create-folder dialog must show", dlg)
+        capture(dlg!!.window!!.decorView, "13-create-folder-dialog", wrapHeight = true)
+    }
+
+    @Test fun navigationNeverStacksOverlays() {
+        val act = activity()
+        val containerF = MainActivity::class.java.getDeclaredField("container").apply { isAccessible = true }
+        val container = containerF.get(act) as android.view.ViewGroup
+        val root = Environment.getExternalStorageDirectory()
+        // repeated forward navigation: exactly one screen in the container each time
+        act.show("categories", "images"); pump()
+        assertEquals(1, container.childCount)
+        act.show("folders", File(root, "Download").absolutePath); pump()
+        assertEquals(1, container.childCount)
+        act.show("categories", "videos"); pump()
+        assertEquals(1, container.childCount)
+        act.show("folders", root.absolutePath); pump()
+        assertEquals(1, container.childCount)
+        // repeated back: still exactly one screen, and back stack unwinds to home
+        // (folders at Download consumes one back as up-navigation to root)
+        act.onBackPressed(); pump(); assertEquals(1, container.childCount)
+        act.onBackPressed(); pump(); assertEquals(1, container.childCount)
+        act.onBackPressed(); pump(); assertEquals(1, container.childCount)
+        act.onBackPressed(); pump(); assertEquals(1, container.childCount)
+        act.onBackPressed(); pump()
+        assertEquals("home screen must be the single remaining screen", 1, container.childCount)
+        assertEquals("مدير الملفات", currentScreen(act).title)
+    }
 }

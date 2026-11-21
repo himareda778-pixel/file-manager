@@ -53,7 +53,8 @@ class MainActivity : AppCompatActivity() {
             setPadding(dpf(8), 0, dpf(8), 0)
         }
         titleView = tv(this, "", 20f, C.ink, true)
-        val badge = chip(this, "١٫١", C.amber, C.amberSoft)
+        // Version badge follows BuildConfig so it can never drift from the release.
+        val badge = chip(this, ar(BuildConfig.VERSION_NAME).replace('.', '٫'), C.amber, C.amberSoft)
         top.addView(backBtn, lp(-2, -2))
         top.addView(titleView, lp(0, -2).apply { weight = 1f; marginStart = dpf(4) })
         top.addView(badge, lp(-2, -2))
@@ -64,7 +65,7 @@ class MainActivity : AppCompatActivity() {
 
         navBar = row(this).apply {
             setBackgroundColor(C.card)
-            setPadding(0, dpf(6), 0, dpf(6))
+            setPadding(dpf(6), dpf(6), dpf(6), dpf(6))
             elevation = dpf(8).toFloat()
         }
         addNavTab(navBar, "الرئيسية", "home")
@@ -84,8 +85,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun addNavTab(bar: LinearLayout, label: String, id: String) {
-        val t = tv(this, label, 12f, C.sub).apply {
+        val t = tv(this, label, 11.5f, C.sub).apply {
             gravity = android.view.Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+            maxLines = 1
             setPadding(0, dpf(6), 0, dpf(6))
             setOnClickListener { switchTab(id) }
         }

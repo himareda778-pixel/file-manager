@@ -19,12 +19,52 @@ class HomeScreen(a: MainActivity) : Screen(a) {
 
     override fun onShow() {
         body.removeAllViews()
-        buildOrganizer()
-        body.addView(spacer(act, 14))
         buildStorage()
         body.addView(spacer(act, 14))
+        buildBrowse()
+        body.addView(spacer(act, 14))
         buildTiles()
+        body.addView(spacer(act, 14))
+        buildOrganizer()
         body.addView(spacer(act, 24))
+    }
+
+    /** Device-first browsing: the real top-level directories of the storage
+     *  root, tappable into the folder browser. This is the foundation the
+     *  user asked for — the actual phone file tree, not a dashboard. */
+    private fun buildBrowse() {
+        val root = storageRoot()
+        val dirs = root.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }
+            ?.sortedBy { it.name.lowercase() } ?: emptyList()
+        val c = card(act)
+        val v = col(act)
+        val head = row(act)
+        head.gravity = android.view.Gravity.CENTER_VERTICAL
+        head.addView(tv(act, "تصفح الجهاز", 16f, C.ink, true), lp(0, -2).apply { weight = 1f })
+        val all = tv(act, "كل الملفات", 13f, C.brand, true)
+        all.setOnClickListener { act.show("folders", storageRootPath()) }
+        head.addView(all, lp(-2, -2))
+        v.addView(head)
+        v.addView(spacer(act, 8))
+        if (dirs.isEmpty()) {
+            v.addView(tv(act, "مفيش فولدرات ظاهرة — راجع صلاحية الوصول لكل الملفات من إعدادات النظام", 13f, C.sub))
+        }
+        for (d in dirs.take(8)) {
+            val r = row(act)
+            r.gravity = android.view.Gravity.CENTER_VERTICAL
+            r.addView(tv(act, "▣", 16f, C.amber, true))
+            val tt = col(act)
+            tt.addView(tv(act, d.name, 14f, C.ink, true))
+            val n = d.listFiles()?.size ?: 0
+            tt.addView(tv(act, ar("$n") + " عنصر", 11f, C.sub))
+            r.addView(tt, lp(0, -2).apply { weight = 1f; marginStart = act.dpf(10) })
+            r.addView(tv(act, "‹", 18f, C.sub))
+            r.setOnClickListener { act.show("folders", d.absolutePath) }
+            v.addView(r, lp(-1, -2))
+            v.addView(spacer(act, 6))
+        }
+        c.addView(v)
+        body.addView(c)
     }
 
     private fun buildOrganizer() {
@@ -162,7 +202,11 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             t.setPadding(0, act.dpf(16), 0, act.dpf(16))
             val ic = tv(act, "◉", 22f, color)
             t.addView(ic)
-            t.addView(tv(act, name, 13f, C.ink, true))
+            val label = tv(act, name, 13f, C.ink, true).apply {
+                gravity = android.view.Gravity.CENTER
+                textAlignment = android.view.View.TEXT_ALIGNMENT_CENTER
+            }
+            t.addView(label)
             val tc = card(act, pad = 0)
             tc.addView(t)
             tc.setOnClickListener {
