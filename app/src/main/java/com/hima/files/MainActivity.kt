@@ -255,7 +255,6 @@ class MainActivity : AppCompatActivity() {
         "home" -> HomeScreen(this)
         "folders" -> FoldersScreen(this, arg)
         "categories" -> CategoriesScreen(this, arg)
-        "recent" -> RecentScreen(this)
         "picker" -> FolderPickerScreen(this, arg)
         "viewer_image" -> ImageViewerScreen(this, arg)
         "viewer_audio" -> AudioPlayerScreen(this, arg)

@@ -109,19 +109,30 @@ class DownloadTest {
         assertArrayEquals(payload, r.file.readBytes())
     }
 
-    @Test fun cookieSentOnlyToItsOwnHost() {
+    @Test fun cookieSentOnlyToItsExactOrigin() {
         val payload = "X".toByteArray()
         server.route("/f", MiniHttp.Route(200, payload))
-        // same host as the download URL: cookie attached
+        val origin = "http://127.0.0.1:${server.port}"
+        // same exact origin (scheme+host+port): cookie attached
         server.lastCookie = null
-        val r1 = FileOps.download("$base/f", tmp.root, cookieForHost = "127.0.0.1" to "session=abc123")
+        val r1 = FileOps.download("$base/f", tmp.root, cookieForOrigin = origin to "session=abc123")
         assertTrue(r1.message, r1.ok)
         assertEquals("session=abc123", server.lastCookie)
-        // different host string: cookie must NOT be attached (no cross-origin leak)
+        // different host: no attach
         server.lastCookie = null
-        val r2 = FileOps.download("$base/f", tmp.root, cookieForHost = "example.com" to "session=abc123")
+        val r2 = FileOps.download("$base/f", tmp.root, cookieForOrigin = "http://example.com:80" to "session=abc123")
         assertTrue(r2.message, r2.ok)
         assertNull("cookie must not leak to a different host", server.lastCookie)
+        // same host+port but different scheme (HTTPS→HTTP downgrade): no attach
+        server.lastCookie = null
+        val r3 = FileOps.download("$base/f", tmp.root, cookieForOrigin = "https://127.0.0.1:${server.port}" to "session=abc123")
+        assertTrue(r3.message, r3.ok)
+        assertNull("cookie must not survive a scheme downgrade", server.lastCookie)
+        // same host+scheme but different port: no attach
+        server.lastCookie = null
+        val r4 = FileOps.download("$base/f", tmp.root, cookieForOrigin = "http://127.0.0.1:${server.port + 1}" to "session=abc123")
+        assertTrue(r4.message, r4.ok)
+        assertNull("cookie must not leak across ports", server.lastCookie)
     }
 
     @Test fun cookieDroppedOnCrossHostRedirect() {
@@ -135,9 +146,9 @@ class DownloadTest {
             other.route("/final", MiniHttp.Route(200, payload))
             server.lastCookie = null
             other.lastCookie = null
-            val r = FileOps.download("$base/redir", tmp.root, cookieForHost = "127.0.0.1" to "session=abc123")
+            val r = FileOps.download("$base/redir", tmp.root, cookieForOrigin = "http://127.0.0.1:${server.port}" to "session=abc123")
             assertTrue(r.message, r.ok)
-            assertEquals("session=abc123", server.lastCookie) // attached on its own host
+            assertEquals("session=abc123", server.lastCookie) // attached on its own origin
             assertNull("cookie must not follow a cross-host redirect", other.lastCookie)
         } finally {
             other.close()

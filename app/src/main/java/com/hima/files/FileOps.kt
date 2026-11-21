@@ -307,6 +307,15 @@ object FileOps {
         return sanitizeDownloadName(urlPath.substringAfterLast('/').ifBlank { null })
     }
 
+    /** Exact origin triplet: scheme://host:port with the default port filled in. */
+    fun originOf(urlStr: String): String? {
+        val u = try { java.net.URL(urlStr) } catch (e: Exception) { return null }
+        val scheme = u.protocol.lowercase()
+        val host = u.host?.lowercase() ?: return null
+        val port = if (u.port != -1) u.port else u.defaultPort
+        return "$scheme://$host:$port"
+    }
+
     data class DownloadResult(val ok: Boolean, val file: File?, val message: String, val cancelled: Boolean = false)
 
     /**
@@ -319,7 +328,7 @@ object FileOps {
         urlStr: String,
         destDir: File,
         userAgent: String? = null,
-        cookieForHost: Pair<String, String>? = null,
+        cookieForOrigin: Pair<String, String>? = null,
         progress: (done: Long, total: Long) -> Unit = { _, _ -> },
         isCancelled: () -> Boolean = { false }
     ): DownloadResult {
@@ -337,12 +346,12 @@ object FileOps {
                 conn.readTimeout = 30000
                 conn.setRequestProperty("User-Agent", userAgent ?: "Mozilla/5.0 (Linux; Android) FileManager/1.0")
                 // Session cookies are attached only while the request stays on the
-                // origin they belong to; a cross-host redirect drops them (never
-                // forwarded to another site, never logged).
-                if (cookieForHost != null) {
-                    val curHost = try { java.net.URL(current).host } catch (e: Exception) { null }
-                    if (curHost != null && curHost.equals(cookieForHost.first, ignoreCase = true)) {
-                        conn.setRequestProperty("Cookie", cookieForHost.second)
+                // exact origin (scheme + host + port) they belong to. Any redirect
+                // that changes host, port, or scheme (including an HTTPS→HTTP
+                // downgrade) drops them; never forwarded, never logged.
+                if (cookieForOrigin != null) {
+                    if (originOf(current) == cookieForOrigin.first) {
+                        conn.setRequestProperty("Cookie", cookieForOrigin.second)
                     }
                 }
                 val code = conn.responseCode

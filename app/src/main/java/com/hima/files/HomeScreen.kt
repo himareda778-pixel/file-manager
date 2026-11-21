@@ -152,7 +152,6 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         val tiles = listOf(
             Tile("متصفح التنزيل", C.brand, "browser:", R.drawable.ic_download),
             Tile("التنزيلات", C.blue, "folders:$root/Download", R.drawable.ic_folder),
-            Tile("أحدث التنزيلات", C.blue, "recent:", R.drawable.ic_recent),
             Tile("الصور", C.green, "categories:images", R.drawable.ic_image),
             Tile("الفيديو", C.purple, "categories:videos", R.drawable.ic_video),
             Tile("الصوت", C.blue, "categories:audio", R.drawable.ic_audio),

@@ -200,11 +200,27 @@ class RenderTest {
         act.show("settings", null, replace = true)
         capture(act.window.decorView.rootView, "08-settings-themes", wrapHeight = true)
         // full content pass: the ScrollView's inner column, so the accessibility
-        // and about sections below the fold are pixel-verified too
+        // and about sections below the fold are pixel-verified too. Composited
+        // over the app's real background — the detached body itself is transparent.
         val screen = currentScreen(act)
         val scroll = (screen as android.view.ViewGroup).getChildAt(0) as android.widget.ScrollView
         val body = scroll.getChildAt(0)
-        capture(body, "22-settings-full", wrapHeight = true)
+        captureOverBackground(body, "22-settings-full")
+    }
+
+    /** Detached-body capture composited over the actual display background color. */
+    private fun captureOverBackground(v: View, name: String) {
+        pump()
+        val w = 1080
+        v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                  View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val h = v.measuredHeight
+        v.layout(0, 0, w, h)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(C.bg)
+        v.draw(canvas)
+        FileOutputStream(File(outDir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun renderHomeDarkTheme() {

@@ -131,7 +131,7 @@ class BrowserScreen(a: MainActivity) : Screen(a) {
         if (url.startsWith("blob:") || url.startsWith("data:")) {
             AlertDialog.Builder(act)
                 .setTitle("تحميل غير مدعوم")
-                .setMessage("الموقع ده بيولّد الملف جوه الصفحة نفسها (blob)، ودي طريقة المتصفح الداخلي مش بيقدر يمسكها. جرّب تنزله من Chrome وبعدها نظّمه من «أحدث التنزيلات».")
+                .setMessage("الموقع ده بيولّد الملف جوه الصفحة نفسها (blob)، ودي طريقة المتصفح الداخلي مش بيقدر يمسكها. جرّب تنزله من Chrome وبعدها هتلاقيه في فولدر «التنزيلات» من جوّه التطبيق.")
                 .setPositiveButton("تمام", null)
                 .show()
             return
@@ -228,15 +228,15 @@ class BrowserScreen(a: MainActivity) : Screen(a) {
         pCard.addView(pv)
         statusArea.addView(pCard)
 
-        // Session cookie for THIS origin only; FileOps drops it on any
-        // cross-host redirect, and it is never logged.
-        val host = android.net.Uri.parse(url).host
+        // Session cookie for THIS exact origin only (scheme+host+port);
+        // FileOps drops it on any cross-origin redirect, and it is never logged.
+        val origin = FileOps.originOf(url)
         val cookie = try { CookieManager.getInstance().getCookie(url) } catch (e: Exception) { null }
-        val cookieForHost = if (host != null && !cookie.isNullOrBlank()) host to cookie else null
+        val cookieForOrigin = if (origin != null && !cookie.isNullOrBlank()) origin to cookie else null
 
         CoroutineScope(Dispatchers.Main).launch {
             val result = withContext(Dispatchers.IO) {
-                FileOps.download(url, dest, userAgent = userAgent, cookieForHost = cookieForHost, progress = { done, total ->
+                FileOps.download(url, dest, userAgent = userAgent, cookieForOrigin = cookieForOrigin, progress = { done, total ->
                     if (total > 0) {
                         val pct = (done * 100 / total).toInt()
                         CoroutineScope(Dispatchers.Main).launch { bar.progress = pct; label.text = "بينزّل… " + ar("$pct") + "٪" }

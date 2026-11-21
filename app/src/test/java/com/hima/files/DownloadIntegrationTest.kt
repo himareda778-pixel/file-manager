@@ -132,6 +132,66 @@ class DownloadIntegrationTest {
         assertTrue(dl.listFiles()?.none { it.name.startsWith("report") } ?: true)
     }
 
+    @Test fun browserTapShowsFolderPickerBeforeDownloading() {
+        val fx = MiniHttp(body.toByteArray())
+        val act = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        act.show("browser", null, replace = true)
+        pump()
+        val root = screenRoot(act)
+        val web = findView(root) { it is android.webkit.WebView } as android.webkit.WebView
+        val listener = Shadows.shadowOf(web).downloadListener
+        assertNotNull("browser must register a DownloadListener", listener)
+
+        // a download tap inside the in-app browser
+        listener.onDownloadStart(fx.url, "TestUA/1.0", "attachment; filename=\"report.bin\"", "application/octet-stream", body.length.toLong())
+        pump()
+
+        // the folder picker is up and the server has NOT been contacted yet:
+        // nothing downloads before the user picks a folder
+        val dlg = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        assertNotNull("folder picker dialog must appear on download tap", dlg)
+        assertTrue(dlg.isShowing)
+        assertEquals("no request may happen before folder choice", 0, fx.served)
+
+        // pick the default Download folder
+        var start: View? = null
+        walk(dlg.window!!.decorView) { if (it is MaterialButton && it.text.toString().contains("نزّل هنا")) start = it }
+        assertNotNull("start button missing in picker", start)
+        start!!.performClick()
+
+        var done = false
+        val deadline = System.currentTimeMillis() + 15000
+        while (System.currentTimeMillis() < deadline && !done) {
+            pump(); Thread.sleep(50); pump()
+            done = statusText(root).contains("خلص")
+        }
+        assertTrue("browser download never completed: ${statusText(root).take(300)}", done)
+        val landed = File(Environment.getExternalStorageDirectory(), "Download").listFiles()?.filter { it.name == "report.bin" } ?: emptyList()
+        assertEquals(1, landed.size)
+        assertEquals(body, landed[0].readText())
+        fx.server.close()
+    }
+
+    @Test fun browserBlobDownloadGetsHonestRefusal() {
+        val act = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        act.show("browser", null, replace = true)
+        pump()
+        val root = screenRoot(act)
+        val web = findView(root) { it is android.webkit.WebView } as android.webkit.WebView
+        val listener = Shadows.shadowOf(web).downloadListener!!
+        listener.onDownloadStart("blob:https://example.com/1234", "UA", null, "application/pdf", 0)
+        pump()
+        val dlg = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        assertNotNull("blob download must get an explanation dialog", dlg)
+        var found = false
+        walk(dlg.window!!.decorView) { if (it is TextView && it.text.toString().contains("غير مدعوم")) found = true }
+        assertTrue("refusal must explain blob is unsupported", found)
+        // and it must NOT have opened the folder picker
+        var picker = false
+        walk(dlg.window!!.decorView) { if (it is MaterialButton && it.text.toString().contains("نزّل هنا")) picker = true }
+        assertFalse("blob refusal must not show the save picker", picker)
+    }
+
     @Test fun cancelButtonStopsDownloadAndLeavesNoFile() {
         val fx = MiniHttp(ByteArray(5000) { 1 }, slow = true)
         val act = Robolectric.buildActivity(MainActivity::class.java).setup().get()
