@@ -1,0 +1,119 @@
+package com.hima.files
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
+import java.util.Locale
+
+object C {
+    val bg = Color.parseColor("#F7F7F5")
+    val card = Color.WHITE
+    val ink = Color.parseColor("#1F2937")
+    val sub = Color.parseColor("#6B7280")
+    val amber = Color.parseColor("#B45309")
+    val amberSoft = Color.parseColor("#FDE8CF")
+    val green = Color.parseColor("#0E7A6D")
+    val greenSoft = Color.parseColor("#DBF0E8")
+    val red = Color.parseColor("#DC2626")
+    val redSoft = Color.parseColor("#FEE2E2")
+    val blue = Color.parseColor("#2563EB")
+    val blueSoft = Color.parseColor("#DBE8FE")
+    val purple = Color.parseColor("#7C3AED")
+    val purpleSoft = Color.parseColor("#EDE9FE")
+    val line = Color.parseColor("#E5E2DC")
+    val track = Color.parseColor("#EAE8E3")
+}
+
+fun ViewGroup.dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
+fun Context.dpf(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
+
+fun lp(w: Int, h: Int) = LinearLayout.LayoutParams(w, h)
+fun lpm(w: Int, h: Int, l: Int, t: Int, r: Int, b: Int) = LinearLayout.LayoutParams(w, h).apply { setMargins(l, t, r, b) }
+
+val arDigits = charArrayOf('٠','١','٢','٣','٤','٥','٦','٧','٨','٩')
+fun ar(s: String): String {
+    val sb = StringBuilder()
+    for (ch in s) sb.append(if (ch in '0'..'9') arDigits[ch - '0'] else if (ch == '.') '٫' else if (ch == ',') '٬' else ch)
+    return sb.toString()
+}
+
+fun fmtSize(b: Long): String {
+    if (b < 1024) return ar("$b") + " بايت"
+    val kb = b / 1024.0
+    if (kb < 1024) return ar(String.format(Locale.US, "%.0f", kb)) + " كيلو"
+    val mb = kb / 1024.0
+    if (mb < 1024) return ar(String.format(Locale.US, "%.1f", mb)) + " ميجا"
+    val gb = mb / 1024.0
+    return ar(String.format(Locale.US, "%.1f", gb)) + " جيجا"
+}
+
+fun tv(ctx: Context, text: String, sp: Float = 15f, color: Int = C.ink, bold: Boolean = false): TextView =
+    TextView(ctx).apply {
+        this.text = text; textSize = sp; setTextColor(color)
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+    }
+
+fun col(ctx: Context, pad: Int = 0): LinearLayout =
+    LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        if (pad > 0) setPadding(pad, pad, pad, pad)
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+    }
+
+fun row(ctx: Context): LinearLayout =
+    LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+    }
+
+fun card(ctx: Context, pad: Int = 16, bgColor: Int = C.card): MaterialCardView =
+    MaterialCardView(ctx).apply {
+        radius = ctx.dpf(14).toFloat()
+        cardElevation = 0f
+        setCardBackgroundColor(bgColor)
+        strokeWidth = ctx.dpf(1)
+        strokeColor = C.line
+        setContentPadding(ctx.dpf(pad), ctx.dpf(pad), ctx.dpf(pad), ctx.dpf(pad))
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+    }
+
+fun btn(ctx: Context, text: String, filled: Boolean = true, color: Int = C.ink): MaterialButton =
+    MaterialButton(ctx).apply {
+        this.text = text
+        cornerRadius = ctx.dpf(10)
+        if (filled) { setBackgroundColor(color); setTextColor(Color.WHITE) }
+        else {
+            setBackgroundColor(Color.TRANSPARENT); setTextColor(color)
+            strokeWidth = ctx.dpf(1); strokeColor = android.content.res.ColorStateList.valueOf(C.line)
+        }
+    }
+
+fun chip(ctx: Context, text: String, fg: Int, bgColor: Int): TextView =
+    TextView(ctx).apply {
+        this.text = text; textSize = 13f; setTextColor(fg)
+        setTypeface(typeface, Typeface.BOLD)
+        val d = GradientDrawable().apply { cornerRadius = ctx.dpf(14).toFloat(); setColor(bgColor) }
+        background = d
+        setPadding(ctx.dpf(12), ctx.dpf(6), ctx.dpf(12), ctx.dpf(6))
+        gravity = Gravity.CENTER
+    }
+
+fun spacer(ctx: Context, h: Int): View = View(ctx).apply { layoutParams = lp(1, ctx.dpf(h)) }
+
+fun progress(ctx: Context): ProgressBar =
+    ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
+        progressDrawable.setTint(C.amber)
+        max = 100
+    }

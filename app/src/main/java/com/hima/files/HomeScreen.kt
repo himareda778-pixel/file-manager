@@ -1,0 +1,178 @@
+package com.hima.files
+
+import android.animation.ValueAnimator
+import android.provider.MediaStore
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import java.io.File
+
+class HomeScreen(a: MainActivity) : Screen(a) {
+    override val title = "مدير الملفات"
+    private val body = col(act, act.dpf(16))
+    private val scroll = ScrollView(act)
+
+    init {
+        scroll.addView(body)
+        addView(scroll)
+    }
+
+    override fun onShow() {
+        body.removeAllViews()
+        buildOrganizer()
+        body.addView(spacer(act, 14))
+        buildStorage()
+        body.addView(spacer(act, 14))
+        buildTiles()
+        body.addView(spacer(act, 24))
+    }
+
+    private fun buildOrganizer() {
+        val dl = File("/sdcard/Download")
+        val latest = dl.listFiles()?.filter { it.isFile }?.maxByOrNull { it.lastModified() }
+        if (latest == null) return
+        val c = card(act)
+        val v = col(act)
+        v.addView(tv(act, "منظم التنزيلات", 13f, C.sub))
+        v.addView(spacer(act, 8))
+        v.addView(tv(act, latest.name, 16f, C.ink, true))
+        v.addView(tv(act, fmtSize(latest.length()) + " · في التنزيلات", 13f, C.sub))
+        v.addView(spacer(act, 10))
+        v.addView(tv(act, "تحب أنقله فين؟", 13f, C.ink))
+        v.addView(spacer(act, 8))
+        val chips = row(act)
+        val targets = listOf("صور", "فيديوهات", "مستندات", "مذاكرة")
+        for (t in targets) {
+            val ch = chip(act, t, C.blue, C.blueSoft)
+            ch.setOnClickListener { moveLatest(latest, t) }
+            chips.addView(ch, lpm(-2, -2, 0, 0, act.dpf(8), 0))
+        }
+        v.addView(chips)
+        c.addView(v)
+        body.addView(c)
+    }
+
+    private fun moveLatest(f: File, folderName: String) {
+        val dest = File("/sdcard/$folderName")
+        if (!dest.exists()) dest.mkdirs()
+        val ok = f.renameTo(File(dest, f.name))
+        act.runOnUiThread {
+            body.removeAllViews()
+            val done = card(act, bgColor = C.greenSoft)
+            val v = col(act)
+            v.addView(tv(act, "✓", 22f, C.green, true))
+            v.addView(tv(act, if (ok) "انتقل بنجاح — الملف بقى في «$folderName»." else "مقدرتش أنقل الملف.", 15f, C.green, true))
+            if (ok) {
+                v.addView(spacer(act, 8))
+                val open = btn(act, "افتح الفولدر", false, C.green)
+                open.setOnClickListener { act.show("folders", "/sdcard/$folderName") }
+                v.addView(open, lp(-2, -2))
+            }
+            done.addView(v)
+            body.addView(done)
+            body.addView(spacer(act, 14))
+            buildStorage()
+            body.addView(spacer(act, 14))
+            buildTiles()
+            body.addView(spacer(act, 24))
+        }
+    }
+
+    private fun buildStorage() {
+        val c = card(act)
+        val v = col(act)
+        val stat = android.os.StatFs("/sdcard")
+        val total = stat.totalBytes
+        val free = stat.availableBytes
+        val used = total - free
+
+        val sizes = LongArray(4) // images, video, audio, other
+        sizes[0] = querySize(MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+        sizes[1] = querySize(MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+        sizes[2] = querySize(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI)
+        var other = used - sizes[0] - sizes[1] - sizes[2]
+        if (other < 0) other = 0
+        sizes[3] = other
+
+        val head = row(act)
+        head.addView(tv(act, ar(String.format("%.1f", used / 1073741824.0)) + " من " + ar(String.format("%.0f", total / 1073741824.0)) + " جيجا", 20f, C.ink, true), lp(0, -2).apply { weight = 1f })
+        head.addView(tv(act, fmtSize(free) + " فاضي", 13f, C.sub))
+        v.addView(head)
+        v.addView(spacer(act, 10))
+
+        // segmented bar
+        val bar = row(act)
+        val segCols = intArrayOf(C.blue, C.green, C.amber, C.purple)
+        for (i in 0..3) {
+            val w = if (used > 0) sizes[i].toFloat() / used else 0f
+            if (w <= 0.005f) continue
+            val seg = View(act).apply { setBackgroundColor(segCols[i]) }
+            bar.addView(seg, lp(0, act.dpf(10)).apply { weight = w })
+        }
+        v.addView(bar, lp(-1, -2))
+        v.addView(spacer(act, 8))
+        val legend = row(act)
+        val names = arrayOf("صور", "فيديو", "صوت", "أخرى")
+        for (i in 0..3) {
+            if (sizes[i] <= 0) continue
+            legend.addView(tv(act, names[i] + " " + fmtSize(sizes[i]), 11f, C.sub), lpm(-2, -2, 0, 0, act.dpf(10), 0))
+        }
+        v.addView(legend)
+        c.addView(v)
+        body.addView(c)
+
+        // animate bar
+        c.post {
+            val anim = ValueAnimator.ofFloat(0f, 1f).setDuration(400)
+            anim.addUpdateListener { c.alpha = it.animatedValue as Float }
+            anim.start()
+        }
+    }
+
+    private fun querySize(uri: android.net.Uri): Long {
+        return try {
+            act.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.SIZE), null, null, null)?.use { cur ->
+                var s = 0L
+                while (cur.moveToNext()) s += cur.getLong(0)
+                s
+            } ?: 0L
+        } catch (e: Exception) { 0L }
+    }
+
+    private fun buildTiles() {
+        val tiles = listOf(
+            Triple("التنزيلات", C.blue, "folders:/sdcard/Download"),
+            Triple("الصور", C.green, "folders:/sdcard/صور"),
+            Triple("الفيديوهات", C.purple, "folders:/sdcard/فيديوهات"),
+            Triple("التطبيقات", C.amber, "apps:"),
+            Triple("التحليل", C.red, "analysis:"),
+            Triple("نزّل من رابط", C.blue, "download:")
+        )
+        var r: LinearLayout? = null
+        tiles.forEachIndexed { i, (name, color, route) ->
+            if (i % 3 == 0) {
+                r = row(act)
+                body.addView(r, lp(-1, -2))
+            }
+            val t = col(act)
+            t.gravity = android.view.Gravity.CENTER
+            t.setPadding(0, act.dpf(16), 0, act.dpf(16))
+            val ic = tv(act, "◉", 22f, color)
+            t.addView(ic)
+            t.addView(tv(act, name, 13f, C.ink, true))
+            val tc = card(act, pad = 0)
+            tc.addView(t)
+            tc.setOnClickListener {
+                val (screen, arg) = route.split(":", limit = 2).let { it[0] to it.getOrNull(1) }
+                when (screen) {
+                    "folders" -> {
+                        val f = File(arg!!); if (!f.exists()) f.mkdirs()
+                        act.show("folders", arg)
+                    }
+                    else -> act.show(screen)
+                }
+            }
+            r!!.addView(tc, lpm(0, -2, act.dpf(3), act.dpf(3), act.dpf(3), act.dpf(3)).apply { weight = 1f })
+        }
+    }
+}
