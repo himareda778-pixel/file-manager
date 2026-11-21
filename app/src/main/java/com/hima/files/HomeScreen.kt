@@ -8,7 +8,7 @@ import android.widget.ScrollView
 import java.io.File
 
 class HomeScreen(a: MainActivity) : Screen(a) {
-    override val title = "مدير الملفات"
+    override val title = "Malafaty"
     private val body = col(act, act.dpf(16))
     private val scroll = ScrollView(act)
 
@@ -122,7 +122,8 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         val v = col(act)
         val stat = android.os.StatFs(storageRootPath())
         val total = stat.totalBytes
-        val free = stat.availableBytes
+        val available = stat.availableBytes  // usable by apps (excludes system-reserved)
+        val free = stat.freeBytes            // raw free incl. reserved (what Android Settings shows)
         val used = total - free
 
         val sizes = LongArray(4) // images, video, audio, other
@@ -135,8 +136,12 @@ class HomeScreen(a: MainActivity) : Screen(a) {
 
         val head = row(act)
         head.addView(tv(act, ar(String.format("%.1f", used / 1073741824.0)) + " من " + ar(String.format("%.0f", total / 1073741824.0)) + " جيجا", 20f, C.ink, true), lp(0, -2).apply { weight = 1f })
-        head.addView(tv(act, fmtSize(free) + " فاضي", 13f, C.sub))
+        head.addView(tv(act, fmtSize(available) + " متاح", 13f, C.sub))
         v.addView(head)
+        v.addView(spacer(act, 4))
+        // StatFs (Android API docs): availableBytes = free and usable by apps;
+        // freeBytes = free including system-reserved blocks apps can't use.
+        v.addView(tv(act, "المتاح للتطبيقات: " + fmtSize(available) + " · الفاضي شامل محجوز النظام: " + fmtSize(free), 11f, C.sub))
         v.addView(spacer(act, 10))
 
         // segmented bar
@@ -180,19 +185,21 @@ class HomeScreen(a: MainActivity) : Screen(a) {
 
     private fun buildTiles() {
         val root = storageRootPath()
+        data class Tile(val name: String, val color: Int, val route: String, val icon: String)
         val tiles = listOf(
-            Triple("التنزيلات", C.blue, "folders:$root/Download"),
-            Triple("الصور", C.green, "categories:images"),
-            Triple("الفيديو", C.purple, "categories:videos"),
-            Triple("الصوت", C.blue, "categories:audio"),
-            Triple("المستندات", C.amber, "categories:docs"),
-            Triple("أرشيف و APK", C.red, "categories:archives"),
-            Triple("كل الملفات", C.brand, "folders:$root"),
-            Triple("التطبيقات", C.amber, "apps:"),
-            Triple("التحليل", C.red, "analysis:")
+            Tile("التنزيلات", C.blue, "folders:$root/Download", "⬇"),
+            Tile("أحدث التنزيلات", C.blue, "recent:", "◷"),
+            Tile("الصور", C.green, "categories:images", "▦"),
+            Tile("الفيديو", C.purple, "categories:videos", "▶"),
+            Tile("الصوت", C.blue, "categories:audio", "♪"),
+            Tile("المستندات", C.amber, "categories:docs", "▤"),
+            Tile("أرشيف و APK", C.red, "categories:archives", "▥"),
+            Tile("كل الملفات", C.brand, "folders:$root", "◫"),
+            Tile("التطبيقات", C.amber, "apps:", "▢"),
+            Tile("التحليل", C.red, "analysis:", "◔")
         )
         var r: LinearLayout? = null
-        tiles.forEachIndexed { i, (name, color, route) ->
+        tiles.forEachIndexed { i, tile ->
             if (i % 3 == 0) {
                 r = row(act)
                 body.addView(r, lp(-1, -2))
@@ -200,9 +207,9 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             val t = col(act)
             t.gravity = android.view.Gravity.CENTER
             t.setPadding(0, act.dpf(16), 0, act.dpf(16))
-            val ic = tv(act, "◉", 22f, color)
+            val ic = tv(act, tile.icon, 20f, tile.color)
             t.addView(ic)
-            val label = tv(act, name, 13f, C.ink, true).apply {
+            val label = tv(act, tile.name, 13f, C.ink, true).apply {
                 gravity = android.view.Gravity.CENTER
                 textAlignment = android.view.View.TEXT_ALIGNMENT_CENTER
             }
@@ -210,7 +217,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             val tc = card(act, pad = 0)
             tc.addView(t)
             tc.setOnClickListener {
-                val (screen, arg) = route.split(":", limit = 2).let { it[0] to it.getOrNull(1) }
+                val (screen, arg) = tile.route.split(":", limit = 2).let { it[0] to it.getOrNull(1) }
                 when (screen) {
                     "folders" -> {
                         val f = File(arg!!); if (!f.exists()) f.mkdirs()

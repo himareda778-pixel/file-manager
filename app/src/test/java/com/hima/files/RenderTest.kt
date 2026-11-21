@@ -218,7 +218,7 @@ class RenderTest {
         act.onBackPressed(); pump(); assertEquals(1, container.childCount)
         act.onBackPressed(); pump()
         assertEquals("home screen must be the single remaining screen", 1, container.childCount)
-        assertEquals("مدير الملفات", currentScreen(act).title)
+        assertEquals("Malafaty", currentScreen(act).title)
     }
 
     @Test fun renderCategoryShowMore() {
@@ -242,5 +242,31 @@ class RenderTest {
             CategoriesScreen.fixtureRoot = null
             bulk.deleteRecursively()
         }
+    }
+
+    @Test fun renderViewersAndPicker() {
+        val root = Environment.getExternalStorageDirectory()
+        val act = activity()
+        act.show("viewer_image", File(root, "Download/صورة.png").absolutePath, replace = true); pump()
+        capture(act.window.decorView.rootView, "15-viewer-image")
+        act.show("viewer_audio", File(root, "Download/film-old.mp4").absolutePath, replace = true); pump()
+        capture(act.window.decorView.rootView, "16-player-audio")
+        act.show("picker", File(root, "Download/تقرير.pdf").absolutePath, replace = true); pump()
+        capture(act.window.decorView.rootView, "18-picker")
+    }
+
+    @Test fun moveViaFolderPicker() {
+        val root = Environment.getExternalStorageDirectory()
+        val victim = File(root, "film-new.mp4")
+        assertTrue(victim.exists())
+        val act = activity()
+        act.show("picker", victim.absolutePath, replace = true); pump()
+        val scr = currentScreen(act) as FolderPickerScreen
+        val pathF = FolderPickerScreen::class.java.getDeclaredField("path").apply { isAccessible = true }
+        pathF.set(scr, File(root, "Download").absolutePath)
+        val m = FolderPickerScreen::class.java.getDeclaredMethod("pickHere").apply { isAccessible = true }
+        m.invoke(scr); pump()
+        assertFalse(victim.exists())
+        assertTrue(File(root, "Download/film-new.mp4").exists())
     }
 }

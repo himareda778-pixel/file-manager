@@ -11,7 +11,7 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
     <application
-        android:label="مدير الملفات"
+        android:label="Malafaty"
         android:icon="@drawable/ic_launcher"
         android:theme="@style/Theme.FM"
         android:supportsRtl="true"

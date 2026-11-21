@@ -44,7 +44,7 @@ class AboutScreen(a: MainActivity) : Screen(a) {
 
         val c3 = card(a)
         val v3 = col(a)
-        v3.addView(tv(a, "مدير الملفات", 16f, C.ink, true))
+        v3.addView(tv(a, "Malafaty", 16f, C.ink, true))
         v3.addView(tv(a, "الإصدار ١٫١", 13f, C.sub))
         v3.addView(spacer(a, 10))
         val setBtn = btn(a, "الإعدادات والثيمات", false, C.brand)

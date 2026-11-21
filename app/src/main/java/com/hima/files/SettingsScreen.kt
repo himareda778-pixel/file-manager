@@ -1,6 +1,5 @@
 package com.hima.files
 
-import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -17,40 +16,62 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
 
         body.addView(tv(a, "الثيم", 17f, C.ink, true))
         body.addView(spacer(a, 4))
-        body.addView(tv(a, "اختار من ١١ ثيم هادئ من دليلك، أو سيب الألوان الأصلية.", 13f, C.sub))
+        body.addView(tv(a, "نفس عائلات ثيمات COLTON الثمانية، فاتح أو داكن. سيب «الأصلي» لو عاجباك ألوان التطبيق الأساسية.", 13f, C.sub))
         body.addView(spacer(a, 10))
 
-        val current = ThemeManager.savedId(a)
+        val currentFamily = ThemeManager.savedFamily(a)
+        val dark = ThemeManager.isDark(a)
 
-        // entry 0: the app's original palette (no user choice)
-        body.addView(themeCard(null, "الأصلي", "ألوان التطبيق الأساسية", false,
-            intArrayOf(C.brand, C.amber, C.blue), current == null))
+        // original palette entry
+        body.addView(familyCard(null, "الأصلي", currentFamily == null))
         body.addView(spacer(a, 8))
 
-        for (t in ThemeManager.themes) {
-            body.addView(themeCard(t.id, t.nameAr, if (t.dark) "داكن" else "فاتح", t.dark,
-                intArrayOf(t.primary, t.accent, t.bgSecondary), current == t.id))
+        for ((family, name) in ThemeManager.families) {
+            body.addView(familyCard(family, name, currentFamily == family))
             body.addView(spacer(a, 8))
         }
-        body.addView(spacer(a, 24))
+
+        if (currentFamily != null) {
+            body.addView(spacer(a, 6))
+            val c = card(act, pad = 12)
+            val r = row(act)
+            r.gravity = android.view.Gravity.CENTER_VERTICAL
+            r.addView(tv(act, "الوضع", 15f, C.ink, true), lp(0, -2).apply { weight = 1f })
+            val lightBtn = btn(act, "فاتح", !dark, C.brand)
+            lightBtn.setOnClickListener { ThemeManager.select(act, currentFamily, false); act.recreate() }
+            val darkBtn = btn(act, "داكن", dark, C.brand)
+            darkBtn.setOnClickListener { ThemeManager.select(act, currentFamily, true); act.recreate() }
+            r.addView(lightBtn, lpm(-2, -2, 0, 0, act.dpf(8), 0))
+            r.addView(darkBtn, lp(-2, -2))
+            c.addView(r)
+            body.addView(c)
+        }
+        body.addView(spacer(act, 24))
     }
 
-    private fun themeCard(id: String?, name: String, mode: String, dark: Boolean, swatches: IntArray, selected: Boolean): View {
+    private fun familyCard(family: String?, name: String, selected: Boolean): View {
         val c = card(act, pad = 12, bgColor = if (selected) C.brandSoft else C.card)
         val r = row(act)
+        r.gravity = android.view.Gravity.CENTER_VERTICAL
         val texts = col(act)
         texts.addView(tv(act, name, 15f, C.ink, selected))
-        texts.addView(tv(act, if (id == null) mode else "ثيم $mode", 12f, C.sub))
+        texts.addView(tv(act, if (family == null) "ألوان التطبيق الأساسية" else "فاتح وداكن", 12f, C.sub))
         r.addView(texts, lp(0, -2).apply { weight = 1f })
-        for (s in swatches) {
-            val dot = View(act).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(s)
-                    setStroke(act.dpf(1), C.line)
+        // swatches: dark variant + light variant of the family (or brand colors for original)
+        val variants = if (family == null) emptyList()
+        else listOf(ThemeManager.variant(family, true), ThemeManager.variant(family, false))
+        if (family == null) {
+            for (s in intArrayOf(C.brand, C.amber, C.blue)) r.addView(dot(s))
+        } else {
+            for (v in variants) {
+                val sw = View(act).apply {
+                    background = ThemeManager.swatch(v).apply {
+                        cornerRadius = act.dpf(10).toFloat()
+                        setStroke(act.dpf(1), C.line)
+                    }
                 }
+                r.addView(sw, lpm(act.dpf(20), act.dpf(20), act.dpf(4), 0, 0, 0))
             }
-            r.addView(dot, lpm(act.dpf(18), act.dpf(18), act.dpf(4), 0, 0, 0))
         }
         if (selected) {
             r.addView(spacerH(act, 8))
@@ -58,9 +79,19 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         }
         c.addView(r)
         c.setOnClickListener {
-            ThemeManager.select(act, id)
+            // keep current mode when switching families; default light for a fresh pick
+            ThemeManager.select(act, family, if (family == null) false else ThemeManager.isDark(act))
             act.recreate()
         }
         return c
+    }
+
+    private fun dot(color: Int): View = View(act).apply {
+        background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(color)
+            setStroke(act.dpf(1), C.line)
+        }
+        layoutParams = lpm(act.dpf(18), act.dpf(18), act.dpf(4), 0, 0, 0)
     }
 }

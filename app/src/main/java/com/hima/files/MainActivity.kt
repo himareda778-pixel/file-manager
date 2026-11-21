@@ -40,12 +40,12 @@ class MainActivity : AppCompatActivity() {
         handleShare(intent)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
-        val root = col(this).apply { setBackgroundColor(C.bg) }
+        val root = col(this)
+        root.background = ThemeManager.rootBackground(this)
 
-        // Top bar
+        // Top bar (transparent so the themed gradient shows through)
         val top = row(this).apply {
             setPadding(dpf(16), dpf(12), dpf(16), dpf(12))
-            setBackgroundColor(C.bg)
         }
         backBtn = tv(this, "‹", 28f, C.sub, true).apply {
             visibility = View.GONE
@@ -55,9 +55,15 @@ class MainActivity : AppCompatActivity() {
         titleView = tv(this, "", 20f, C.ink, true)
         // Version badge follows BuildConfig so it can never drift from the release.
         val badge = chip(this, ar(BuildConfig.VERSION_NAME).replace('.', '٫'), C.amber, C.amberSoft)
+        // Left-side menu: settings + about
+        val menuBtn = tv(this, "☰", 22f, C.sub, true).apply {
+            setPadding(dpf(8), 0, dpf(4), 0)
+            setOnClickListener { showMainMenu() }
+        }
         top.addView(backBtn, lp(-2, -2))
         top.addView(titleView, lp(0, -2).apply { weight = 1f; marginStart = dpf(4) })
         top.addView(badge, lp(-2, -2))
+        top.addView(menuBtn, lp(-2, -2))
         root.addView(top, lp(-1, -2))
 
         container = FrameLayout(this)
@@ -72,7 +78,7 @@ class MainActivity : AppCompatActivity() {
         addNavTab(navBar, "الفولدرات", "folders")
         addNavTab(navBar, "تنزيل", "download")
         addNavTab(navBar, "التطبيقات", "apps")
-        addNavTab(navBar, "الشرح", "about")
+        addNavTab(navBar, "الإعدادات", "settings")
         root.addView(navBar, lp(-1, -2))
 
         setContentView(root)
@@ -82,6 +88,18 @@ class MainActivity : AppCompatActivity() {
         } else {
             show("home", replace = true)
         }
+    }
+
+    private fun showMainMenu() {
+        val items = arrayOf("الإعدادات", "الشرح")
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> show("settings")
+                    else -> show("about")
+                }
+            }
+            .show()
     }
 
     private fun addNavTab(bar: LinearLayout, label: String, id: String) {
@@ -137,11 +155,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun showPermissionScreen() {
         val s = object : Screen(this) {
-            override val title = "مدير الملفات"
+            override val title = "Malafaty"
         }
         val c = col(this, dpf(24))
         c.addView(spacer(this, 60))
-        c.addView(tv(this, "مدير الملفات", 26f, C.ink, true))
+        c.addView(tv(this, "Malafaty", 26f, C.ink, true))
         c.addView(spacer(this, 12))
         c.addView(tv(this, "عشان يشتغل، التطبيق محتاج صلاحية الوصول لكل الملفات على التخزين المشترك. من غيرها مش هيقدر يعرض ولا ينظم ملفاتك.", 15f, C.sub))
         c.addView(spacer(this, 20))
@@ -158,6 +176,11 @@ class MainActivity : AppCompatActivity() {
         "home" -> HomeScreen(this)
         "folders" -> FoldersScreen(this, arg)
         "categories" -> CategoriesScreen(this, arg)
+        "recent" -> RecentScreen(this)
+        "picker" -> FolderPickerScreen(this, arg)
+        "viewer_image" -> ImageViewerScreen(this, arg)
+        "viewer_audio" -> AudioPlayerScreen(this, arg)
+        "viewer_video" -> VideoPlayerScreen(this, arg)
         "download" -> DownloadScreen(this)
         "apps" -> AppsScreen(this)
         "appdetail" -> AppDetailScreen(this, arg ?: "")
@@ -193,6 +216,7 @@ class MainActivity : AppCompatActivity() {
     override fun onBackPressed() {
         val cur = stack.lastOrNull()
         if (cur != null && cur.first == "folders" && (cur.second as FoldersScreen).goUp()) return
+        if (cur != null && cur.first == "picker" && (cur.second as FolderPickerScreen).goUp()) return
         if (stack.size > 1) {
             val old = stack.removeAt(stack.size - 1)
             old.second.onLeave()

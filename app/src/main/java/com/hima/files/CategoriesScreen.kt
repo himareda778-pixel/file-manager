@@ -23,12 +23,14 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         /** Test seam: when set, scans this root instead of the device storage. */
         @Volatile var fixtureRoot: File? = null
 
+        class CatMeta(val name: String, val color: Int, val soft: Int, val glyph: String)
+
         val categories = linkedMapOf(
-            "images" to Triple("صور", C.green, C.greenSoft),
-            "videos" to Triple("فيديو", C.purple, C.purpleSoft),
-            "audio" to Triple("صوت", C.blue, C.blueSoft),
-            "docs" to Triple("مستندات", C.amber, C.amberSoft),
-            "archives" to Triple("أرشيف و APK", C.red, C.redSoft),
+            "images" to CatMeta("صور", C.green, C.greenSoft, "▦"),
+            "videos" to CatMeta("فيديو", C.purple, C.purpleSoft, "▶"),
+            "audio" to CatMeta("صوت", C.blue, C.blueSoft, "♪"),
+            "docs" to CatMeta("مستندات", C.amber, C.amberSoft, "▤"),
+            "archives" to CatMeta("أرشيف و APK", C.red, C.redSoft, "▥"),
         )
     }
 
@@ -65,9 +67,9 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         for ((key, meta) in categories) {
             val selected = key == category
             val ch = chip(
-                act, meta.first,
-                if (selected) meta.second else C.sub,
-                if (selected) meta.third else C.card,
+                act, meta.glyph + " " + meta.name,
+                if (selected) meta.color else C.sub,
+                if (selected) meta.soft else C.card,
             )
             ch.setOnClickListener {
                 if (category != key) {
@@ -115,7 +117,7 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         val total = scan.files.size
         val shownFiles = scan.files.take(shown)
         listCol.removeAllViews()
-        countView.text = "عرض " + ar("${shownFiles.size}") + " من " + ar("$total") + " · " + (categories[cat]?.first ?: "")
+        countView.text = "عرض " + ar("${shownFiles.size}") + " من " + ar("$total") + " · " + (categories[cat]?.name ?: "")
         if (scan.truncated) {
             val note = card(act, bgColor = C.amberSoft)
             val v = col(act)
@@ -147,12 +149,12 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
     }
 
     private fun fileRow(f: File, root: File): View {
-        val meta = categories[category] ?: Triple("", C.blue, C.blueSoft)
+        val meta = categories[category] ?: CatMeta("", C.blue, C.blueSoft, "◈")
         val c = card(act, pad = 12)
         val r = row(act)
-        val ic = tv(act, "◈", 18f, meta.second, true).apply {
+        val ic = tv(act, meta.glyph, 18f, meta.color, true).apply {
             background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = act.dpf(10).toFloat(); setColor(meta.third)
+                cornerRadius = act.dpf(10).toFloat(); setColor(meta.soft)
             }
             gravity = android.view.Gravity.CENTER
         }
@@ -180,6 +182,7 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
     }
 
     private fun openFile(f: File) {
+        if (act.openInAppViewer(f)) return
         try {
             val uri = FileProvider.getUriForFile(act, "com.hima.files.provider", f)
             val mime = act.contentResolver.getType(uri) ?: guessMime(f.name)

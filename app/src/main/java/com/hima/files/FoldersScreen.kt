@@ -148,6 +148,7 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
     }
 
     private fun openFile(f: File) {
+        if (act.openInAppViewer(f)) return
         try {
             val uri = FileProvider.getUriForFile(act, "com.hima.files.provider", f)
             val mime = act.contentResolver.getType(uri) ?: guessMime(f.name)
@@ -177,18 +178,13 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
         }
     }
 
+    override fun onShow() {
+        reload()
+    }
+
     private fun moveDialog(f: File) {
-        val dirs = storageRoot().listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.sortedBy { it.name } ?: emptyList()
-        val names = dirs.map { it.name }.toTypedArray()
-        AlertDialog.Builder(act)
-            .setTitle("نقل «${f.name}» إلى:")
-            .setItems(names) { _, which ->
-                val (ok, err) = FileOps.move(f, dirs[which])
-                Toast.makeText(act, if (ok) "انتقل لـ«${dirs[which].name}»" else (err ?: "النقل فشل"), Toast.LENGTH_SHORT).show()
-                reload()
-            }
-            .setNegativeButton("إلغاء", null)
-            .show()
+        // تحديد المسار: browse and pick any available folder instead of fixed choices
+        act.show("picker", f.absolutePath)
     }
 
     private fun renameDialog(f: File) {

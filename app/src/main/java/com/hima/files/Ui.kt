@@ -19,6 +19,8 @@ object C {
     // Themable: overwritten by ThemeManager before any screen is built.
     // Defaults below are the app's original palette (used until the user picks a theme).
     var bg = Color.parseColor("#F7F7F5")
+    var bgBottom = Color.parseColor("#F7F7F5")
+    var flat = true
     var card = Color.WHITE
     var ink = Color.parseColor("#1F2937")
     var sub = Color.parseColor("#6B7280")
@@ -101,6 +103,17 @@ fun row(ctx: Context): LinearLayout =
 
 fun card(ctx: Context, pad: Int = 16, bgColor: Int = C.card): MaterialCardView =
     MaterialCardView(ctx).apply {
+        // subtle delightful press feedback: gentle shrink, soft spring back
+        setOnTouchListener { v, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN ->
+                    v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).start()
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(200)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(1.4f)).start()
+            }
+            false
+        }
         radius = ctx.dpf(14).toFloat()
         cardElevation = 0f
         setCardBackgroundColor(bgColor)
