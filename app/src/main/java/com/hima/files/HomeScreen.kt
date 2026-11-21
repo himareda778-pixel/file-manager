@@ -226,6 +226,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
                     else -> act.show(screen, arg)
                 }
             }
+            tc.enterAnim((i * 45).toLong())
             r!!.addView(tc, lpm(0, -2, act.dpf(3), act.dpf(3), act.dpf(3), act.dpf(3)).apply { weight = 1f })
         }
     }

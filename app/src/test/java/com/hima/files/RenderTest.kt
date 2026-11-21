@@ -42,12 +42,20 @@ class RenderTest {
         // disposable fixture tree only, inside Robolectric's sandboxed storage
         File(root, "Download").mkdirs()
         File(root, "Download/تقرير.pdf").writeText("fixture-pdf-content")
-        File(root, "Download/صورة.png").writeBytes(ByteArray(2048) { it.toByte() })
+        copyRes("photo.png", File(root, "Download/صورة.png"))
+        copyRes("song.wav", File(root, "Download/أغنية.wav"))
         File(root, "صور").mkdirs()
         File(root, "فيديوهات").mkdirs()
+        copyRes("clip.mp4", File(root, "Download/film-old.mp4"))
+        File(root, "Download/film-old.mp4").setLastModified(1000000)
         val big = ByteArray(2 * 1024 * 1024) { (it % 251).toByte() }
-        File(root, "Download/film-old.mp4").apply { writeBytes(big); setLastModified(1000000) }
         File(root, "film-new.mp4").apply { writeBytes(big); setLastModified(2000000) }
+    }
+
+    private fun copyRes(name: String, dest: File) {
+        javaClass.classLoader!!.getResourceAsStream("fixtures/$name")!!.use { inp ->
+            dest.outputStream().use { inp.copyTo(it) }
+        }
     }
 
     private fun capture(v: View, name: String, wrapHeight: Boolean = false) {
@@ -249,10 +257,27 @@ class RenderTest {
         val act = activity()
         act.show("viewer_image", File(root, "Download/صورة.png").absolutePath, replace = true); pump()
         capture(act.window.decorView.rootView, "15-viewer-image")
-        act.show("viewer_audio", File(root, "Download/film-old.mp4").absolutePath, replace = true); pump()
+        org.robolectric.shadows.ShadowMediaPlayer.addMediaInfo(
+            org.robolectric.shadows.util.DataSource.toDataSource(File(root, "Download/أغنية.wav").absolutePath),
+            org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(3000, 0))
+        act.show("viewer_audio", File(root, "Download/أغنية.wav").absolutePath, replace = true); pump()
         capture(act.window.decorView.rootView, "16-player-audio")
+        act.show("viewer_video", File(root, "Download/film-old.mp4").absolutePath, replace = true); pump()
+        capture(act.window.decorView.rootView, "17-player-video")
         act.show("picker", File(root, "Download/تقرير.pdf").absolutePath, replace = true); pump()
         capture(act.window.decorView.rootView, "18-picker")
+    }
+
+    @Test fun renderLauncherIcon() {
+        val act = activity()
+        val d = act.resources.getDrawable(R.mipmap.ic_launcher, act.theme)
+        val bmp = Bitmap.createBitmap(432, 432, Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, 432, 432)
+        d.draw(Canvas(bmp))
+        FileOutputStream(File(outDir, "19-icon.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val colors = mutableSetOf<Int>()
+        for (x in 0 until 432 step 6) for (y in 0 until 432 step 6) colors.add(bmp.getPixel(x, y))
+        assertTrue("icon should render a real gradient, got ${colors.size} colors", colors.size > 50)
     }
 
     @Test fun moveViaFolderPicker() {

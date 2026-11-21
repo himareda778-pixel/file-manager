@@ -123,7 +123,15 @@ fun card(ctx: Context, pad: Int = 16, bgColor: Int = C.card): MaterialCardView =
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
 
-fun btn(ctx: Context, text: String, filled: Boolean = true, color: Int = C.ink): MaterialButton =
+/** Gentle staggered entrance: rise + fade in with a soft overshoot. */
+fun View.enterAnim(delayMs: Long = 0L) {
+    alpha = 0f
+    translationY = 26f
+    animate().alpha(1f).translationY(0f)
+        .setStartDelay(delayMs).setDuration(320)
+        .setInterpolator(android.view.animation.OvershootInterpolator(1.2f))
+        .start()
+}fun btn(ctx: Context, text: String, filled: Boolean = true, color: Int = C.ink): MaterialButton =
     MaterialButton(ctx).apply {
         this.text = text
         cornerRadius = ctx.dpf(10)
