@@ -19,7 +19,7 @@ class DownloadScreen(a: MainActivity) : Screen(a) {
 
     override val title = "تنزيل من رابط"
     private val body = col(act, act.dpf(16))
-    private var selectedDir: File = File("/sdcard/Download")
+    private var selectedDir: File = File(storageRoot(), "Download")
     private lateinit var urlInput: EditText
     private lateinit var folderList: LinearLayout
     private lateinit var statusArea: LinearLayout
@@ -79,7 +79,7 @@ class DownloadScreen(a: MainActivity) : Screen(a) {
 
     private fun reloadFolders() {
         folderList.removeAllViews()
-        val dirs = File("/sdcard").listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.sortedBy { it.name.lowercase() } ?: emptyList()
+        val dirs = storageRoot().listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.sortedBy { it.name.lowercase() } ?: emptyList()
         for (d in dirs) {
             val rowC = card(act, pad = 12, bgColor = if (d == selectedDir) C.greenSoft else C.card)
             val r = row(act)
@@ -103,7 +103,7 @@ class DownloadScreen(a: MainActivity) : Screen(a) {
                 .setPositiveButton("إضافة") { _, _ ->
                     val n = input.text.toString().trim()
                     if (n.isNotEmpty()) {
-                        val nf = File("/sdcard", n)
+                        val nf = File(storageRoot(), n)
                         if (nf.mkdirs() || nf.exists()) { selectedDir = nf; reloadFolders() }
                     }
                 }

@@ -1,0 +1,138 @@
+package com.hima.files
+
+import android.app.AlertDialog
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Environment
+import android.os.Looper
+import android.view.View
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowLooper
+import android.app.AppOpsManager
+import android.os.Process
+import java.io.File
+import java.io.FileOutputStream
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class RenderTest {
+
+    private val outDir = File("/downloads/fm-render")
+
+    @Before fun setUp() {
+        MainActivity.forceStorageAccessForTests = true
+        val app = RuntimeEnvironment.getApplication()
+        val ops = app.getSystemService(AppOpsManager::class.java)
+        Shadows.shadowOf(ops).setMode("android:manage_external_storage", Process.myUid(), app.packageName, AppOpsManager.MODE_ALLOWED)
+        Shadows.shadowOf(ops).setMode(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), app.packageName, AppOpsManager.MODE_ALLOWED)
+        Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        outDir.mkdirs()
+        val root = Environment.getExternalStorageDirectory()
+        // disposable fixture tree only, inside Robolectric's sandboxed storage
+        File(root, "Download").mkdirs()
+        File(root, "Download/تقرير.pdf").writeText("fixture-pdf-content")
+        File(root, "Download/صورة.png").writeBytes(ByteArray(2048) { it.toByte() })
+        File(root, "صور").mkdirs()
+        File(root, "فيديوهات").mkdirs()
+        val big = ByteArray(2 * 1024 * 1024) { (it % 251).toByte() }
+        File(root, "Download/film-old.mp4").apply { writeBytes(big); setLastModified(1000000) }
+        File(root, "film-new.mp4").apply { writeBytes(big); setLastModified(2000000) }
+    }
+
+    private fun capture(v: View, name: String, wrapHeight: Boolean = false) {
+        val w = 1080; val h = 2200
+        v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                  View.MeasureSpec.makeMeasureSpec(h, if (wrapHeight) View.MeasureSpec.AT_MOST else View.MeasureSpec.EXACTLY))
+        val hh = if (wrapHeight) v.measuredHeight else h
+        v.layout(0, 0, w, hh)
+        val bmp = Bitmap.createBitmap(w, hh, Bitmap.Config.ARGB_8888)
+        v.draw(Canvas(bmp))
+        FileOutputStream(File(outDir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        if (!wrapHeight) assertTrue("blank render: $name", File(outDir, "$name.png").length() > 20000)
+    }
+
+    private fun pump() {
+        ShadowLooper.idleMainLooper()
+    }
+
+    private fun activity(): MainActivity {
+        val act = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        pump()
+        return act
+    }
+
+    private fun currentScreen(act: MainActivity): Screen {
+        val f = MainActivity::class.java.getDeclaredField("stack").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        val stack = f.get(act) as ArrayList<Pair<String, Screen>>
+        return stack.last().second
+    }
+
+    @Test fun renderHome() {
+        val act = activity()
+        capture(act.window.decorView.rootView, "01-home")
+    }
+
+    @Test fun renderFolders() {
+        val act = activity()
+        act.show("folders", File(Environment.getExternalStorageDirectory(), "Download").absolutePath, replace = true)
+        pump()
+        capture(act.window.decorView.rootView, "02-folders")
+    }
+
+    @Test fun renderDownloadAppsAbout() {
+        val act = activity()
+        act.show("download", replace = true); pump()
+        capture(act.window.decorView.rootView, "03-download")
+        act.show("apps", replace = true); pump()
+        capture(act.window.decorView.rootView, "04-apps")
+        act.show("about", replace = true); pump()
+        capture(act.window.decorView.rootView, "05-about")
+    }
+
+    @Test fun renderAnalysisDupes() {
+        val act = activity()
+        act.show("analysis", "dupes", replace = true)
+        // scan runs on Dispatchers.IO; give it bounded time then capture
+        var tries = 0
+        while (tries++ < 50) { pump(); Thread.sleep(100) }
+        capture(act.window.decorView.rootView, "06-analysis-dupes")
+    }
+
+    @Test fun deleteDialogCancelKeepsFile_confirmDeletes() {
+        val act = activity()
+        val root = Environment.getExternalStorageDirectory()
+        val victim = File(root, "Download/تقرير.pdf")
+        assertTrue(victim.exists())
+        act.show("folders", File(root, "Download").absolutePath, replace = true)
+        pump()
+        val screen = currentScreen(act) as FoldersScreen
+        val m = FoldersScreen::class.java.getDeclaredMethod("deleteDialog", File::class.java).apply { isAccessible = true }
+
+        m.invoke(screen, victim)
+        val dlg = ShadowDialog.getLatestDialog() as? androidx.appcompat.app.AlertDialog
+        assertNotNull(dlg)
+        capture(dlg!!.window!!.decorView, "07-delete-confirm", wrapHeight = true)
+        dlg.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        pump()
+        assertTrue("cancel must leave file untouched", victim.exists())
+        assertEquals("fixture-pdf-content", victim.readText())
+
+        m.invoke(screen, victim)
+        val dlg2 = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        dlg2.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        pump()
+        assertFalse("confirm must delete", victim.exists())
+    }
+}

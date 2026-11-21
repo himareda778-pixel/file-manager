@@ -117,3 +117,6 @@ fun progress(ctx: Context): ProgressBar =
         progressDrawable.setTint(C.amber)
         max = 100
     }
+
+fun storageRoot(): java.io.File = android.os.Environment.getExternalStorageDirectory()
+fun storageRootPath(): String = storageRoot().absolutePath

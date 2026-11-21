@@ -28,6 +28,12 @@ class MainActivity : AppCompatActivity() {
     private val stack = ArrayList<Pair<String, Screen>>()
     var pendingShareUrl: String? = null
 
+    companion object {
+        // test-only seam: Robolectric's Environment.isExternalStorageManager() is not
+        // implemented; production never sets this
+        @Volatile var forceStorageAccessForTests = false
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handleShare(intent)
@@ -104,7 +110,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun hasStorageAccess(): Boolean =
-        if (android.os.Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
+        if (forceStorageAccessForTests) true
+        else if (android.os.Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
         else androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     fun requestStorageAccess() {

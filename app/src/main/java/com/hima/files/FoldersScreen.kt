@@ -14,7 +14,7 @@ import java.io.File
 class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
 
     override val title = "الفولدرات"
-    var path: String = startPath ?: "/sdcard"
+    var path: String = startPath ?: storageRootPath()
     private val body = col(act, act.dpf(16))
     private val scroll = ScrollView(act)
     private val crumbs = tv(act, "", 13f, C.green)
@@ -26,8 +26,8 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
     }
 
     fun goUp(): Boolean {
-        if (path == "/sdcard" || path == "/sdcard/") return false
-        path = File(path).parent ?: "/sdcard"
+        if (path == storageRootPath() || path == storageRootPath() + "/") return false
+        path = File(path).parent ?: storageRootPath()
         reload()
         return true
     }
@@ -57,8 +57,8 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
     }
 
     private fun crumbText(): String {
-        if (path == "/sdcard" || path == "/sdcard/") return "التخزين الداخلي"
-        val rel = path.removePrefix("/sdcard/").split("/").filter { it.isNotBlank() }
+        if (path == storageRootPath() || path == storageRootPath() + "/") return "التخزين الداخلي"
+        val rel = path.removePrefix(storageRootPath() + "/").split("/").filter { it.isNotBlank() }
         return (listOf("التخزين الداخلي") + rel).joinToString(" › ")
     }
 
@@ -178,14 +178,13 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
     }
 
     private fun moveDialog(f: File) {
-        val dirs = File("/sdcard").listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.sortedBy { it.name } ?: emptyList()
+        val dirs = storageRoot().listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.sortedBy { it.name } ?: emptyList()
         val names = dirs.map { it.name }.toTypedArray()
         AlertDialog.Builder(act)
             .setTitle("نقل «${f.name}» إلى:")
             .setItems(names) { _, which ->
-                val dest = File(dirs[which], f.name)
-                val ok = f.renameTo(dest)
-                Toast.makeText(act, if (ok) "انتقل لـ«${dirs[which].name}»" else "النقل فشل", Toast.LENGTH_SHORT).show()
+                val (ok, err) = FileOps.move(f, dirs[which])
+                Toast.makeText(act, if (ok) "انتقل لـ«${dirs[which].name}»" else (err ?: "النقل فشل"), Toast.LENGTH_SHORT).show()
                 reload()
             }
             .setNegativeButton("إلغاء", null)
@@ -200,8 +199,8 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
             .setPositiveButton("حفظ") { _, _ ->
                 val n = input.text.toString().trim()
                 if (n.isNotEmpty() && n != f.name) {
-                    val ok = f.renameTo(File(f.parent, n))
-                    Toast.makeText(act, if (ok) "اتسمّى" else "فشل", Toast.LENGTH_SHORT).show()
+                    val (ok, err) = FileOps.rename(f, n)
+                    Toast.makeText(act, if (ok) "اتسمّى" else (err ?: "فشل"), Toast.LENGTH_SHORT).show()
                     reload()
                 }
             }
@@ -214,7 +213,7 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
             .setTitle("حذف")
             .setMessage("تمسح «${f.name}»؟ مفيش تراجع بعد الحذف.")
             .setPositiveButton("امسح") { _, _ ->
-                val ok = if (f.isDirectory) f.deleteRecursively() else f.delete()
+                val ok = FileOps.delete(f)
                 Toast.makeText(act, if (ok) "اتمسح" else "المسح فشل", Toast.LENGTH_SHORT).show()
                 reload()
             }

@@ -28,7 +28,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     }
 
     private fun buildOrganizer() {
-        val dl = File("/sdcard/Download")
+        val dl = File(storageRoot(), "Download")
         val latest = dl.listFiles()?.filter { it.isFile }?.maxByOrNull { it.lastModified() }
         if (latest == null) return
         val c = card(act)
@@ -53,7 +53,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     }
 
     private fun moveLatest(f: File, folderName: String) {
-        val dest = File("/sdcard/$folderName")
+        val dest = File(storageRoot(), folderName)
         if (!dest.exists()) dest.mkdirs()
         val ok = f.renameTo(File(dest, f.name))
         act.runOnUiThread {
@@ -65,7 +65,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             if (ok) {
                 v.addView(spacer(act, 8))
                 val open = btn(act, "افتح الفولدر", false, C.green)
-                open.setOnClickListener { act.show("folders", "/sdcard/$folderName") }
+                open.setOnClickListener { act.show("folders", File(storageRoot(), folderName).absolutePath) }
                 v.addView(open, lp(-2, -2))
             }
             done.addView(v)
@@ -81,7 +81,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     private fun buildStorage() {
         val c = card(act)
         val v = col(act)
-        val stat = android.os.StatFs("/sdcard")
+        val stat = android.os.StatFs(storageRootPath())
         val total = stat.totalBytes
         val free = stat.availableBytes
         val used = total - free
@@ -141,9 +141,9 @@ class HomeScreen(a: MainActivity) : Screen(a) {
 
     private fun buildTiles() {
         val tiles = listOf(
-            Triple("التنزيلات", C.blue, "folders:/sdcard/Download"),
-            Triple("الصور", C.green, "folders:/sdcard/صور"),
-            Triple("الفيديوهات", C.purple, "folders:/sdcard/فيديوهات"),
+            Triple("التنزيلات", C.blue, "folders:" + File(storageRoot(), "Download").absolutePath),
+            Triple("الصور", C.green, "folders:" + File(storageRoot(), "صور").absolutePath),
+            Triple("الفيديوهات", C.purple, "folders:" + File(storageRoot(), "فيديوهات").absolutePath),
             Triple("التطبيقات", C.amber, "apps:"),
             Triple("التحليل", C.red, "analysis:"),
             Triple("نزّل من رابط", C.blue, "download:")

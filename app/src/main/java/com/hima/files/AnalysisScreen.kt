@@ -79,13 +79,13 @@ class AnalysisScreen(a: MainActivity, private val mode: String?) : Screen(a) {
             if (out.size >= 400) return
             val kids = d.listFiles() ?: return
             for (k in kids) {
-                val rel = k.absolutePath.removePrefix("/sdcard/")
+                val rel = k.absolutePath.removePrefix(storageRootPath() + "/")
                 if (skip.any { rel.startsWith(it) }) continue
                 if (k.isDirectory) walk(k)
                 else if (k.length() > 5L * 1024 * 1024) out.add(k)
             }
         }
-        walk(File("/sdcard"))
+        walk(storageRoot())
         return out.sortedByDescending { it.length() }.take(50)
     }
 
@@ -112,7 +112,7 @@ class AnalysisScreen(a: MainActivity, private val mode: String?) : Screen(a) {
             .setMessage("حذف " + ar("${selected.size}") + " ملف نهائيًا؟ مفيش تراجع.")
             .setPositiveButton("امسح") { _, _ ->
                 var ok = 0
-                for (p in selected) if (File(p).delete()) ok++
+                for (p in selected) if (FileOps.delete(File(p))) ok++
                 Toast.makeText(act, "اتمسح " + ar("$ok") + " ملف", Toast.LENGTH_SHORT).show()
                 selected.clear()
                 showLarge()
@@ -136,39 +136,12 @@ class AnalysisScreen(a: MainActivity, private val mode: String?) : Screen(a) {
     }
 
     private fun scanDupes(): List<List<File>> {
-        val bySize = HashMap<Long, ArrayList<File>>()
-        fun walk(d: File) {
-            val kids = d.listFiles() ?: return
-            for (k in kids) {
-                val rel = k.absolutePath.removePrefix("/sdcard/")
-                if (rel.startsWith("Android/data") || rel.startsWith("Android/obb")) continue
-                if (k.isDirectory) walk(k)
-                else if (k.length() > 1024 * 1024) bySize.getOrPut(k.length()) { ArrayList() }.add(k)
-            }
+        fun excluded(f: File): Boolean {
+            val rel = f.absolutePath.removePrefix(storageRootPath() + "/")
+            return rel.startsWith("Android/data") || rel.startsWith("Android/obb")
         }
-        walk(File("/sdcard"))
-        val out = ArrayList<List<File>>()
-        for ((_, files) in bySize) {
-            if (files.size < 2) continue
-            val byHash = HashMap<String, ArrayList<File>>()
-            for (f in files) {
-                val h = md5(f) ?: continue
-                byHash.getOrPut(h) { ArrayList() }.add(f)
-            }
-            for ((_, dup) in byHash) if (dup.size > 1) out.add(dup.sortedBy { it.lastModified() })
-        }
-        return out.take(30)
+        return FileOps.scanDupes(storageRoot(), 1024 * 1024L, exclude = ::excluded)
     }
-
-    private fun md5(f: File): String? = try {
-        val md = MessageDigest.getInstance("MD5")
-        FileInputStream(f).use { inp ->
-            val buf = ByteArray(65536)
-            var r: Int
-            while (inp.read(buf).also { r = it } != -1) md.update(buf, 0, r)
-        }
-        md.digest().joinToString("") { "%02x".format(it) }
-    } catch (e: Exception) { null }
 
     private fun dupeCard(group: List<File>): View {
         val c = card(act)
@@ -184,11 +157,11 @@ class AnalysisScreen(a: MainActivity, private val mode: String?) : Screen(a) {
                 .setTitle("تأكيد")
                 .setMessage("هيتحتفظ بأقدم نسخة ويتمسح " + ar("${group.size - 1}") + " نسخة. مفيش تراجع.")
                 .setPositiveButton("امسح الباقي") { _, _ ->
-                    var ok = 0
-                    for (f in group.drop(1)) if (f.delete()) ok++
-                    Toast.makeText(act, "اتمسح " + ar("$ok") + " نسخة", Toast.LENGTH_SHORT).show()
-                    showDupes()
-                }
+                val r = FileOps.deleteDuplicateCopies(group)
+                val msg = "اتمسح " + ar("${r.deleted}") + " نسخة" + (if (r.skipped > 0) " · اتخطّى " + ar("${r.skipped}") else "")
+                Toast.makeText(act, msg, Toast.LENGTH_SHORT).show()
+                showDupes()
+            }
                 .setNegativeButton("إلغاء", null)
                 .show()
         }
