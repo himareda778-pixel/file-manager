@@ -59,7 +59,10 @@ fun fmtSize(b: Long): String {
 
 fun tv(ctx: Context, text: String, sp: Float = 15f, color: Int = C.ink, bold: Boolean = false): TextView =
     TextView(ctx).apply {
-        this.text = text; textSize = sp; setTextColor(color)
+        // FSI..PDI bidi isolate: keeps mixed Arabic+Latin text (e.g. "تقرير.pdf")
+        // from visually reordering; the first strong character sets direction,
+        // so pure Arabic stays RTL and the name always precedes its suffix.
+        this.text = "\u2068$text\u2069"; textSize = sp; setTextColor(color)
         if (bold) setTypeface(typeface, Typeface.BOLD)
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START

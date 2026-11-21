@@ -31,21 +31,54 @@ object FileOps {
         if (!destDir.isDirectory) return false to "الوجهة مش فولدر"
         val dest = File(destDir, src.name)
         if (src.canonicalPath == dest.canonicalPath) return false to "نفس المكان"
-        // atomic no-replace: the filesystem itself refuses an existing destination,
-        // so a same-name file appearing after any check can never be overwritten
-        return try {
-            Files.move(src.toPath(), dest.toPath())
-            true to null
-        } catch (e: java.nio.file.FileAlreadyExistsException) {
-            false to "فيه ملف بنفس الاسم في «${destDir.name}»"
+        return moveNoClobber(src, dest, "فيه ملف بنفس الاسم في «${destDir.name}»")
+    }
+
+    /**
+     * Conservative no-clobber move. java.nio Files.move without
+     * REPLACE_EXISTING checks-then-renames on Linux/Android (rename(2)
+     * overwrites), so it is not a real no-clobber guarantee. Instead:
+     * 1) hard-link dest->src: link(2) fails atomically with EEXIST if dest
+     *    appears concurrently, then unlink src. Same-filesystem only.
+     * 2) if linking is unsupported (cross-filesystem, FAT/sdcardfs): copy to
+     *    dest with CREATE_NEW (O_EXCL, atomic refusal), then delete src.
+     * Any failure leaves the original in place; a partial exclusive copy is
+     * removed only while the source is still intact.
+     */
+    private fun moveNoClobber(src: File, dest: File, existsMsg: String): Pair<Boolean, String?> {
+        if (dest.exists()) return false to existsMsg
+        try {
+            Files.createLink(dest.toPath(), src.toPath())
+        } catch (e: FileAlreadyExistsException) {
+            return false to existsMsg
         } catch (e: Exception) {
-            false to "النقل فشل"
+            // hard links unsupported here: exclusive-create copy fallback
+            try {
+                Files.newOutputStream(dest.toPath(),
+                    java.nio.file.StandardOpenOption.CREATE_NEW,
+                    java.nio.file.StandardOpenOption.WRITE).use { out ->
+                    FileInputStream(src).use { it.copyTo(out) }
+                }
+            } catch (e2: FileAlreadyExistsException) {
+                return false to existsMsg
+            } catch (e2: Exception) {
+                try { if (src.exists() && dest.exists()) dest.delete() } catch (_: Exception) {}
+                return false to "النقل فشل — الأصل لسه مكانه"
+            }
+        }
+        return try {
+            Files.delete(src.toPath())
+            true to null
+        } catch (e: Exception) {
+            // both copies exist and are identical; nothing was lost
+            true to null
         }
     }
 
     /**
      * Rename [f] to [newName] inside its own folder. Refuses blank names,
      * names containing path separators, and any name that already exists.
+     * Uses the same no-clobber strategy as [move].
      */
     fun rename(f: File, newName: String): Pair<Boolean, String?> {
         val n = newName.trim()
@@ -53,8 +86,7 @@ object FileOps {
         if (n.contains('/') || n.contains('\\')) return false to "اسم غير صالح"
         val parent = f.parentFile ?: return false to "مكان غير صالح"
         val dest = File(parent, n)
-        if (dest.exists()) return false to "فيه حاجة بنفس الاسم"
-        return if (f.renameTo(dest)) true to null else false to "فشل التسمية"
+        return moveNoClobber(f, dest, "فيه حاجة بنفس الاسم")
     }
 
     /** Delete one file/folder after the caller's confirm dialog. Symlinks refused. */
@@ -259,7 +291,8 @@ object FileOps {
                 return DownloadResult(false, null, "التنزيل اتقطع قبل ما يكمل")
             }
             val final = uniqueDestination(destDir, name)
-            Files.move(temp.toPath(), final.toPath())
+            val (moved, mErr) = moveNoClobber(temp, final, "في ملف بنفس الاسم")
+            if (!moved) return DownloadResult(false, null, mErr ?: "فشل حفظ الملف")
             temp = null
             return DownloadResult(true, final, final.name)
         } catch (e: Exception) {
