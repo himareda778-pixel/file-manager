@@ -29,8 +29,6 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         buildBrowse()
         body.addView(spacer(act, 14))
         buildTiles()
-        body.addView(spacer(act, 14))
-        buildOrganizer()
         body.addView(spacer(act, 24))
     }
 
@@ -72,55 +70,8 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         body.addView(c)
     }
 
-    private fun buildOrganizer() {
-        val dl = File(storageRoot(), "Download")
-        val latest = dl.listFiles()?.filter { it.isFile && !it.name.startsWith(".") }?.maxByOrNull { it.lastModified() }
-        if (latest == null) return
-        val c = card(act)
-        val v = col(act)
-        v.addView(tv(act, "منظم التنزيلات", 13f, C.sub))
-        v.addView(spacer(act, 8))
-        v.addView(tv(act, latest.name, 16f, C.ink, true))
-        v.addView(tv(act, fmtSize(latest.length()) + " · في التنزيلات", 13f, C.sub))
-        v.addView(spacer(act, 10))
-        v.addView(tv(act, "تحب أنقله فين؟", 13f, C.ink))
-        v.addView(spacer(act, 8))
-        val chips = row(act)
-        val targets = listOf("صور", "فيديوهات", "مستندات", "مذاكرة")
-        for (t in targets) {
-            val ch = chip(act, t, C.blue, C.blueSoft)
-            ch.setOnClickListener { moveLatest(latest, t) }
-            chips.addView(ch, lpm(-2, -2, 0, 0, act.dpf(8), 0))
-        }
-        v.addView(chips)
-        c.addView(v)
-        body.addView(c)
-    }
-
-    private fun moveLatest(f: File, folderName: String) {
-        val (dest, derr) = FileOps.createFolder(storageRoot(), folderName)
-        val (ok, merr) = if (dest != null) FileOps.move(f, dest) else false to derr
-        act.runOnUiThread {
-            body.removeAllViews()
-            val done = card(act, bgColor = C.greenSoft)
-            val v = col(act)
-            v.addView(tv(act, "✓", 22f, C.green, true))
-            v.addView(tv(act, if (ok) "انتقل بنجاح — الملف بقى في «$folderName»." else (merr ?: "مقدرتش أنقل الملف."), 15f, C.green, true))
-            if (ok) {
-                v.addView(spacer(act, 8))
-                val open = btn(act, "افتح الفولدر", false, C.green)
-                open.setOnClickListener { act.show("folders", File(storageRoot(), folderName).absolutePath) }
-                v.addView(open, lp(-2, -2))
-            }
-            done.addView(v)
-            body.addView(done)
-            body.addView(spacer(act, 14))
-            buildStorage()
-            body.addView(spacer(act, 14))
-            buildTiles()
-            body.addView(spacer(act, 24))
-        }
-    }
+    // منظم التنزيلات removed per user request (2026-11-21): he moves files
+    // himself; the pre-download folder choice lives in متصفح التنزيل.
 
     private fun buildStorage() {
         val c = card(act)
@@ -199,7 +150,8 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         val root = storageRootPath()
         data class Tile(val name: String, val color: Int, val route: String, val icon: Int)
         val tiles = listOf(
-            Tile("التنزيلات", C.blue, "folders:$root/Download", R.drawable.ic_download),
+            Tile("متصفح التنزيل", C.brand, "browser:", R.drawable.ic_download),
+            Tile("التنزيلات", C.blue, "folders:$root/Download", R.drawable.ic_folder),
             Tile("أحدث التنزيلات", C.blue, "recent:", R.drawable.ic_recent),
             Tile("الصور", C.green, "categories:images", R.drawable.ic_image),
             Tile("الفيديو", C.purple, "categories:videos", R.drawable.ic_video),

@@ -318,6 +318,8 @@ object FileOps {
     fun download(
         urlStr: String,
         destDir: File,
+        userAgent: String? = null,
+        cookieForHost: Pair<String, String>? = null,
         progress: (done: Long, total: Long) -> Unit = { _, _ -> },
         isCancelled: () -> Boolean = { false }
     ): DownloadResult {
@@ -333,7 +335,16 @@ object FileOps {
                 conn.instanceFollowRedirects = false
                 conn.connectTimeout = 15000
                 conn.readTimeout = 30000
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) FileManager/1.0")
+                conn.setRequestProperty("User-Agent", userAgent ?: "Mozilla/5.0 (Linux; Android) FileManager/1.0")
+                // Session cookies are attached only while the request stays on the
+                // origin they belong to; a cross-host redirect drops them (never
+                // forwarded to another site, never logged).
+                if (cookieForHost != null) {
+                    val curHost = try { java.net.URL(current).host } catch (e: Exception) { null }
+                    if (curHost != null && curHost.equals(cookieForHost.first, ignoreCase = true)) {
+                        conn.setRequestProperty("Cookie", cookieForHost.second)
+                    }
+                }
                 val code = conn.responseCode
                 if (code in 300..399) {
                     if (++redirects > 5) { conn.disconnect(); return DownloadResult(false, null, "تحويلات كتير") }

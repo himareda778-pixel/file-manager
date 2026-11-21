@@ -100,15 +100,73 @@ class RenderTest {
         return stack.last().second
     }
 
+    private fun findText(v: View, needle: String): Boolean {
+        if (v is android.widget.TextView && v.text.toString().contains(needle)) return true
+        if (v is android.view.ViewGroup) {
+            for (i in 0 until v.childCount) if (findText(v.getChildAt(i), needle)) return true
+        }
+        return false
+    }
+
     @Test fun renderHome() {
         // deterministic nonzero storage fixture: verifies layout/units with real-looking values
         HomeScreen.statOverride = Triple(128L * 1073741824L, 43_500_000_000L, 46_800_000_000L)
         try {
             val act = activity()
-            capture(act.window.decorView.rootView, "01-home")
+            val root = act.window.decorView.rootView
+            capture(root, "01-home")
+            // user request 2026-11-21: the download organizer card is gone for good
+            assertFalse("منظم التنزيلات must not be on home anymore", findText(root, "منظم التنزيلات"))
+            // the pre-download route replaces it: browser tile present
+            assertTrue("متصفح التنزيل tile must be on home", findText(root, "متصفح التنزيل"))
         } finally {
             HomeScreen.statOverride = null
         }
+    }
+
+    @Test fun renderDrawerAndBrowser() {
+        UiPrefs.reduceMotion = true // deterministic placement, no animation mid-capture
+        try {
+            val act = activity()
+            act.openDrawer()
+            pump()
+            assertTrue(act.isDrawerOpen())
+            val root = act.window.decorView.rootView
+            assertTrue("drawer shows themes", findText(root, "الثيمات"))
+            capture(root, "20-drawer")
+            // back closes the drawer instead of leaving the screen
+            act.onBackPressed()
+            pump()
+            assertFalse("drawer must close on back", act.isDrawerOpen())
+            // in-app download browser screen
+            act.show("browser", replace = true)
+            pump()
+            capture(act.window.decorView.rootView, "21-browser")
+            assertEquals("متصفح التنزيل", currentScreen(act).title)
+        } finally {
+            UiPrefs.reduceMotion = false
+        }
+    }
+
+    @Test fun accessibilityOptionsApply() {
+        val app = RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("fm_settings", 0).edit().clear().commit()
+        UiPrefs.applySaved(app)
+        assertEquals(1f, UiPrefs.fontScale, 0.001f)
+        UiPrefs.setFontLarge(app, true)
+        assertTrue(UiPrefs.fontScale > 1.1f)
+        UiPrefs.setFontLarge(app, false)
+        val base = tv(app, "x", 10f).textSize
+        UiPrefs.setFontLarge(app, true)
+        assertTrue(tv(app, "x", 10f).textSize > base)
+        // settings screen exposes the accessibility section
+        val act = activity()
+        act.show("settings", null, replace = true)
+        pump()
+        assertTrue(findText(act.window.decorView.rootView, "إمكانية الوصول"))
+        assertTrue(findText(act.window.decorView.rootView, "الشرح وعن التطبيق"))
+        app.getSharedPreferences("fm_settings", 0).edit().clear().commit()
+        UiPrefs.applySaved(app)
     }
 
     @Test fun renderFolders() {
@@ -141,6 +199,12 @@ class RenderTest {
         val act = activity()
         act.show("settings", null, replace = true)
         capture(act.window.decorView.rootView, "08-settings-themes", wrapHeight = true)
+        // full content pass: the ScrollView's inner column, so the accessibility
+        // and about sections below the fold are pixel-verified too
+        val screen = currentScreen(act)
+        val scroll = (screen as android.view.ViewGroup).getChildAt(0) as android.widget.ScrollView
+        val body = scroll.getChildAt(0)
+        capture(body, "22-settings-full", wrapHeight = true)
     }
 
     @Test fun renderHomeDarkTheme() {

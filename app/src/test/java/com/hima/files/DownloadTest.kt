@@ -23,7 +23,12 @@ class DownloadTest {
             val lieAboutLength: Long = -1
         )
         private val routes = HashMap<String, Route>()
-        private val ss = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        private val ss = ServerSocket(0, 50, InetAddress.getByName(bindHost))
+
+        companion object {
+            /** Overridable per instance via subclassing not needed; default loopback. */
+            var bindHost: String = "127.0.0.1"
+        }
         @Volatile private var running = true
         val port: Int get() = ss.localPort
 
@@ -38,12 +43,25 @@ class DownloadTest {
 
         fun route(path: String, r: Route) { routes[path] = r }
 
+        @Volatile var lastCookie: String? = null
+        @Volatile var lastUA: String? = null
+
         private fun handle(sock: java.net.Socket) {
             try {
                 val reader = sock.getInputStream().bufferedReader()
                 val line = reader.readLine() ?: return
                 val path = line.split(" ").getOrNull(1)?.substringBefore('?') ?: return
-                while (true) { val l = reader.readLine(); if (l.isNullOrEmpty()) break }
+                while (true) {
+                    val l = reader.readLine()
+                    if (l.isNullOrEmpty()) break
+                    val i = l.indexOf(':')
+                    if (i > 0) {
+                        val k = l.substring(0, i).trim()
+                        val v = l.substring(i + 1).trim()
+                        if (k.equals("Cookie", true)) lastCookie = v
+                        if (k.equals("User-Agent", true)) lastUA = v
+                    }
+                }
                 val r = routes[path]
                 val out = sock.getOutputStream()
                 if (r == null) {
@@ -89,6 +107,50 @@ class DownloadTest {
         assertTrue(r.message, r.ok)
         assertEquals("report.pdf", r.file!!.name)
         assertArrayEquals(payload, r.file.readBytes())
+    }
+
+    @Test fun cookieSentOnlyToItsOwnHost() {
+        val payload = "X".toByteArray()
+        server.route("/f", MiniHttp.Route(200, payload))
+        // same host as the download URL: cookie attached
+        server.lastCookie = null
+        val r1 = FileOps.download("$base/f", tmp.root, cookieForHost = "127.0.0.1" to "session=abc123")
+        assertTrue(r1.message, r1.ok)
+        assertEquals("session=abc123", server.lastCookie)
+        // different host string: cookie must NOT be attached (no cross-origin leak)
+        server.lastCookie = null
+        val r2 = FileOps.download("$base/f", tmp.root, cookieForHost = "example.com" to "session=abc123")
+        assertTrue(r2.message, r2.ok)
+        assertNull("cookie must not leak to a different host", server.lastCookie)
+    }
+
+    @Test fun cookieDroppedOnCrossHostRedirect() {
+        // second server on 127.0.0.2: a different host, still local loopback
+        MiniHttp.bindHost = "127.0.0.2"
+        val other = MiniHttp()
+        MiniHttp.bindHost = "127.0.0.1"
+        try {
+            val payload = "Y".toByteArray()
+            server.route("/redir", MiniHttp.Route(302, headers = mapOf("Location" to "http://127.0.0.2:${other.port}/final")))
+            other.route("/final", MiniHttp.Route(200, payload))
+            server.lastCookie = null
+            other.lastCookie = null
+            val r = FileOps.download("$base/redir", tmp.root, cookieForHost = "127.0.0.1" to "session=abc123")
+            assertTrue(r.message, r.ok)
+            assertEquals("session=abc123", server.lastCookie) // attached on its own host
+            assertNull("cookie must not follow a cross-host redirect", other.lastCookie)
+        } finally {
+            other.close()
+        }
+    }
+
+    @Test fun customUserAgentSent() {
+        val payload = "Z".toByteArray()
+        server.route("/u", MiniHttp.Route(200, payload))
+        server.lastUA = null
+        val r = FileOps.download("$base/u", tmp.root, userAgent = "TestUA/9.9")
+        assertTrue(r.message, r.ok)
+        assertEquals("TestUA/9.9", server.lastUA)
     }
 
     @Test fun redirectChainFollowed() {

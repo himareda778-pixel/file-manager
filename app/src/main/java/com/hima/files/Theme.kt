@@ -129,4 +129,85 @@ object ThemeManager {
 
     fun swatch(t: P): GradientDrawable =
         GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, smoothColors(t.bgTop, t.bgBottom)).apply { setDither(true) }
+
+    /**
+     * Per-theme gleam (اللمعة): a diagonal sheen tinted by the theme's own
+     * accent2 color, so every theme shines with its own color, the detail
+     * the user called out from COLTON's theme cards.
+     */
+    private fun gleam(t: P?): GradientDrawable {
+        val shine = if (t == null) C.amber else t.accent2
+        val a = if (t?.dark == false) 0x55 else 0x6E
+        val col = (a shl 24) or (shine and 0x00FFFFFF)
+        return GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(col, 0x00FFFFFF, col and 0x33FFFFFF)
+        )
+    }
+
+    /**
+     * Compact theme square: gradient swatch + per-theme gleam, name under it,
+     * check mark when selected. Shared by the settings grid and the drawer panel.
+     * [family] null = the app's original palette square.
+     */
+    fun themeSquare(ctx: android.content.Context, family: String?, selected: Boolean, onPick: () -> Unit): android.view.View {
+        val d = ctx.dpf(1)
+        val wrap = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+        }
+        val dark = variant(family ?: "sea", true)
+        val light = if (family == null) null else variant(family, false)
+        // swatch square: dark variant (or original brand colors) with the gleam on top
+        val base = if (family == null)
+            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(C.brand, C.amber))
+        else swatch(dark)
+        base.cornerRadius = (14 * d).toFloat()
+        val layers = android.graphics.drawable.LayerDrawable(arrayOf(base, gleam(if (family == null) null else dark))).apply {
+            setLayerInset(1, 0, 0, 0, 0)
+        }
+        val sq = android.widget.FrameLayout(ctx).apply {
+            background = layers
+            foreground = null
+        }
+        // light-variant corner chip so each family shows both modes
+        if (light != null) {
+            // small square (not circle): the family's light variant
+            val chipD = swatch(light).apply { cornerRadius = (5 * d).toFloat(); setStroke(d, C.line) }
+            val chip = android.view.View(ctx).apply { background = chipD }
+            val clp = android.widget.FrameLayout.LayoutParams(18 * d, 18 * d).apply {
+                gravity = android.view.Gravity.BOTTOM or android.view.Gravity.LEFT
+                setMargins(6 * d, 0, 0, 6 * d)
+            }
+            sq.addView(chip, clp)
+        }
+        if (selected) {
+            val mark = tv(ctx, "✓", 16f, if (luminance(dark.bgTop) > 140) Color.parseColor("#1F2937") else Color.WHITE, true)
+            val mlp = android.widget.FrameLayout.LayoutParams(-2, -2).apply {
+                gravity = android.view.Gravity.TOP or android.view.Gravity.RIGHT
+                setMargins(0, 4 * d, 6 * d, 0)
+            }
+            sq.addView(mark, mlp)
+        }
+        val sqLp = android.widget.LinearLayout.LayoutParams(-1, 0).apply { weight = 1f }
+        wrap.addView(sq, sqLp)
+        // selected outline
+        if (selected) {
+            sq.outlineProvider = null
+            layers.setLayerInset(0, 0, 0, 0, 0)
+            sq.foreground = GradientDrawable().apply {
+                cornerRadius = (14 * d).toFloat()
+                setStroke(2 * d, C.brand)
+            }
+        }
+        val name = if (family == null) "الأصلي" else families.first { it.first == family }.second
+        val label = tv(ctx, name, 11.5f, if (selected) C.ink else C.sub, selected).apply {
+            gravity = android.view.Gravity.CENTER
+            textAlignment = android.view.View.TEXT_ALIGNMENT_CENTER
+            maxLines = 1
+        }
+        wrap.addView(label)
+        wrap.setOnClickListener { onPick() }
+        return wrap
+    }
 }

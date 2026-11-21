@@ -25,6 +25,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var titleView: TextView
     private lateinit var backBtn: TextView
     private lateinit var navBar: LinearLayout
+    private var drawerLayer: FrameLayout? = null
+    private var drawerPanel: LinearLayout? = null
     private val stack = ArrayList<Pair<String, Screen>>()
     var pendingShareUrl: String? = null
 
@@ -42,6 +44,7 @@ class MainActivity : AppCompatActivity() {
 
         val root = col(this)
         root.background = ThemeManager.rootBackground(this)
+        UiPrefs.applySaved(this)
 
         // Top bar (transparent so the themed gradient shows through)
         val top = row(this).apply {
@@ -58,7 +61,7 @@ class MainActivity : AppCompatActivity() {
         // Left-side menu: settings + about
         val menuBtn = tv(this, "☰", 22f, C.sub, true).apply {
             setPadding(dpf(8), 0, dpf(4), 0)
-            setOnClickListener { showMainMenu() }
+            setOnClickListener { openDrawer() }
         }
         top.addView(backBtn, lp(-2, -2))
         top.addView(titleView, lp(0, -2).apply { weight = 1f; marginStart = dpf(4) })
@@ -90,17 +93,93 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showMainMenu() {
-        val items = arrayOf("الإعدادات", "الشرح")
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> show("settings")
-                    else -> show("about")
-                }
+    /**
+     * Left drawer: the theme interface the user asked the ☰ button to open.
+     * Current theme on top, the compact theme squares under it. Slides in
+     * from the physical left edge; scrim tap or back closes it.
+     */
+    fun openDrawer() {
+        if (drawerLayer != null) return
+        val layer = FrameLayout(this)
+        val scrim = View(this).apply {
+            setBackgroundColor(0x99000000.toInt())
+            alpha = 0f
+            setOnClickListener { closeDrawer() }
+        }
+        layer.addView(scrim, FrameLayout.LayoutParams(-1, -1))
+
+        val panelW = (resources.displayMetrics.widthPixels * 0.82f).toInt().coerceAtMost(dpf(340))
+        val panel = col(this)
+        val panelBg = android.graphics.drawable.GradientDrawable().apply {
+            setColor(C.bg)
+            cornerRadii = floatArrayOf(0f, 0f, dpf(18).toFloat(), dpf(18).toFloat(), dpf(18).toFloat(), dpf(18).toFloat(), 0f, 0f)
+        }
+        panel.background = panelBg
+        panel.elevation = dpf(16).toFloat()
+
+        val inner = col(this, dpf(16))
+        val scroll = android.widget.ScrollView(this)
+        scroll.addView(inner)
+        panel.addView(scroll, lp(-1, -1))
+
+        inner.addView(tv(this, "الثيمات", 19f, C.ink, true))
+        inner.addView(spacer(this, 4))
+        // واجهة الثيم: the current theme, on top
+        val fam = ThemeManager.savedFamily(this)
+        val curName = fam?.let { f -> ThemeManager.families.first { it.first == f }.second + (if (ThemeManager.isDark(this)) " · داكن" else " · فاتح") } ?: "الأصلي"
+        inner.addView(tv(this, "الحالي: $curName", 13f, C.sub))
+        inner.addView(spacer(this, 12))
+        // واجهة الثيمز: every theme as a compact square with its own gleam
+        val entries = listOf<String?>(null) + ThemeManager.families.map { it.first }
+        var gridRow: LinearLayout? = null
+        entries.forEachIndexed { i, family ->
+            if (i % 2 == 0) {
+                gridRow = row(this)
+                inner.addView(gridRow, lp(-1, -2))
             }
-            .show()
+            val sq = ThemeManager.themeSquare(this, family, family == fam) {
+                ThemeManager.select(this, family, if (family == null) false else ThemeManager.isDark(this))
+                recreate()
+            }
+            gridRow!!.addView(sq, lpm(0, dpf(96), dpf(4), dpf(4), dpf(4), dpf(4)).apply { weight = 1f })
+        }
+        if (entries.size % 2 != 0) gridRow!!.addView(spacerH(this, 1), lp(0, 1).apply { weight = 1f })
+        inner.addView(spacer(this, 24))
+
+        // panel anchored to the physical LEFT edge, as requested ("يفتح على الشمال")
+        val plp = FrameLayout.LayoutParams(panelW, -1).apply { gravity = android.view.Gravity.LEFT }
+        layer.addView(panel, plp)
+
+        val decor = window.decorView as android.view.ViewGroup
+        decor.addView(layer, FrameLayout.LayoutParams(-1, -1))
+        drawerLayer = layer
+        drawerPanel = panel
+
+        panel.translationX = -panelW.toFloat()
+        if (UiPrefs.reduceMotion) {
+            panel.translationX = 0f; scrim.alpha = 1f
+        } else {
+            panel.animate().translationX(0f).setDuration(220).start()
+            scrim.animate().alpha(1f).setDuration(220).start()
+        }
     }
+
+    fun closeDrawer() {
+        val layer = drawerLayer ?: return
+        val panel = drawerPanel
+        drawerLayer = null
+        drawerPanel = null
+        val decor = window.decorView as android.view.ViewGroup
+        if (UiPrefs.reduceMotion || panel == null) {
+            decor.removeView(layer)
+        } else {
+            panel.animate().translationX(-panel.width.toFloat()).setDuration(180)
+                .withEndAction { decor.removeView(layer) }.start()
+            layer.getChildAt(0)?.animate()?.alpha(0f)?.setDuration(180)?.start()
+        }
+    }
+
+    fun isDrawerOpen() = drawerLayer != null
 
     private fun addNavTab(bar: LinearLayout, label: String, id: String) {
         val t = tv(this, label, 11.5f, C.sub).apply {
@@ -182,6 +261,7 @@ class MainActivity : AppCompatActivity() {
         "viewer_audio" -> AudioPlayerScreen(this, arg)
         "viewer_video" -> VideoPlayerScreen(this, arg)
         "download" -> DownloadScreen(this)
+        "browser" -> BrowserScreen(this)
         "apps" -> AppsScreen(this)
         "appdetail" -> AppDetailScreen(this, arg ?: "")
         "analysis" -> AnalysisScreen(this, arg)
@@ -214,7 +294,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onBackPressed() {
+        if (isDrawerOpen()) { closeDrawer(); return }
         val cur = stack.lastOrNull()
+        if (cur != null && cur.first == "browser" && (cur.second as BrowserScreen).goBack()) return
         if (cur != null && cur.first == "folders" && (cur.second as FoldersScreen).goUp()) return
         if (cur != null && cur.first == "picker" && (cur.second as FolderPickerScreen).goUp()) return
         if (stack.size > 1) {

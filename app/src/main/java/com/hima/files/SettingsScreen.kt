@@ -14,25 +14,17 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         scroll.addView(body)
         addView(scroll)
 
-        body.addView(tv(a, "الثيم", 17f, C.ink, true))
+        // الثيمات: compact squares grouped at the top, with each theme's own gleam
+        body.addView(tv(a, "الثيمات", 17f, C.ink, true))
         body.addView(spacer(a, 4))
         body.addView(tv(a, "نفس عائلات ثيمات COLTON الثمانية، فاتح أو داكن. سيب «الأصلي» لو عاجباك ألوان التطبيق الأساسية.", 13f, C.sub))
         body.addView(spacer(a, 10))
+        body.addView(themeGrid())
+        body.addView(spacer(a, 10))
 
         val currentFamily = ThemeManager.savedFamily(a)
-        val dark = ThemeManager.isDark(a)
-
-        // original palette entry
-        body.addView(familyCard(null, "الأصلي", currentFamily == null))
-        body.addView(spacer(a, 8))
-
-        for ((family, name) in ThemeManager.families) {
-            body.addView(familyCard(family, name, currentFamily == family))
-            body.addView(spacer(a, 8))
-        }
-
         if (currentFamily != null) {
-            body.addView(spacer(a, 6))
+            val dark = ThemeManager.isDark(a)
             val c = card(act, pad = 12)
             val r = row(act)
             r.gravity = android.view.Gravity.CENTER_VERTICAL
@@ -46,52 +38,73 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
             c.addView(r)
             body.addView(c)
         }
+        body.addView(spacer(act, 18))
+
+        // إمكانية الوصول
+        body.addView(tv(a, "إمكانية الوصول", 17f, C.ink, true))
+        body.addView(spacer(a, 4))
+        body.addView(tv(a, "خيارات تريّح العين وتسهّل القراءة.", 13f, C.sub))
+        body.addView(spacer(a, 10))
+        body.addView(toggleCard(
+            "خط أكبر",
+            "تكبير كل النصوص في التطبيق شوية.",
+            UiPrefs.isFontLarge(a)
+        ) { on -> UiPrefs.setFontLarge(a, on); act.recreate() })
+        body.addView(spacer(a, 8))
+        body.addView(toggleCard(
+            "تقليل الحركة",
+            "إيقاف حركات الظهور والضغط لو بتزعجك.",
+            UiPrefs.isReduceMotion(a)
+        ) { on -> UiPrefs.setReduceMotion(a, on) })
+        body.addView(spacer(act, 18))
+
+        // عن التطبيق (الشرح): reachable here after it left the top menu
+        val aboutC = card(act, pad = 12)
+        val aboutR = row(act)
+        aboutR.gravity = android.view.Gravity.CENTER_VERTICAL
+        aboutR.addView(tv(act, "الشرح وعن التطبيق", 15f, C.ink, true), lp(0, -2).apply { weight = 1f })
+        aboutR.addView(tv(act, "‹", 18f, C.sub))
+        aboutC.addView(aboutR)
+        aboutC.setOnClickListener { act.show("about") }
+        body.addView(aboutC)
         body.addView(spacer(act, 24))
     }
 
-    private fun familyCard(family: String?, name: String, selected: Boolean): View {
-        val c = card(act, pad = 12, bgColor = if (selected) C.brandSoft else C.card)
+    /** 3-per-row compact squares: original palette + the 8 COLTON families. */
+    private fun themeGrid(): View {
+        val grid = col(act)
+        val current = ThemeManager.savedFamily(act)
+        val entries = listOf<String?>(null) + ThemeManager.families.map { it.first }
+        var r: LinearLayout? = null
+        entries.forEachIndexed { i, family ->
+            if (i % 3 == 0) {
+                r = row(act)
+                grid.addView(r, lp(-1, -2))
+            }
+            val sq = ThemeManager.themeSquare(act, family, family == current) {
+                ThemeManager.select(act, family, if (family == null) false else ThemeManager.isDark(act))
+                act.recreate()
+            }
+            r!!.addView(sq, lpm(0, act.dpf(86), act.dpf(4), act.dpf(4), act.dpf(4), act.dpf(4)).apply { weight = 1f })
+        }
+        // pad the last row so squares stay equal width
+        val rem = entries.size % 3
+        if (rem != 0) repeat(3 - rem) { r!!.addView(spacerH(act, 1), lp(0, 1).apply { weight = 1f }) }
+        return grid
+    }
+
+    private fun toggleCard(title: String, desc: String, on: Boolean, onToggle: (Boolean) -> Unit): View {
+        val c = card(act, pad = 12)
         val r = row(act)
         r.gravity = android.view.Gravity.CENTER_VERTICAL
         val texts = col(act)
-        texts.addView(tv(act, name, 15f, C.ink, selected))
-        texts.addView(tv(act, if (family == null) "ألوان التطبيق الأساسية" else "فاتح وداكن", 12f, C.sub))
+        texts.addView(tv(act, title, 15f, C.ink, true))
+        texts.addView(tv(act, desc, 12f, C.sub))
         r.addView(texts, lp(0, -2).apply { weight = 1f })
-        // swatches: dark variant + light variant of the family (or brand colors for original)
-        val variants = if (family == null) emptyList()
-        else listOf(ThemeManager.variant(family, true), ThemeManager.variant(family, false))
-        if (family == null) {
-            for (s in intArrayOf(C.brand, C.amber, C.blue)) r.addView(dot(s))
-        } else {
-            for (v in variants) {
-                val sw = View(act).apply {
-                    background = ThemeManager.swatch(v).apply {
-                        cornerRadius = act.dpf(10).toFloat()
-                        setStroke(act.dpf(1), C.line)
-                    }
-                }
-                r.addView(sw, lpm(act.dpf(20), act.dpf(20), act.dpf(4), 0, 0, 0))
-            }
-        }
-        if (selected) {
-            r.addView(spacerH(act, 8))
-            r.addView(tv(act, "✓", 16f, C.brand, true))
-        }
+        val b = btn(act, if (on) "مفعّل" else "إيقاف", on, C.brand)
+        b.setOnClickListener { onToggle(!on) }
+        r.addView(b, lp(-2, -2))
         c.addView(r)
-        c.setOnClickListener {
-            // keep current mode when switching families; default light for a fresh pick
-            ThemeManager.select(act, family, if (family == null) false else ThemeManager.isDark(act))
-            act.recreate()
-        }
         return c
-    }
-
-    private fun dot(color: Int): View = View(act).apply {
-        background = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL
-            setColor(color)
-            setStroke(act.dpf(1), C.line)
-        }
-        layoutParams = lpm(act.dpf(18), act.dpf(18), act.dpf(4), 0, 0, 0)
     }
 }

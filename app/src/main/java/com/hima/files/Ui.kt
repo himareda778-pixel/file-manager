@@ -53,6 +53,35 @@ fun blend(fg: Int, bg: Int, amount: Float): Int {
 fun luminance(c: Int): Double =
     0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)
 
+/**
+ * Accessibility options (إمكانية الوصول): larger text and reduced motion.
+ * Read by tv()/enterAnim()/card() through the statics, mirroring how C is
+ * applied once at activity start. Persisted in the same prefs file as themes.
+ */
+object UiPrefs {
+    private const val PREFS = "fm_settings"
+    private const val KEY_FONT_LARGE = "font_large"
+    private const val KEY_REDUCE_MOTION = "reduce_motion"
+    @Volatile var fontScale = 1f
+    @Volatile var reduceMotion = false
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    fun isFontLarge(ctx: Context) = prefs(ctx).getBoolean(KEY_FONT_LARGE, false)
+    fun isReduceMotion(ctx: Context) = prefs(ctx).getBoolean(KEY_REDUCE_MOTION, false)
+    fun setFontLarge(ctx: Context, large: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_FONT_LARGE, large).apply()
+        fontScale = if (large) 1.18f else 1f
+    }
+    fun setReduceMotion(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_REDUCE_MOTION, on).apply()
+        reduceMotion = on
+    }
+    fun applySaved(ctx: Context) {
+        fontScale = if (isFontLarge(ctx)) 1.18f else 1f
+        reduceMotion = isReduceMotion(ctx)
+    }
+}
+
 fun ViewGroup.dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
 fun Context.dpf(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
 
@@ -81,7 +110,7 @@ fun tv(ctx: Context, text: String, sp: Float = 15f, color: Int = C.ink, bold: Bo
         // FSI..PDI bidi isolate: keeps mixed Arabic+Latin text (e.g. "تقرير.pdf")
         // from visually reordering; the first strong character sets direction,
         // so pure Arabic stays RTL and the name always precedes its suffix.
-        this.text = "\u2068$text\u2069"; textSize = sp; setTextColor(color)
+        this.text = "\u2068$text\u2069"; textSize = sp * UiPrefs.fontScale; setTextColor(color)
         if (bold) setTypeface(typeface, Typeface.BOLD)
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
@@ -105,6 +134,7 @@ fun card(ctx: Context, pad: Int = 16, bgColor: Int = C.card): MaterialCardView =
     MaterialCardView(ctx).apply {
         // subtle delightful press feedback: gentle shrink, soft spring back
         setOnTouchListener { v, ev ->
+            if (UiPrefs.reduceMotion) return@setOnTouchListener false
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN ->
                     v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).start()
@@ -125,6 +155,7 @@ fun card(ctx: Context, pad: Int = 16, bgColor: Int = C.card): MaterialCardView =
 
 /** Gentle staggered entrance: rise + fade in with a soft overshoot. */
 fun View.enterAnim(delayMs: Long = 0L) {
+    if (UiPrefs.reduceMotion) return
     alpha = 0f
     translationY = 26f
     animate().alpha(1f).translationY(0f)
