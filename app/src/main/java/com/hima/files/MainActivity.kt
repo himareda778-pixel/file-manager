@@ -154,6 +154,7 @@ class MainActivity : AppCompatActivity() {
     fun makeScreen(name: String, arg: String? = null): Screen = when (name) {
         "home" -> HomeScreen(this)
         "folders" -> FoldersScreen(this, arg)
+        "categories" -> CategoriesScreen(this, arg)
         "download" -> DownloadScreen(this)
         "apps" -> AppsScreen(this)
         "appdetail" -> AppDetailScreen(this, arg ?: "")
@@ -163,17 +164,23 @@ class MainActivity : AppCompatActivity() {
         else -> HomeScreen(this)
     }
 
+    /**
+     * Full-replacement navigation: the previous screen leaves the container
+     * before the new one is added, so destinations never stack or slide over
+     * each other. The back stack still remembers the path.
+     */
     fun show(name: String, arg: String? = null, replace: Boolean = false) {
         val s = makeScreen(name, arg)
         if (replace && stack.isNotEmpty()) {
             val old = stack.removeAt(stack.size - 1)
-            old.second.onLeave(); container.removeView(old.second)
+            old.second.onLeave()
         }
         stack.lastOrNull()?.second?.onLeave()
+        container.removeAllViews()
         stack.add(name to s)
-        s.alpha = 0f; s.translationX = -dpf(40).toFloat()
         container.addView(s, FrameLayout.LayoutParams(-1, -1))
-        s.animate().alpha(1f).translationX(0f).setDuration(220).start()
+        s.alpha = 0f
+        s.animate().alpha(1f).setDuration(120).start()
         titleView.text = s.title
         backBtn.visibility = if (stack.size > 1) View.VISIBLE else View.GONE
         if (stack.size == 1) highlightTab(name)
@@ -186,8 +193,9 @@ class MainActivity : AppCompatActivity() {
         if (stack.size > 1) {
             val old = stack.removeAt(stack.size - 1)
             old.second.onLeave()
-            container.removeView(old.second)
+            container.removeAllViews()
             val top = stack.last()
+            container.addView(top.second, FrameLayout.LayoutParams(-1, -1))
             titleView.text = top.second.title
             backBtn.visibility = if (stack.size > 1) View.VISIBLE else View.GONE
             if (stack.size == 1) highlightTab(top.first)

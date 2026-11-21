@@ -167,4 +167,17 @@ class RenderTest {
         pump()
         assertFalse("confirm must delete", victim.exists())
     }
+
+    @Test fun renderCategories() {
+        CategoriesScreen.fixtureRoot = Environment.getExternalStorageDirectory()
+        try {
+            val act = activity()
+            act.show("categories", "images", replace = true); pump()
+            capture(act.window.decorView.rootView, "10-categories-images")
+            act.show("categories", "videos", replace = true); pump()
+            capture(act.window.decorView.rootView, "11-categories-videos")
+        } finally {
+            CategoriesScreen.fixtureRoot = null
+        }
+    }
 }

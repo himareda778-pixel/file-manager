@@ -1,0 +1,187 @@
+package com.hima.files
+
+import android.content.Intent
+import android.view.View
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Toast
+import androidx.core.content.FileProvider
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.concurrent.thread
+
+/**
+ * Type-based category browsing (Samsung My Files style): real device files
+ * grouped by kind, newest first. Rows open the file or jump to its folder.
+ */
+class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
+
+    companion object {
+        /** Test seam: when set, scans this root instead of the device storage. */
+        @Volatile var fixtureRoot: File? = null
+
+        val categories = linkedMapOf(
+            "images" to Triple("صور", C.green, C.greenSoft),
+            "videos" to Triple("فيديو", C.purple, C.purpleSoft),
+            "audio" to Triple("صوت", C.blue, C.blueSoft),
+            "docs" to Triple("مستندات", C.amber, C.amberSoft),
+            "archives" to Triple("أرشيف و APK", C.red, C.redSoft),
+        )
+    }
+
+    override val title = "التصنيفات"
+    private var category: String = if (startCategory in categories.keys) startCategory!! else "images"
+    private val body = col(act, act.dpf(16))
+    private val scroll = ScrollView(act)
+    private val chipsRow = row(act)
+    private val listCol = col(act)
+    private val countView = tv(act, "", 13f, C.sub)
+
+    init {
+        scroll.addView(body)
+        addView(scroll)
+        val hsv = HorizontalScrollView(act).apply { isHorizontalScrollBarEnabled = false }
+        hsv.addView(chipsRow)
+        body.addView(hsv, lp(-1, -2))
+        body.addView(spacer(act, 10))
+        body.addView(countView)
+        body.addView(spacer(act, 8))
+        body.addView(listCol)
+        body.addView(spacer(act, 24))
+    }
+
+    override fun onShow() {
+        buildChips()
+        rescan()
+    }
+
+    private fun buildChips() {
+        chipsRow.removeAllViews()
+        for ((key, meta) in categories) {
+            val selected = key == category
+            val ch = chip(
+                act, meta.first,
+                if (selected) meta.second else C.sub,
+                if (selected) meta.third else C.card,
+            )
+            ch.setOnClickListener {
+                if (category != key) {
+                    category = key
+                    buildChips()
+                    rescan()
+                }
+            }
+            chipsRow.addView(ch, lpm(-2, -2, 0, 0, act.dpf(8), 0))
+        }
+    }
+
+    private fun rescan() {
+        val root = fixtureRoot ?: storageRoot()
+        listCol.removeAllViews()
+        countView.text = "بيحمّل…"
+        val p = progress(act)
+        listCol.addView(p, lp(-2, -2))
+        val cat = category
+        if (fixtureRoot != null) {
+            // deterministic path for tests: scan on the calling thread
+            showResults(cat, try { FileOps.scanCategory(root, cat) } catch (e: Exception) { emptyList() })
+            return
+        }
+        thread {
+            val files = try {
+                FileOps.scanCategory(root, cat)
+            } catch (e: Exception) {
+                emptyList<File>()
+            }
+            act.runOnUiThread {
+                if (category == cat) showResults(cat, files)
+            }
+        }
+    }
+
+    private fun showResults(cat: String, files: List<File>) {
+        val root = fixtureRoot ?: storageRoot()
+        listCol.removeAllViews()
+        countView.text = ar("${files.size}") + " ملف · " + (categories[cat]?.first ?: "")
+        if (files.isEmpty()) {
+            val empty = card(act)
+            val v = col(act)
+            v.addView(tv(act, "مفيش ملفات من النوع ده ظاهرة على التخزين", 15f, C.ink, true))
+            v.addView(spacer(act, 6))
+            v.addView(tv(act, "لو متأكد إن عندك ملفات، راجع إن صلاحية «الوصول لكل الملفات» متفعلة للتطبيق من إعدادات النظام.", 13f, C.sub))
+            empty.addView(v)
+            listCol.addView(empty)
+            return
+        }
+        for (f in files) listCol.addView(fileRow(f, root))
+    }
+
+    private fun fileRow(f: File, root: File): View {
+        val meta = categories[category] ?: Triple("", C.blue, C.blueSoft)
+        val c = card(act, pad = 12)
+        val r = row(act)
+        val ic = tv(act, "◈", 18f, meta.second, true).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = act.dpf(10).toFloat(); setColor(meta.third)
+            }
+            gravity = android.view.Gravity.CENTER
+        }
+        r.addView(ic, lp(act.dpf(42), act.dpf(42)))
+        val texts = col(act)
+        texts.addView(tv(act, f.name, 15f, C.ink))
+        val parentRel = f.parentFile?.absolutePath?.removePrefix(root.absolutePath)?.trim('/')?.ifEmpty { "التخزين" } ?: ""
+        val date = SimpleDateFormat("d MMM", Locale("ar")).format(Date(f.lastModified()))
+        texts.addView(tv(act, fmtSize(f.length()) + " · " + date, 12f, C.sub))
+        texts.addView(tv(act, parentRel, 11f, C.sub))
+        r.addView(texts, lp(0, -2).apply { weight = 1f; marginStart = act.dpf(12) })
+        val folderBtn = tv(act, "الفولدر", 12f, C.blue, true).apply {
+            setPadding(act.dpf(8), act.dpf(6), act.dpf(8), act.dpf(6))
+        }
+        folderBtn.setOnClickListener {
+            act.show("folders", f.parentFile?.absolutePath ?: storageRootPath())
+        }
+        r.addView(folderBtn, lp(-2, -2))
+        c.addView(r)
+        c.setOnClickListener { openFile(f) }
+        val wrap = col(act)
+        wrap.addView(c)
+        wrap.addView(spacer(act, 8))
+        return wrap
+    }
+
+    private fun openFile(f: File) {
+        try {
+            val uri = FileProvider.getUriForFile(act, "com.hima.files.provider", f)
+            val mime = act.contentResolver.getType(uri) ?: guessMime(f.name)
+            val i = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            act.startActivity(Intent.createChooser(i, "افتح بـ"))
+        } catch (e: Exception) {
+            Toast.makeText(act, "مفيش تطبيق يفتح النوع ده", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun guessMime(name: String): String {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return when (ext) {
+            "pdf" -> "application/pdf"
+            "jpg", "jpeg" -> "image/jpeg"
+            "png" -> "image/png"
+            "gif" -> "image/gif"
+            "webp" -> "image/webp"
+            "mp4" -> "video/mp4"
+            "mkv" -> "video/x-matroska"
+            "mp3" -> "audio/mpeg"
+            "wav" -> "audio/wav"
+            "txt" -> "text/plain"
+            "zip" -> "application/zip"
+            "apk" -> "application/vnd.android.package-archive"
+            else -> "*/*"
+        }
+    }
+}

@@ -55,6 +55,7 @@ class AnalysisScreen(a: MainActivity, private val mode: String?) : Screen(a) {
     }
 
     private fun showLarge() {
+        selected.clear()
         body.removeAllViews()
         body.addView(tv(act, "بيفحص الملفات…", 14f, C.sub))
         CoroutineScope(Dispatchers.Main).launch {
@@ -73,20 +74,12 @@ class AnalysisScreen(a: MainActivity, private val mode: String?) : Screen(a) {
     }
 
     private fun scanLarge(): List<File> {
-        val out = ArrayList<File>()
+        val root = storageRoot()
         val skip = setOf("Android/data", "Android/obb")
-        fun walk(d: File) {
-            if (out.size >= 400) return
-            val kids = d.listFiles() ?: return
-            for (k in kids) {
-                val rel = k.absolutePath.removePrefix(storageRootPath() + "/")
-                if (skip.any { rel.startsWith(it) }) continue
-                if (k.isDirectory) walk(k)
-                else if (k.length() > 5L * 1024 * 1024) out.add(k)
-            }
+        return FileOps.scanLarge(root, 5L * 1024 * 1024) { f ->
+            val rel = f.absolutePath.removePrefix(root.absolutePath + "/")
+            skip.any { rel.startsWith(it) }
         }
-        walk(storageRoot())
-        return out.sortedByDescending { it.length() }.take(50)
     }
 
     private fun selectRow(f: File): View {

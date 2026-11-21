@@ -151,4 +151,76 @@ class FileOpsTest {
         assertTrue(a.exists()); assertTrue(b.exists())
         assertEquals("PAYLOAD", a.readText()); assertEquals("PAYLOAD", b.readText())
     }
+
+    @Test fun moveDirectorySameVolume() {
+        val srcDir = tmp.newFolder("folder-src")
+        file("inner.txt", "inner-content", srcDir)
+        val destDir = tmp.newFolder("dest-dir")
+        val (ok, err) = FileOps.move(srcDir, destDir)
+        assertTrue("folder move failed: $err", ok)
+        assertFalse(srcDir.exists())
+        assertEquals("inner-content", File(destDir, "folder-src/inner.txt").readText())
+    }
+
+    @Test fun moveDirectoryCollisionRefused() {
+        val srcDir = tmp.newFolder("dup")
+        file("inner.txt", "SRC", srcDir)
+        val destDir = tmp.newFolder("dest-dup")
+        File(destDir, "dup").mkdirs()
+        file("keep.txt", "DEST", File(destDir, "dup"))
+        val (ok, err) = FileOps.move(srcDir, destDir)
+        assertFalse(ok); assertNotNull(err)
+        assertTrue(srcDir.exists())
+        assertEquals("DEST", File(destDir, "dup/keep.txt").readText())
+    }
+
+    @Test fun moveDirectoryIntoItselfRefused() {
+        val srcDir = tmp.newFolder("self-move")
+        val child = File(srcDir, "child"); child.mkdirs()
+        val (ok, err) = FileOps.move(srcDir, child)
+        assertFalse(ok); assertNotNull(err)
+        assertTrue(File(srcDir, "child").isDirectory)
+    }
+
+    @Test fun scanLargeIgnoresSymlinkCycles() {
+        val dir = tmp.newFolder("cycle")
+        file("big.bin", "x".repeat(100), dir)
+        // symlink the directory into itself: a recursive walker would loop forever
+        Files.createSymbolicLink(File(dir, "loop").toPath(), dir.toPath())
+        val files = FileOps.scanLarge(tmp.root, 10)
+        assertEquals(1, files.size)
+        assertEquals("big.bin", files[0].name)
+    }
+
+    @Test fun safeWalkSkipsHiddenAndSymlinkedDirs() {
+        val real = tmp.newFolder("real")
+        file("keep.txt", "k", real)
+        val hidden = File(tmp.root, ".hidden"); hidden.mkdirs()
+        file("secret.txt", "s", hidden)
+        Files.createSymbolicLink(File(tmp.root, "link-to-real").toPath(), real.toPath())
+        val found = FileOps.safeWalk(tmp.root) { true }
+        assertEquals(listOf("keep.txt"), found.map { it.name })
+    }
+
+    @Test fun scanCategoryGroupsByExtensionNewestFirst() {
+        file("old-pic.jpg", "a", mtime = 1000)
+        file("new-pic.png", "bb", mtime = 2000)
+        file("clip.mp4", "ccc", mtime = 1500)
+        file("notes.txt", "dddd", mtime = 3000)
+        val images = FileOps.scanCategory(tmp.root, "images")
+        assertEquals(listOf("new-pic.png", "old-pic.jpg"), images.map { it.name })
+        val videos = FileOps.scanCategory(tmp.root, "videos")
+        assertEquals(listOf("clip.mp4"), videos.map { it.name })
+        val docs = FileOps.scanCategory(tmp.root, "docs")
+        assertEquals(listOf("notes.txt"), docs.map { it.name })
+        assertTrue(FileOps.scanCategory(tmp.root, "audio").isEmpty())
+    }
+
+    @Test fun categoryOfMapsKnownExtensions() {
+        assertEquals("images", FileOps.categoryOf("صورة.JPG"))
+        assertEquals("archives", FileOps.categoryOf("app-release.apk"))
+        assertEquals("docs", FileOps.categoryOf("تقرير.PDF"))
+        assertNull(FileOps.categoryOf("no-extension"))
+        assertNull(FileOps.categoryOf("weird.xyz123"))
+    }
 }

@@ -22,16 +22,87 @@ object FileOps {
     } catch (e: Exception) { false }
 
     /**
-     * Move [src] into [destDir]. Never overwrites: if a file with the same
-     * name already exists in destDir the move is refused and both files are
-     * left untouched. Returns (ok, user-facing error or null).
+     * Move [src] into [destDir]. Never overwrites: if an entry with the same
+     * name already exists in destDir the move is refused. Files go through
+     * the no-clobber link/exclusive-create path; directories move by atomic
+     * same-filesystem rename, and a cross-filesystem directory move is
+     * refused rather than risk a partial recursive copy.
      */
     fun move(src: File, destDir: File): Pair<Boolean, String?> {
         if (!src.exists()) return false to "الملف مش موجود"
         if (!destDir.isDirectory) return false to "الوجهة مش فولدر"
         val dest = File(destDir, src.name)
         if (src.canonicalPath == dest.canonicalPath) return false to "نفس المكان"
+        if (src.isDirectory) {
+            if (Files.isSymbolicLink(src.toPath())) return false to "مش بنقدر ننقل اختصارات"
+            if (dest.exists()) return false to "فيه فولدر بنفس الاسم في «${destDir.name}»"
+            // refuse moving a folder into itself or its own child
+            if (dest.canonicalPath.startsWith(src.canonicalPath + File.separator)) return false to "مينفعش أنقل الفولدر جوه نفسه"
+            return try {
+                Files.move(src.toPath(), dest.toPath())
+                true to null
+            } catch (e: FileAlreadyExistsException) {
+                false to "فيه فولدر بنفس الاسم في «${destDir.name}»"
+            } catch (e: Exception) {
+                false to "نقل الفولدر فشل — الأصل لسه مكانه"
+            }
+        }
         return moveNoClobber(src, dest, "فيه ملف بنفس الاسم في «${destDir.name}»")
+    }
+
+    /** Extension sets for the type-based category browsing (Samsung-style). */
+    val categoryExts: Map<String, Set<String>> = linkedMapOf(
+        "images" to setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "bmp", "svg"),
+        "videos" to setOf("mp4", "mkv", "webm", "avi", "mov", "3gp", "ts"),
+        "audio" to setOf("mp3", "aac", "wav", "ogg", "m4a", "flac", "opus"),
+        "docs" to setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "md"),
+        "archives" to setOf("zip", "rar", "7z", "tar", "gz", "bz2", "apk"),
+    )
+
+    fun categoryOf(name: String): String? {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        if (ext.isEmpty()) return null
+        return categoryExts.entries.firstOrNull { ext in it.value }?.key
+    }
+
+    /**
+     * Symlink-safe, cycle-proof storage walk. Iterative with a visited set of
+     * canonical directory paths, never follows symlinked directories, skips
+     * hidden entries. Returns real regular files matching [accept].
+     */
+    fun safeWalk(root: File, maxResults: Int = 2000, accept: (File) -> Boolean): List<File> {
+        val out = ArrayList<File>()
+        val seen = HashSet<String>()
+        val stack = ArrayDeque<File>()
+        stack.add(root)
+        while (stack.isNotEmpty() && out.size < maxResults) {
+            val d = stack.removeLast()
+            val canon = try { d.canonicalPath } catch (e: Exception) { continue }
+            if (!seen.add(canon)) continue
+            val kids = try { d.listFiles() } catch (e: Exception) { null } ?: continue
+            for (k in kids) {
+                if (k.name.startsWith(".")) continue
+                try {
+                    if (Files.isSymbolicLink(k.toPath())) continue
+                    if (k.isDirectory) stack.add(k)
+                    else if (k.isFile && accept(k)) out.add(k)
+                } catch (e: Exception) { }
+            }
+        }
+        return out
+    }
+
+    /** Largest files under [root], biggest first. Symlink-safe. */
+    fun scanLarge(root: File, minBytes: Long, limit: Int = 50, exclude: (File) -> Boolean = { false }): List<File> =
+        safeWalk(root) { it.length() >= minBytes && !exclude(it) }
+            .sortedByDescending { it.length() }.take(limit)
+
+    /** Real device files of one [category] (key of [categoryExts]), newest first. */
+    fun scanCategory(root: File, category: String, limit: Int = 300, exclude: (File) -> Boolean = { false }): List<File> {
+        val exts = categoryExts[category] ?: return emptyList()
+        return safeWalk(root) { f ->
+            !exclude(f) && f.name.substringAfterLast('.', "").lowercase() in exts
+        }.sortedByDescending { it.lastModified() }.take(limit)
     }
 
     /**

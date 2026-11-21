@@ -29,7 +29,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
 
     private fun buildOrganizer() {
         val dl = File(storageRoot(), "Download")
-        val latest = dl.listFiles()?.filter { it.isFile }?.maxByOrNull { it.lastModified() }
+        val latest = dl.listFiles()?.filter { it.isFile && !it.name.startsWith(".") }?.maxByOrNull { it.lastModified() }
         if (latest == null) return
         val c = card(act)
         val v = col(act)
@@ -139,13 +139,17 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     }
 
     private fun buildTiles() {
+        val root = storageRootPath()
         val tiles = listOf(
-            Triple("التنزيلات", C.blue, "folders:" + File(storageRoot(), "Download").absolutePath),
-            Triple("الصور", C.green, "folders:" + File(storageRoot(), "صور").absolutePath),
-            Triple("الفيديوهات", C.purple, "folders:" + File(storageRoot(), "فيديوهات").absolutePath),
+            Triple("التنزيلات", C.blue, "folders:$root/Download"),
+            Triple("الصور", C.green, "categories:images"),
+            Triple("الفيديو", C.purple, "categories:videos"),
+            Triple("الصوت", C.blue, "categories:audio"),
+            Triple("المستندات", C.amber, "categories:docs"),
+            Triple("أرشيف و APK", C.red, "categories:archives"),
+            Triple("كل الملفات", C.brand, "folders:$root"),
             Triple("التطبيقات", C.amber, "apps:"),
-            Triple("التحليل", C.red, "analysis:"),
-            Triple("نزّل من رابط", C.blue, "download:")
+            Triple("التحليل", C.red, "analysis:")
         )
         var r: LinearLayout? = null
         tiles.forEachIndexed { i, (name, color, route) ->
@@ -168,7 +172,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
                         val f = File(arg!!); if (!f.exists()) f.mkdirs()
                         act.show("folders", arg)
                     }
-                    else -> act.show(screen)
+                    else -> act.show(screen, arg)
                 }
             }
             r!!.addView(tc, lpm(0, -2, act.dpf(3), act.dpf(3), act.dpf(3), act.dpf(3)).apply { weight = 1f })
