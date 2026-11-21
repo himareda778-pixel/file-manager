@@ -110,11 +110,15 @@ class ViewerTest {
         val sh = Shadows.shadowOf(p)
         assertTrue(sh.isPrepared)
         assertEquals(3000, p!!.duration)
-        // time text reads current / total, laid out LTR inside the RTL screen
-        val tF = AudioPlayerScreen::class.java.getDeclaredField("timeView").apply { isAccessible = true }
-        val timeView = tF.get(scr) as android.widget.TextView
-        assertEquals(View.LAYOUT_DIRECTION_LTR, timeView.layoutDirection)
-        assertEquals("٠:٠٠ / ٠:٠٣", timeView.text.toString())
+        // elapsed/total sit at the two ends of an LTR row: left = elapsed, right = total
+        val eF = AudioPlayerScreen::class.java.getDeclaredField("elapsedView").apply { isAccessible = true }
+        val tF = AudioPlayerScreen::class.java.getDeclaredField("totalView").apply { isAccessible = true }
+        val elapsedView = eF.get(scr) as android.widget.TextView
+        val totalView = tF.get(scr) as android.widget.TextView
+        assertEquals(View.LAYOUT_DIRECTION_LTR, elapsedView.layoutDirection)
+        assertEquals(View.LAYOUT_DIRECTION_LTR, totalView.layoutDirection)
+        assertEquals("٠:٠٠", elapsedView.text.toString())
+        assertEquals("٠:٠٣", totalView.text.toString())
         // play via the actual button
         val bF = AudioPlayerScreen::class.java.getDeclaredField("playBtn").apply { isAccessible = true }
         val playBtn = bF.get(scr) as android.widget.Button

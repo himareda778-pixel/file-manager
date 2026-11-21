@@ -44,7 +44,10 @@ class AudioPlayerScreen(a: MainActivity, path: String?) : Screen(a), MediaPlayer
     private val f = File(path ?: "")
     private var player: MediaPlayer? = null
     private val seek = SeekBar(act)
-    private val timeView = tv(act, "0:00 / 0:00", 13f, C.sub)
+    // elapsed at the start (left) and total at the end (right) of an LTR seek bar:
+    // no combined string whose ordering can flip under bidi
+    private val elapsedView = tv(act, "0:00", 13f, C.sub)
+    private val totalView = tv(act, "0:00", 13f, C.sub)
     private val playBtn = btn(act, "▶ تشغيل", true, C.brand)
     private val ticker = android.os.Handler(android.os.Looper.getMainLooper())
     private val tick = object : Runnable {
@@ -60,10 +63,11 @@ class AudioPlayerScreen(a: MainActivity, path: String?) : Screen(a), MediaPlayer
     }
 
     init {
-        // time + seek stay LTR so current/total read unambiguously inside the RTL layout
-        timeView.layoutDirection = View.LAYOUT_DIRECTION_LTR
-        timeView.textDirection = View.TEXT_DIRECTION_LTR
-        timeView.gravity = android.view.Gravity.CENTER
+        // time + seek stay LTR so elapsed/total read unambiguously inside the RTL layout
+        elapsedView.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        elapsedView.textDirection = View.TEXT_DIRECTION_LTR
+        totalView.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        totalView.textDirection = View.TEXT_DIRECTION_LTR
         seek.layoutDirection = View.LAYOUT_DIRECTION_LTR
         val body = col(act, act.dpf(16))
         body.gravity = android.view.Gravity.CENTER
@@ -76,7 +80,14 @@ class AudioPlayerScreen(a: MainActivity, path: String?) : Screen(a), MediaPlayer
         v.addView(tv(act, fmtSize(f.length()), 12f, C.sub))
         v.addView(spacer(act, 14))
         v.addView(seek, lp(-1, -2))
-        v.addView(timeView)
+        val times = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        times.addView(elapsedView, LinearLayout.LayoutParams(0, -2, 1f))
+        totalView.gravity = android.view.Gravity.END
+        times.addView(totalView)
+        v.addView(times, lp(-1, -2))
         v.addView(spacer(act, 14))
         playBtn.setOnClickListener { toggle() }
         v.addView(playBtn, lp(-1, -2))
@@ -104,7 +115,8 @@ class AudioPlayerScreen(a: MainActivity, path: String?) : Screen(a), MediaPlayer
                 override fun onStopTrackingTouch(s: SeekBar?) {}
             })
         } catch (e: Exception) {
-            timeView.text = "مش قادر أشغّل الملف ده"
+            elapsedView.text = ""
+            totalView.text = "مش قادر أشغّل الملف ده"
         }
     }
 
@@ -130,7 +142,8 @@ class AudioPlayerScreen(a: MainActivity, path: String?) : Screen(a), MediaPlayer
 
     private fun updateTime() {
         val p = player
-        timeView.text = if (p == null) "" else fmt(p.currentPosition) + " / " + fmt(p.duration)
+        elapsedView.text = if (p == null) "" else fmt(p.currentPosition)
+        if (p != null) totalView.text = fmt(p.duration)
     }
 
     override fun onLeave() {

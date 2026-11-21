@@ -147,7 +147,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         sizes[3] = other
 
         val head = row(act)
-        head.addView(tv(act, ar(String.format("%.1f", used / 1073741824.0)) + " من " + ar(String.format("%.0f", total / 1073741824.0)) + " جيجا", 20f, C.ink, true), lp(0, -2).apply { weight = 1f })
+        head.addView(tv(act, "المستخدم " + ar(String.format("%.1f", used / 1073741824.0)) + " من " + ar(String.format("%.0f", total / 1073741824.0)) + " جيجا", 20f, C.ink, true), lp(0, -2).apply { weight = 1f })
         head.addView(tv(act, fmtSize(available) + " متاح", 13f, C.sub))
         v.addView(head)
         v.addView(spacer(act, 4))
