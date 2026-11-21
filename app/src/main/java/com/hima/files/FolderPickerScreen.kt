@@ -54,7 +54,7 @@ class FolderPickerScreen(a: MainActivity, fileToMove: String?) : Screen(a) {
     private fun dirRow(d: File): View {
         val c = card(act, pad = 12)
         val r = row(act)
-        r.addView(tv(act, "▣", 16f, C.amber, true))
+        r.addView(iconView(act, R.drawable.ic_folder, C.amber, 18))
         val n = d.listFiles()?.size ?: 0
         r.addView(tv(act, d.name, 14f, C.ink, true), lp(0, -2).apply { weight = 1f; marginStart = act.dpf(10) })
         r.addView(tv(act, ar("$n") + " عنصر", 11f, C.sub))

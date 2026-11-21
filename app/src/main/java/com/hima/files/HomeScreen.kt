@@ -8,6 +8,11 @@ import android.widget.ScrollView
 import java.io.File
 
 class HomeScreen(a: MainActivity) : Screen(a) {
+
+    companion object {
+        /** Test-only deterministic storage override: Triple(total, available, free) bytes. */
+        @Volatile var statOverride: Triple<Long, Long, Long>? = null
+    }
     override val title = "Malafaty"
     private val body = col(act, act.dpf(16))
     private val scroll = ScrollView(act)
@@ -52,7 +57,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         for (d in dirs.take(8)) {
             val r = row(act)
             r.gravity = android.view.Gravity.CENTER_VERTICAL
-            r.addView(tv(act, "▣", 16f, C.amber, true))
+            r.addView(iconView(act, R.drawable.ic_folder, C.amber, 18))
             val tt = col(act)
             tt.addView(tv(act, d.name, 14f, C.ink, true))
             val n = d.listFiles()?.size ?: 0
@@ -120,10 +125,17 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     private fun buildStorage() {
         val c = card(act)
         val v = col(act)
-        val stat = android.os.StatFs(storageRootPath())
-        val total = stat.totalBytes
-        val available = stat.availableBytes  // usable by apps (excludes system-reserved)
-        val free = stat.freeBytes            // raw free incl. reserved (what Android Settings shows)
+        val (total, available, free) = statOverride ?: run {
+            val stat = android.os.StatFs(storageRootPath())
+            Triple(stat.totalBytes, stat.availableBytes, stat.freeBytes)
+        }
+        // never display invented zero capacity: a failed/empty StatFs read shows unavailable
+        if (total <= 0L) {
+            v.addView(tv(act, "قراءة التخزين غير متاحة على هذا الجهاز", 14f, C.sub))
+            c.addView(v)
+            body.addView(c)
+            return
+        }
         val used = total - free
 
         val sizes = LongArray(4) // images, video, audio, other
@@ -185,18 +197,18 @@ class HomeScreen(a: MainActivity) : Screen(a) {
 
     private fun buildTiles() {
         val root = storageRootPath()
-        data class Tile(val name: String, val color: Int, val route: String, val icon: String)
+        data class Tile(val name: String, val color: Int, val route: String, val icon: Int)
         val tiles = listOf(
-            Tile("التنزيلات", C.blue, "folders:$root/Download", "⬇"),
-            Tile("أحدث التنزيلات", C.blue, "recent:", "◷"),
-            Tile("الصور", C.green, "categories:images", "▦"),
-            Tile("الفيديو", C.purple, "categories:videos", "▶"),
-            Tile("الصوت", C.blue, "categories:audio", "♪"),
-            Tile("المستندات", C.amber, "categories:docs", "▤"),
-            Tile("أرشيف و APK", C.red, "categories:archives", "▥"),
-            Tile("كل الملفات", C.brand, "folders:$root", "◫"),
-            Tile("التطبيقات", C.amber, "apps:", "▢"),
-            Tile("التحليل", C.red, "analysis:", "◔")
+            Tile("التنزيلات", C.blue, "folders:$root/Download", R.drawable.ic_download),
+            Tile("أحدث التنزيلات", C.blue, "recent:", R.drawable.ic_recent),
+            Tile("الصور", C.green, "categories:images", R.drawable.ic_image),
+            Tile("الفيديو", C.purple, "categories:videos", R.drawable.ic_video),
+            Tile("الصوت", C.blue, "categories:audio", R.drawable.ic_audio),
+            Tile("المستندات", C.amber, "categories:docs", R.drawable.ic_doc),
+            Tile("أرشيف و APK", C.red, "categories:archives", R.drawable.ic_archive),
+            Tile("كل الملفات", C.brand, "folders:$root", R.drawable.ic_folder),
+            Tile("التطبيقات", C.amber, "apps:", R.drawable.ic_apps),
+            Tile("التحليل", C.red, "analysis:", R.drawable.ic_analysis)
         )
         var r: LinearLayout? = null
         tiles.forEachIndexed { i, tile ->
@@ -207,7 +219,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             val t = col(act)
             t.gravity = android.view.Gravity.CENTER
             t.setPadding(0, act.dpf(16), 0, act.dpf(16))
-            val ic = tv(act, tile.icon, 20f, tile.color)
+            val ic = iconView(act, tile.icon, tile.color, 24)
             t.addView(ic)
             val label = tv(act, tile.name, 13f, C.ink, true).apply {
                 gravity = android.view.Gravity.CENTER

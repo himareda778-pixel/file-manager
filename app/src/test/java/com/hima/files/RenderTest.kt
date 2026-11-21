@@ -101,8 +101,14 @@ class RenderTest {
     }
 
     @Test fun renderHome() {
-        val act = activity()
-        capture(act.window.decorView.rootView, "01-home")
+        // deterministic nonzero storage fixture: verifies layout/units with real-looking values
+        HomeScreen.statOverride = Triple(128L * 1073741824L, 43_500_000_000L, 46_800_000_000L)
+        try {
+            val act = activity()
+            capture(act.window.decorView.rootView, "01-home")
+        } finally {
+            HomeScreen.statOverride = null
+        }
     }
 
     @Test fun renderFolders() {

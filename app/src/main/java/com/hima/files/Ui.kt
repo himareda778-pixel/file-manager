@@ -131,7 +131,16 @@ fun View.enterAnim(delayMs: Long = 0L) {
         .setStartDelay(delayMs).setDuration(320)
         .setInterpolator(android.view.animation.OvershootInterpolator(1.2f))
         .start()
-}fun btn(ctx: Context, text: String, filled: Boolean = true, color: Int = C.ink): MaterialButton =
+}
+
+/** Tinted vector icon — no font glyphs, renders identically on every device. */
+fun iconView(ctx: Context, res: Int, color: Int, sizeDp: Int = 22): android.widget.ImageView =
+    android.widget.ImageView(ctx).apply {
+        setImageResource(res)
+        setColorFilter(color)
+        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        layoutParams = LinearLayout.LayoutParams(ctx.dpf(sizeDp), ctx.dpf(sizeDp))
+    }fun btn(ctx: Context, text: String, filled: Boolean = true, color: Int = C.ink): MaterialButton =
     MaterialButton(ctx).apply {
         this.text = text
         cornerRadius = ctx.dpf(10)

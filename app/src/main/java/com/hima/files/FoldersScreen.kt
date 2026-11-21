@@ -67,11 +67,10 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
         val r = row(act)
         val iconBg = if (f.isDirectory) C.amberSoft else C.blueSoft
         val iconColor = if (f.isDirectory) C.amber else C.blue
-        val ic = tv(act, if (f.isDirectory) "▣" else "◈", 18f, iconColor, true).apply {
+        val ic = iconView(act, if (f.isDirectory) R.drawable.ic_folder else R.drawable.ic_file, iconColor, 20).apply {
             background = android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = act.dpf(10).toFloat(); setColor(iconBg)
             }
-            gravity = android.view.Gravity.CENTER
         }
         r.addView(ic, lp(act.dpf(42), act.dpf(42)))
         val texts = col(act)

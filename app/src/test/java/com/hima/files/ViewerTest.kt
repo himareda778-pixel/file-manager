@@ -6,6 +6,7 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Environment
 import android.os.Process
+import android.view.View
 import android.widget.ImageView
 import android.widget.VideoView
 import java.io.File
@@ -109,6 +110,11 @@ class ViewerTest {
         val sh = Shadows.shadowOf(p)
         assertTrue(sh.isPrepared)
         assertEquals(3000, p!!.duration)
+        // time text reads current / total, laid out LTR inside the RTL screen
+        val tF = AudioPlayerScreen::class.java.getDeclaredField("timeView").apply { isAccessible = true }
+        val timeView = tF.get(scr) as android.widget.TextView
+        assertEquals(View.LAYOUT_DIRECTION_LTR, timeView.layoutDirection)
+        assertEquals("٠:٠٠ / ٠:٠٣", timeView.text.toString())
         // play via the actual button
         val bF = AudioPlayerScreen::class.java.getDeclaredField("playBtn").apply { isAccessible = true }
         val playBtn = bF.get(scr) as android.widget.Button

@@ -23,14 +23,14 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         /** Test seam: when set, scans this root instead of the device storage. */
         @Volatile var fixtureRoot: File? = null
 
-        class CatMeta(val name: String, val color: Int, val soft: Int, val glyph: String)
+        class CatMeta(val name: String, val color: Int, val soft: Int, val icon: Int)
 
         val categories = linkedMapOf(
-            "images" to CatMeta("صور", C.green, C.greenSoft, "▦"),
-            "videos" to CatMeta("فيديو", C.purple, C.purpleSoft, "▶"),
-            "audio" to CatMeta("صوت", C.blue, C.blueSoft, "♪"),
-            "docs" to CatMeta("مستندات", C.amber, C.amberSoft, "▤"),
-            "archives" to CatMeta("أرشيف و APK", C.red, C.redSoft, "▥"),
+            "images" to CatMeta("صور", C.green, C.greenSoft, R.drawable.ic_image),
+            "videos" to CatMeta("فيديو", C.purple, C.purpleSoft, R.drawable.ic_video),
+            "audio" to CatMeta("صوت", C.blue, C.blueSoft, R.drawable.ic_audio),
+            "docs" to CatMeta("مستندات", C.amber, C.amberSoft, R.drawable.ic_doc),
+            "archives" to CatMeta("أرشيف و APK", C.red, C.redSoft, R.drawable.ic_archive),
         )
     }
 
@@ -67,7 +67,7 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         for ((key, meta) in categories) {
             val selected = key == category
             val ch = chip(
-                act, meta.glyph + " " + meta.name,
+                act, meta.name,
                 if (selected) meta.color else C.sub,
                 if (selected) meta.soft else C.card,
             )
@@ -149,14 +149,13 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
     }
 
     private fun fileRow(f: File, root: File): View {
-        val meta = categories[category] ?: CatMeta("", C.blue, C.blueSoft, "◈")
+        val meta = categories[category] ?: CatMeta("", C.blue, C.blueSoft, R.drawable.ic_file)
         val c = card(act, pad = 12)
         val r = row(act)
-        val ic = tv(act, meta.glyph, 18f, meta.color, true).apply {
+        val ic = iconView(act, meta.icon, meta.color, 20).apply {
             background = android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = act.dpf(10).toFloat(); setColor(meta.soft)
             }
-            gravity = android.view.Gravity.CENTER
         }
         r.addView(ic, lp(act.dpf(42), act.dpf(42)))
         val texts = col(act)

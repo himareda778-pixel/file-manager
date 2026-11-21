@@ -60,12 +60,17 @@ class AudioPlayerScreen(a: MainActivity, path: String?) : Screen(a), MediaPlayer
     }
 
     init {
+        // time + seek stay LTR so current/total read unambiguously inside the RTL layout
+        timeView.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        timeView.textDirection = View.TEXT_DIRECTION_LTR
+        timeView.gravity = android.view.Gravity.CENTER
+        seek.layoutDirection = View.LAYOUT_DIRECTION_LTR
         val body = col(act, act.dpf(16))
         body.gravity = android.view.Gravity.CENTER
         val c = card(act, pad = 24)
         val v = col(act)
         v.gravity = android.view.Gravity.CENTER_HORIZONTAL
-        v.addView(tv(act, "♪", 44f, C.brand))
+        v.addView(iconView(act, R.drawable.ic_audio, C.brand, 44))
         v.addView(spacer(act, 8))
         v.addView(tv(act, f.name, 16f, C.ink, true))
         v.addView(tv(act, fmtSize(f.length()), 12f, C.sub))

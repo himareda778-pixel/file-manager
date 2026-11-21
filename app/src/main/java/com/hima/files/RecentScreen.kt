@@ -47,11 +47,10 @@ class RecentScreen(a: MainActivity) : Screen(a) {
     private fun fileRow(f: File): View {
         val c = card(act, pad = 12)
         val r = row(act)
-        val ic = tv(act, "◈", 18f, C.blue, true).apply {
+        val ic = iconView(act, R.drawable.ic_file, C.blue, 20).apply {
             background = android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = act.dpf(10).toFloat(); setColor(C.blueSoft)
             }
-            gravity = android.view.Gravity.CENTER
         }
         r.addView(ic, lp(act.dpf(42), act.dpf(42)))
         val texts = col(act)
