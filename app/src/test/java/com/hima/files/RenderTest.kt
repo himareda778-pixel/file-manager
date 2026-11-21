@@ -144,11 +144,12 @@ class RenderTest {
     }
 
     @Test fun renderHomeDarkTheme() {
-        // user picked obsidian_sky before launch; activity applies it on create
+        // user picked the vice family (dark) before launch; activity applies it on create
         RuntimeEnvironment.getApplication()
-            .getSharedPreferences("fm_settings", 0).edit().putString("theme_id", "obsidian_sky").commit()
+            .getSharedPreferences("fm_settings", 0).edit()
+            .putString("theme_family", "vice").putBoolean("theme_dark", true).commit()
         val act = activity()
-        capture(act.window.decorView.rootView, "09-home-obsidian")
+        capture(act.window.decorView.rootView, "09-home-vice")
         // restore original palette for any later tests in this JVM
         RuntimeEnvironment.getApplication()
             .getSharedPreferences("fm_settings", 0).edit().clear().commit()
