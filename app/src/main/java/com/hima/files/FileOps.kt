@@ -97,12 +97,22 @@ object FileOps {
         safeWalk(root) { it.length() >= minBytes && !exclude(it) }
             .sortedByDescending { it.length() }.take(limit)
 
-    /** Real device files of one [category] (key of [categoryExts]), newest first. */
-    fun scanCategory(root: File, category: String, limit: Int = 300, exclude: (File) -> Boolean = { false }): List<File> {
-        val exts = categoryExts[category] ?: return emptyList()
-        return safeWalk(root) { f ->
+    /** Result of a category scan: [files] newest first, [truncated] true when
+     *  the walk hit its collection cap, so the UI must say results may be incomplete. */
+    data class CategoryScan(val files: List<File>, val truncated: Boolean)
+
+    /** Real device files of one [category] (key of [categoryExts]), newest first.
+     *  Collects up to [collectCap] matches; sets truncated when more exist. */
+    fun scanCategory(root: File, category: String, collectCap: Int = 5000, exclude: (File) -> Boolean = { false }): CategoryScan {
+        val exts = categoryExts[category] ?: return CategoryScan(emptyList(), false)
+        val found = safeWalk(root, maxResults = collectCap + 1) { f ->
             !exclude(f) && f.name.substringAfterLast('.', "").lowercase() in exts
-        }.sortedByDescending { it.lastModified() }.take(limit)
+        }
+        val truncated = found.size > collectCap
+        return CategoryScan(
+            found.take(collectCap).sortedByDescending { it.lastModified() },
+            truncated,
+        )
     }
 
     /**

@@ -208,12 +208,24 @@ class FileOpsTest {
         file("clip.mp4", "ccc", mtime = 1500)
         file("notes.txt", "dddd", mtime = 3000)
         val images = FileOps.scanCategory(tmp.root, "images")
-        assertEquals(listOf("new-pic.png", "old-pic.jpg"), images.map { it.name })
+        assertFalse(images.truncated)
+        assertEquals(listOf("new-pic.png", "old-pic.jpg"), images.files.map { it.name })
         val videos = FileOps.scanCategory(tmp.root, "videos")
-        assertEquals(listOf("clip.mp4"), videos.map { it.name })
+        assertEquals(listOf("clip.mp4"), videos.files.map { it.name })
         val docs = FileOps.scanCategory(tmp.root, "docs")
-        assertEquals(listOf("notes.txt"), docs.map { it.name })
-        assertTrue(FileOps.scanCategory(tmp.root, "audio").isEmpty())
+        assertEquals(listOf("notes.txt"), docs.files.map { it.name })
+        assertTrue(FileOps.scanCategory(tmp.root, "audio").files.isEmpty())
+    }
+
+    @Test fun scanCategoryFlagsTruncationAtCap() {
+        for (i in 1..5) file("pic-$i.jpg", "x", mtime = i * 1000L)
+        val scan = FileOps.scanCategory(tmp.root, "images", collectCap = 3)
+        // cap cuts by traversal order; the truncated flag is the honest signal
+        assertTrue(scan.truncated)
+        assertEquals(3, scan.files.size)
+        assertTrue(scan.files.all { it.name.startsWith("pic-") })
+        // within the collected set, order is newest-first
+        assertEquals(scan.files.sortedByDescending { it.lastModified() }, scan.files)
     }
 
     @Test fun categoryOfMapsKnownExtensions() {

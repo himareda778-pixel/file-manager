@@ -34,6 +34,8 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
 
     override val title = "التصنيفات"
     private var category: String = if (startCategory in categories.keys) startCategory!! else "images"
+    private var shown = 300
+    private var lastScan: FileOps.CategoryScan? = null
     private val body = col(act, act.dpf(16))
     private val scroll = ScrollView(act)
     private val chipsRow = row(act)
@@ -85,28 +87,44 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         val p = progress(act)
         listCol.addView(p, lp(-2, -2))
         val cat = category
+        shown = 300
         if (fixtureRoot != null) {
             // deterministic path for tests: scan on the calling thread
-            showResults(cat, try { FileOps.scanCategory(root, cat) } catch (e: Exception) { emptyList() })
+            lastScan = try { FileOps.scanCategory(root, cat) } catch (e: Exception) { FileOps.CategoryScan(emptyList(), false) }
+            showResults(cat)
             return
         }
         thread {
-            val files = try {
+            val scan = try {
                 FileOps.scanCategory(root, cat)
             } catch (e: Exception) {
-                emptyList<File>()
+                FileOps.CategoryScan(emptyList(), false)
             }
             act.runOnUiThread {
-                if (category == cat) showResults(cat, files)
+                if (category == cat) {
+                    lastScan = scan
+                    showResults(cat)
+                }
             }
         }
     }
 
-    private fun showResults(cat: String, files: List<File>) {
+    private fun showResults(cat: String) {
         val root = fixtureRoot ?: storageRoot()
+        val scan = lastScan ?: return
+        val total = scan.files.size
+        val shownFiles = scan.files.take(shown)
         listCol.removeAllViews()
-        countView.text = ar("${files.size}") + " ملف · " + (categories[cat]?.first ?: "")
-        if (files.isEmpty()) {
+        countView.text = "عرض " + ar("${shownFiles.size}") + " من " + ar("$total") + " · " + (categories[cat]?.first ?: "")
+        if (scan.truncated) {
+            val note = card(act, bgColor = C.amberSoft)
+            val v = col(act)
+            v.addView(tv(act, "الفحص وقف عند " + ar("$total") + " ملف — يمكن في ملفات أقدم مش ظاهرة في القايمة دي.", 13f, C.amber, true))
+            note.addView(v)
+            listCol.addView(note)
+            listCol.addView(spacer(act, 8))
+        }
+        if (shownFiles.isEmpty()) {
             val empty = card(act)
             val v = col(act)
             v.addView(tv(act, "مفيش ملفات من النوع ده ظاهرة على التخزين", 15f, C.ink, true))
@@ -116,7 +134,16 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
             listCol.addView(empty)
             return
         }
-        for (f in files) listCol.addView(fileRow(f, root))
+        for (f in shownFiles) listCol.addView(fileRow(f, root))
+        if (total > shownFiles.size) {
+            listCol.addView(spacer(act, 4))
+            val more = btn(act, "عرض أكثر (" + ar("${total - shownFiles.size}") + " باقي)", false, C.brand)
+            more.setOnClickListener {
+                shown += 300
+                showResults(cat)
+            }
+            listCol.addView(more, lp(-1, -2))
+        }
     }
 
     private fun fileRow(f: File, root: File): View {
