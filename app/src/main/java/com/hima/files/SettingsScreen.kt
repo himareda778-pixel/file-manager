@@ -53,7 +53,7 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         body.addView(spacer(a, 8))
         body.addView(toggleCard(
             "تقليل الحركة",
-            "إيقاف حركات الظهور والضغط لو بتزعجك.",
+            "إيقاف حركات الظهور والضغط والتنقل بين الشاشات لو بتزعجك.",
             UiPrefs.isReduceMotion(a)
         ) { on -> UiPrefs.setReduceMotion(a, on) })
         body.addView(spacer(act, 18))
@@ -93,6 +93,11 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         return grid
     }
 
+    /**
+     * Toggle card whose button repaints on every tap. The previous version
+     * captured [on] once, so the button label never changed and the toggle
+     * looked dead on the phone (real feedback, 2026-11-22).
+     */
     private fun toggleCard(title: String, desc: String, on: Boolean, onToggle: (Boolean) -> Unit): View {
         val c = card(act, pad = 12)
         val r = row(act)
@@ -101,10 +106,29 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         texts.addView(tv(act, title, 15f, C.ink, true))
         texts.addView(tv(act, desc, 12f, C.sub))
         r.addView(texts, lp(0, -2).apply { weight = 1f })
-        val b = btn(act, if (on) "مفعّل" else "إيقاف", on, C.brand)
-        b.setOnClickListener { onToggle(!on) }
+        var state = on
+        val b = btn(act, if (state) "مفعّل" else "إيقاف", state, C.brand)
+        b.setOnClickListener {
+            state = !state
+            onToggle(state)
+            paintToggle(b, state)
+        }
         r.addView(b, lp(-2, -2))
         c.addView(r)
         return c
+    }
+
+    private fun paintToggle(b: com.google.android.material.button.MaterialButton, on: Boolean) {
+        b.text = if (on) "مفعّل" else "إيقاف"
+        if (on) {
+            b.setBackgroundColor(C.brand)
+            b.setTextColor(if (luminance(C.brand) > 150) android.graphics.Color.parseColor("#1F2937") else android.graphics.Color.WHITE)
+            b.strokeWidth = 0
+        } else {
+            b.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            b.setTextColor(C.brand)
+            b.strokeWidth = act.dpf(1)
+            b.strokeColor = android.content.res.ColorStateList.valueOf(C.line)
+        }
     }
 }

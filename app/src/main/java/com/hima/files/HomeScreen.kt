@@ -128,11 +128,13 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         c.addView(v)
         body.addView(c)
 
-        // animate bar
-        c.post {
-            val anim = ValueAnimator.ofFloat(0f, 1f).setDuration(400)
-            anim.addUpdateListener { c.alpha = it.animatedValue as Float }
-            anim.start()
+        // animate bar (skipped entirely when the user asked for reduced motion)
+        if (!UiPrefs.reduceMotion) {
+            c.post {
+                val anim = ValueAnimator.ofFloat(0f, 1f).setDuration(400)
+                anim.addUpdateListener { c.alpha = it.animatedValue as Float }
+                anim.start()
+            }
         }
     }
 

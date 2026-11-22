@@ -38,13 +38,61 @@ class BrowserScreen(a: MainActivity) : Screen(a) {
     private lateinit var urlInput: EditText
     private lateinit var prog: ProgressBar
     private lateinit var statusArea: LinearLayout
+    private lateinit var backB: android.widget.TextView
+    private lateinit var fwdB: android.widget.TextView
     private var downloading = false
     @Volatile private var cancelRequested = false
+
+    /**
+     * Pages the user actually opened — typed in the address bar or tapped as a
+     * link (hasGesture). Ad pages that redirect on their own are NOT recorded,
+     * so back can jump straight out of an ad chain to the last real page.
+     */
+    private val intentional = ArrayList<String>()
+
+    private fun markIntentional(url: String) {
+        if (url == "about:blank") return
+        if (intentional.lastOrNull() != url) intentional.add(url)
+        if (intentional.size > 50) intentional.removeAt(0)
+    }
 
     init {
         val root = col(act, act.dpf(12))
 
-        root.addView(tv(act, "افتح الموقع هنا واضغط على رابط التنزيل — هيسألك عن المجلد قبل ما يبدأ. تسجيل دخولك في Chrome مش بينتقل هنا؛ سجّل من جوه المتصفح ده لو الموقع محتاج.", 12f, C.sub))
+        root.addView(tv(act, "افتح الموقع هنا واضغط على رابط التنزيل — هيسألك عن المجلد قبل ما يبدأ. زرار «رجوع» بيطلعك من أي صفحة إعلانات، وضغطة مطوّلة عليه بترجعك لأول صفحة فتحتها. تسجيل دخولك في Chrome مش بينتقل هنا؛ سجّل من جوه المتصفح ده لو الموقع محتاج.", 12f, C.sub))
+        root.addView(spacer(act, 8))
+
+        // Navigation row: on-screen back/forward/reload. The browser is a root
+        // tab, so the top bar has no back arrow — without these the user was
+        // trapped on ad pages (real phone feedback, 2026-11-22).
+        val navRow = row(act)
+        backB = navBtn("رجوع")
+        fwdB = navBtn("تقدم")
+        val reloadB = navBtn("تحديث")
+        backB.setOnClickListener { goBack() }
+        // long-press: escape the whole chain, back to the first page the user opened
+        backB.setOnLongClickListener {
+            if (!::web.isInitialized) return@setOnLongClickListener false
+            val hist = web.copyBackForwardList()
+            val cur = hist.currentIndex
+            for (i in 0 until cur) {
+                val u = hist.getItemAtIndex(i)?.url ?: continue
+                if (intentional.contains(u)) {
+                    web.goBackOrForward(i - cur)
+                    refreshNavButtons()
+                    return@setOnLongClickListener true
+                }
+            }
+            false
+        }
+        fwdB.setOnClickListener { if (::web.isInitialized && web.canGoForward()) { web.goForward(); refreshNavButtons() } }
+        reloadB.setOnClickListener { if (::web.isInitialized) web.reload() }
+        navRow.addView(backB)
+        navRow.addView(spacerH(act, 8))
+        navRow.addView(fwdB)
+        navRow.addView(spacerH(act, 8))
+        navRow.addView(reloadB)
+        root.addView(navRow)
         root.addView(spacer(act, 8))
 
         // URL row
@@ -82,16 +130,22 @@ class BrowserScreen(a: MainActivity) : Screen(a) {
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val s = request.url.toString()
-                if (s.startsWith("http://") || s.startsWith("https://")) return false
+                if (s.startsWith("http://") || s.startsWith("https://")) {
+                    // a real tap on a link: this page is one the user chose
+                    if (request.hasGesture()) markIntentional(s)
+                    return false
+                }
                 // block intent:/market:/tel: etc. — this is a download browser, not a launcher
                 return true
             }
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 prog.visibility = View.VISIBLE
                 if (url != null && url != "about:blank") urlInput.setText(url)
+                refreshNavButtons()
             }
             override fun onPageFinished(view: WebView, url: String?) {
                 prog.visibility = View.GONE
+                refreshNavButtons()
             }
         }
         web.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
@@ -102,13 +156,51 @@ class BrowserScreen(a: MainActivity) : Screen(a) {
         statusArea = col(act)
         root.addView(statusArea)
 
+        refreshNavButtons()
+
         addView(root)
     }
 
-    /** Back inside the browser walks its history first. */
+    /** Back inside the browser: straight out of any ad chain to the last page
+     *  the user actually opened, or one plain step back during normal browsing. */
     fun goBack(): Boolean {
-        if (::web.isInitialized && web.canGoBack()) { web.goBack(); return true }
-        return false
+        if (!::web.isInitialized || !web.canGoBack()) return false
+        val hist = web.copyBackForwardList()
+        val cur = hist.currentIndex
+        val target = smartBackTarget((0 until hist.size).map { hist.getItemAtIndex(it)?.url ?: "" }, cur, intentional.toSet())
+        if (target != null) web.goBackOrForward(target - cur) else web.goBack()
+        refreshNavButtons()
+        return true
+    }
+
+    private fun navBtn(label: String): android.widget.TextView =
+        tv(act, label, 13f, C.ink, true).apply {
+            setPadding(act.dpf(14), act.dpf(6), act.dpf(14), act.dpf(6))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = act.dpf(10).toFloat()
+                setColor(C.card)
+                setStroke(act.dpf(1), C.line)
+            }
+        }
+
+    private fun refreshNavButtons() {
+        if (!::web.isInitialized || !::backB.isInitialized) return
+        backB.alpha = if (web.canGoBack()) 1f else 0.35f
+        fwdB.alpha = if (web.canGoForward()) 1f else 0.35f
+    }
+
+    companion object {
+        /**
+         * Which history index back should land on: the newest entry below
+         * [current] that the user intentionally opened (skipping ad-redirect
+         * chains), or null when there is none and back is a plain single step.
+         */
+        fun smartBackTarget(urls: List<String>, current: Int, intentional: Set<String>): Int? {
+            for (i in current - 1 downTo 0) {
+                if (urls[i] in intentional) return i
+            }
+            return null
+        }
     }
 
     override fun onLeave() {
@@ -123,6 +215,7 @@ class BrowserScreen(a: MainActivity) : Screen(a) {
         var u = urlInput.text.toString().trim()
         if (u.isEmpty()) return
         if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://$u"
+        markIntentional(u)
         web.loadUrl(u)
     }
 

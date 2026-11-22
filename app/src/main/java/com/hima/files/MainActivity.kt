@@ -284,8 +284,12 @@ class MainActivity : AppCompatActivity() {
         container.removeAllViews()
         stack.add(name to s)
         container.addView(s, FrameLayout.LayoutParams(-1, -1))
-        s.alpha = 0f
-        s.animate().alpha(1f).setDuration(120).start()
+        if (UiPrefs.reduceMotion) {
+            s.alpha = 1f
+        } else {
+            s.alpha = 0f
+            s.animate().alpha(1f).setDuration(120).start()
+        }
         titleView.text = s.title
         backBtn.visibility = if (stack.size > 1) View.VISIBLE else View.GONE
         if (stack.size == 1) highlightTab(name)

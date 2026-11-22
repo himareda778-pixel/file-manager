@@ -143,6 +143,56 @@ class RenderTest {
             pump()
             capture(act.window.decorView.rootView, "21-browser")
             assertEquals("متصفح التنزيل", currentScreen(act).title)
+            // 2026-11-22 phone feedback: on-screen navigation must exist —
+            // the browser is a root tab, so the top bar has no back arrow
+            val bRoot = act.window.decorView.rootView
+            assertTrue("browser must show رجوع", findText(bRoot, "رجوع"))
+            assertTrue("browser must show تقدم", findText(bRoot, "تقدم"))
+            assertTrue("browser must show تحديث", findText(bRoot, "تحديث"))
+        } finally {
+            UiPrefs.reduceMotion = false
+        }
+    }
+
+    @Test fun reduceMotionToggleFlipsVisiblyAndPersists() {
+        val app = RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("fm_settings", 0).edit().clear().commit()
+        UiPrefs.applySaved(app)
+        assertFalse(UiPrefs.reduceMotion)
+        val act = activity()
+        act.show("settings", null, replace = true)
+        pump()
+        // default prefs: no theme family chosen, so the only MaterialButtons on
+        // the settings screen are the two accessibility toggles, in order
+        val buttons = ArrayList<com.google.android.material.button.MaterialButton>()
+        fun collect(v: View) {
+            if (v is com.google.android.material.button.MaterialButton) buttons.add(v)
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) collect(v.getChildAt(i))
+        }
+        collect(act.window.decorView.rootView)
+        assertEquals("settings must show both accessibility toggles", 2, buttons.size)
+        val motionBtn = buttons[1]
+        assertEquals("إيقاف", motionBtn.text.toString())
+        motionBtn.performClick()
+        pump()
+        assertTrue("toggle must persist the pref", UiPrefs.isReduceMotion(app))
+        assertTrue("toggle must flip the live static", UiPrefs.reduceMotion)
+        assertEquals("button must repaint to مفعّل (was stuck before)", "مفعّل", motionBtn.text.toString())
+        motionBtn.performClick()
+        pump()
+        assertFalse(UiPrefs.isReduceMotion(app))
+        assertEquals("إيقاف", motionBtn.text.toString())
+        app.getSharedPreferences("fm_settings", 0).edit().clear().commit()
+        UiPrefs.applySaved(app)
+    }
+
+    @Test fun reduceMotionSkipsScreenFade() {
+        val act = activity()
+        UiPrefs.reduceMotion = true // after onCreate: applySaved() would overwrite the static
+        try {
+            act.show("settings", null, replace = true)
+            // no pump: with reduced motion the new screen is fully visible at once
+            assertEquals(1f, currentScreen(act).alpha, 0.001f)
         } finally {
             UiPrefs.reduceMotion = false
         }
