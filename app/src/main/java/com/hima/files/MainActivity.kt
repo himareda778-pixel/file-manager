@@ -42,15 +42,27 @@ class MainActivity : AppCompatActivity() {
         handleShare(intent)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
-        val root = col(this)
-        root.background = ThemeManager.rootBackground(this)
         UiPrefs.applySaved(this)
+        val pal = ThemeManager.current(this)
+        window.statusBarColor = pal.bgTop; window.navigationBarColor = pal.bgBottom
+        if (ThemeManager.isLight(pal)) {
+            var f = window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            if (android.os.Build.VERSION.SDK_INT >= 26) f = f or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            window.decorView.systemUiVisibility = f
+        }
+        val base = FrameLayout(this)
+        base.background = ThemeManager.rootBackground(this)
+        base.addView(BubblesView(this, pal, !UiPrefs.reduceMotion), FrameLayout.LayoutParams(-1, -1))
+        if (pal.family == "vice") base.addView(ImageView(this).apply {
+            setImageResource(R.drawable.bg_palms); alpha = 0.16f; scaleType = ImageView.ScaleType.CENTER_CROP
+        }, FrameLayout.LayoutParams(-1, -1))
+        val root = col(this)
 
         // Top bar (transparent so the themed gradient shows through)
         val top = row(this).apply {
             setPadding(dpf(16), dpf(12), dpf(16), dpf(12))
         }
-        backBtn = tv(this, "‹", 28f, C.sub, true).apply {
+        backBtn = tv(this, "‹", 28f, C.brand, true).apply {
             visibility = View.GONE
             setOnClickListener { onBackPressed() }
             setPadding(dpf(8), 0, dpf(8), 0)
@@ -58,24 +70,33 @@ class MainActivity : AppCompatActivity() {
         titleView = tv(this, "", 20f, C.ink, true)
         // Version badge follows BuildConfig so it can never drift from the release.
         val badge = chip(this, ar(BuildConfig.VERSION_NAME).replace('.', '٫'), C.amber, C.amberSoft)
-        // Left-side menu: settings + about
-        val menuBtn = tv(this, "☰", 22f, C.sub, true).apply {
+        // قائمة الثيمات الجانبية (تفتح على الشمال كما طلب المستخدم)
+        val menuBtn = tv(this, "☰", 24f, C.brand, true).apply {
             setPadding(dpf(8), 0, dpf(4), 0)
             setOnClickListener { openDrawer() }
         }
+        // زر شمس/قمر ثابت: يبدّل نفس العائلة بين فاتح وداكن — نفس سلوك COLTON
+        val dk = ThemeManager.isDark(this)
+        val darkBtn = tv(this, if (dk) "☀" else "☾", 22f, C.brand, true).apply {
+            setPadding(dpf(8), 0, dpf(8), 0)
+            setOnClickListener {
+                ThemeManager.select(this@MainActivity, ThemeManager.savedFamily(this@MainActivity), !dk)
+                recreate()
+            }
+        }
+        top.addView(menuBtn, lp(-2, -2))
         top.addView(backBtn, lp(-2, -2))
         top.addView(titleView, lp(0, -2).apply { weight = 1f; marginStart = dpf(4) })
         top.addView(badge, lp(-2, -2))
-        top.addView(menuBtn, lp(-2, -2))
+        top.addView(darkBtn, lp(-2, -2))
         root.addView(top, lp(-1, -2))
 
         container = FrameLayout(this)
         root.addView(container, lp(-1, 0).apply { weight = 1f })
 
         navBar = row(this).apply {
-            setBackgroundColor(C.card)
+            setBackgroundColor(ThemeManager.withAlpha(pal.bgTop, 0xEE))
             setPadding(dpf(6), dpf(6), dpf(6), dpf(6))
-            elevation = dpf(8).toFloat()
         }
         addNavTab(navBar, "الرئيسية", "home")
         addNavTab(navBar, "الفولدرات", "folders")
@@ -83,8 +104,9 @@ class MainActivity : AppCompatActivity() {
         addNavTab(navBar, "التطبيقات", "apps")
         addNavTab(navBar, "الإعدادات", "settings")
         root.addView(navBar, lp(-1, -2))
+        base.addView(root, FrameLayout.LayoutParams(-1, -1))
 
-        setContentView(root)
+        setContentView(base)
 
         if (!hasStorageAccess()) {
             showPermissionScreen()
@@ -111,7 +133,7 @@ class MainActivity : AppCompatActivity() {
         val panelW = (resources.displayMetrics.widthPixels * 0.82f).toInt().coerceAtMost(dpf(340))
         val panel = col(this)
         val panelBg = android.graphics.drawable.GradientDrawable().apply {
-            setColor(C.bg)
+            setColor(C.card)
             cornerRadii = floatArrayOf(0f, 0f, dpf(18).toFloat(), dpf(18).toFloat(), dpf(18).toFloat(), dpf(18).toFloat(), 0f, 0f)
         }
         panel.background = panelBg
@@ -123,27 +145,13 @@ class MainActivity : AppCompatActivity() {
         panel.addView(scroll, lp(-1, -1))
 
         inner.addView(tv(this, "الثيمات", 19f, C.ink, true))
-        inner.addView(spacer(this, 4))
-        // واجهة الثيم: the current theme, on top
-        val fam = ThemeManager.savedFamily(this)
-        val curName = fam?.let { f -> ThemeManager.families.first { it.first == f }.second + (if (ThemeManager.isDark(this)) " · داكن" else " · فاتح") } ?: "الأصلي"
-        inner.addView(tv(this, "الحالي: $curName", 13f, C.sub))
         inner.addView(spacer(this, 12))
-        // واجهة الثيمز: every theme as a compact square with its own gleam
-        val entries = listOf<String?>(null) + ThemeManager.families.map { it.first }
-        var gridRow: LinearLayout? = null
-        entries.forEachIndexed { i, family ->
-            if (i % 2 == 0) {
-                gridRow = row(this)
-                inner.addView(gridRow, lp(-1, -2))
-            }
-            val sq = ThemeManager.themeSquare(this, family, family == fam) {
-                ThemeManager.select(this, family, if (family == null) false else ThemeManager.isDark(this))
-                recreate()
-            }
-            gridRow!!.addView(sq, lpm(0, dpf(96), dpf(4), dpf(4), dpf(4), dpf(4)).apply { weight = 1f })
-        }
-        if (entries.size % 2 != 0) gridRow!!.addView(spacerH(this, 1), lp(0, 1).apply { weight = 1f })
+        // نفس شبكة سمات COLTON: مربع بتدرج الوضع الحالي لكل عائلة
+        inner.addView(ThemeManager.themeGrid(this, 2, panelW - dpf(32)) { closeDrawer(); recreate() })
+        inner.addView(spacer(this, 12))
+        val settingsBtn = btn(this, "الإعدادات", false)
+        settingsBtn.setOnClickListener { closeDrawer(); switchTab("settings") }
+        inner.addView(settingsBtn, lp(-1, -2))
         inner.addView(spacer(this, 24))
 
         // panel anchored to the physical LEFT edge, as requested ("يفتح على الشمال")

@@ -14,30 +14,22 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         scroll.addView(body)
         addView(scroll)
 
-        // الثيمات: compact squares grouped at the top, with each theme's own gleam
-        body.addView(tv(a, "الثيمات", 17f, C.ink, true))
-        body.addView(spacer(a, 4))
-        body.addView(tv(a, "نفس عائلات ثيمات COLTON الثمانية، فاتح أو داكن. سيب «الأصلي» لو عاجباك ألوان التطبيق الأساسية.", 13f, C.sub))
+        // المظهر: نفس عرض COLTON — زر الوضع ثم شبكة السمات بالوضع الحالي
+        body.addView(tv(a, "المظهر", 17f, C.ink, true))
         body.addView(spacer(a, 10))
-        body.addView(themeGrid())
+        val dark = ThemeManager.isDark(a)
+        val modeRow = row(act)
+        val fam = ThemeManager.savedFamily(a)
+        val lightBtn = btn(act, "فاتح", !dark)
+        lightBtn.setOnClickListener { ThemeManager.select(act, fam, false); act.recreate() }
+        val darkBtn = btn(act, "داكن", dark)
+        darkBtn.setOnClickListener { ThemeManager.select(act, fam, true); act.recreate() }
+        modeRow.addView(lightBtn, lpm(0, -2, 0, 0, act.dpf(8), 0).apply { weight = 1f })
+        modeRow.addView(darkBtn, lp(0, -2).apply { weight = 1f })
+        body.addView(modeRow, lp(-1, -2))
         body.addView(spacer(a, 10))
-
-        val currentFamily = ThemeManager.savedFamily(a)
-        if (currentFamily != null) {
-            val dark = ThemeManager.isDark(a)
-            val c = card(act, pad = 12)
-            val r = row(act)
-            r.gravity = android.view.Gravity.CENTER_VERTICAL
-            r.addView(tv(act, "الوضع", 15f, C.ink, true), lp(0, -2).apply { weight = 1f })
-            val lightBtn = btn(act, "فاتح", !dark, C.brand)
-            lightBtn.setOnClickListener { ThemeManager.select(act, currentFamily, false); act.recreate() }
-            val darkBtn = btn(act, "داكن", dark, C.brand)
-            darkBtn.setOnClickListener { ThemeManager.select(act, currentFamily, true); act.recreate() }
-            r.addView(lightBtn, lpm(-2, -2, 0, 0, act.dpf(8), 0))
-            r.addView(darkBtn, lp(-2, -2))
-            c.addView(r)
-            body.addView(c)
-        }
+        val gridW = act.resources.displayMetrics.widthPixels - act.dpf(32)
+        body.addView(ThemeManager.themeGrid(act, 3, gridW) { act.recreate() })
         body.addView(spacer(act, 18))
 
         // إمكانية الوصول
@@ -70,29 +62,6 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         body.addView(spacer(act, 24))
     }
 
-    /** 3-per-row compact squares: original palette + the 8 COLTON families. */
-    private fun themeGrid(): View {
-        val grid = col(act)
-        val current = ThemeManager.savedFamily(act)
-        val entries = listOf<String?>(null) + ThemeManager.families.map { it.first }
-        var r: LinearLayout? = null
-        entries.forEachIndexed { i, family ->
-            if (i % 3 == 0) {
-                r = row(act)
-                grid.addView(r, lp(-1, -2))
-            }
-            val sq = ThemeManager.themeSquare(act, family, family == current) {
-                ThemeManager.select(act, family, if (family == null) false else ThemeManager.isDark(act))
-                act.recreate()
-            }
-            r!!.addView(sq, lpm(0, act.dpf(86), act.dpf(4), act.dpf(4), act.dpf(4), act.dpf(4)).apply { weight = 1f })
-        }
-        // pad the last row so squares stay equal width
-        val rem = entries.size % 3
-        if (rem != 0) repeat(3 - rem) { r!!.addView(spacerH(act, 1), lp(0, 1).apply { weight = 1f }) }
-        return grid
-    }
-
     /**
      * Toggle card whose button repaints on every tap. The previous version
      * captured [on] once, so the button label never changed and the toggle
@@ -120,15 +89,6 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
 
     private fun paintToggle(b: com.google.android.material.button.MaterialButton, on: Boolean) {
         b.text = if (on) "مفعّل" else "إيقاف"
-        if (on) {
-            b.setBackgroundColor(C.brand)
-            b.setTextColor(if (luminance(C.brand) > 150) android.graphics.Color.parseColor("#1F2937") else android.graphics.Color.WHITE)
-            b.strokeWidth = 0
-        } else {
-            b.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            b.setTextColor(C.brand)
-            b.strokeWidth = act.dpf(1)
-            b.strokeColor = android.content.res.ColorStateList.valueOf(C.line)
-        }
+        stylePill(b, on, C.brand)
     }
 }

@@ -28,6 +28,9 @@ object C {
     var track = Color.parseColor("#EAE8E3")
     var brand = Color.parseColor("#0E7A6D")
     var brandSoft = Color.parseColor("#DBF0E8")
+    var accent = Color.parseColor("#0E7A6D")
+    var accent2 = Color.parseColor("#0E7A6D")
+    var cardStroke = Color.parseColor("#E5E2DC")
     // Semantic accents, constant across themes:
     val amber = Color.parseColor("#B45309")
     val amberSoft = Color.parseColor("#FDE8CF")
@@ -39,6 +42,12 @@ object C {
     val blueSoft = Color.parseColor("#DBE8FE")
     val purple = Color.parseColor("#7C3AED")
     val purpleSoft = Color.parseColor("#EDE9FE")
+}
+
+/** خط التطبيق: IBM Plex Sans Arabic (ترخيص SIL OFL 1.1) — نفس خط COLTON. */
+object Fonts {
+    fun regular(c: Context): Typeface = c.resources.getFont(R.font.plex_regular)
+    fun bold(c: Context): Typeface = c.resources.getFont(R.font.plex_bold)
 }
 
 /** Blend [fg] over [bg] at [amount] (0..1 of fg). */
@@ -111,7 +120,7 @@ fun tv(ctx: Context, text: String, sp: Float = 15f, color: Int = C.ink, bold: Bo
         // from visually reordering; the first strong character sets direction,
         // so pure Arabic stays RTL and the name always precedes its suffix.
         this.text = "\u2068$text\u2069"; textSize = sp * UiPrefs.fontScale; setTextColor(color)
-        if (bold) setTypeface(typeface, Typeface.BOLD)
+        typeface = if (bold) Fonts.bold(ctx) else Fonts.regular(ctx)
         layoutDirection = View.LAYOUT_DIRECTION_RTL
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
     }
@@ -144,11 +153,11 @@ fun card(ctx: Context, pad: Int = 16, bgColor: Int = C.card): MaterialCardView =
             }
             false
         }
-        radius = ctx.dpf(14).toFloat()
+        radius = ctx.dpf(18).toFloat()
         cardElevation = 0f
         setCardBackgroundColor(bgColor)
-        strokeWidth = ctx.dpf(1)
-        strokeColor = C.line
+        strokeWidth = 2
+        strokeColor = C.cardStroke
         setContentPadding(ctx.dpf(pad), ctx.dpf(pad), ctx.dpf(pad), ctx.dpf(pad))
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
@@ -171,24 +180,45 @@ fun iconView(ctx: Context, res: Int, color: Int, sizeDp: Int = 22): android.widg
         setColorFilter(color)
         scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
         layoutParams = LinearLayout.LayoutParams(ctx.dpf(sizeDp), ctx.dpf(sizeDp))
-    }fun btn(ctx: Context, text: String, filled: Boolean = true, color: Int = C.ink): MaterialButton =
+    }fun btn(ctx: Context, text: String, filled: Boolean = true, color: Int = C.brand): MaterialButton =
     MaterialButton(ctx).apply {
         this.text = text
-        cornerRadius = ctx.dpf(10)
-        if (filled) {
-            setBackgroundColor(color)
-            // readable label on any brand color, light or dark
-            setTextColor(if (luminance(color) > 150) Color.parseColor("#1F2937") else Color.WHITE)
-        } else {
-            setBackgroundColor(Color.TRANSPARENT); setTextColor(color)
-            strokeWidth = ctx.dpf(1); strokeColor = android.content.res.ColorStateList.valueOf(C.line)
-        }
+        stylePill(this, filled, color)
+        insetTop = 0; insetBottom = 0
+        minHeight = ctx.dpf(48); minimumHeight = ctx.dpf(48)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        typeface = Fonts.bold(ctx)
+        isAllCaps = false
     }
+
+/** زر COLTON: متدرج accent→accent2 ممتلئ أو محدد بإطار شفاف عند filled=false. */
+fun stylePill(b: MaterialButton, filled: Boolean, color: Int) {
+    val ctx = b.context
+    if (filled) {
+        val t = ThemeManager.current(ctx)
+        val from = if (color == C.brand) ThemeManager.button(t).from else color
+        val to = if (color == C.brand) ThemeManager.button(t).to else blend(color, C.card, 0.30f)
+        val label = if (color == C.brand) ThemeManager.button(t).label
+            else listOf(C.bg, C.ink, Color.BLACK, Color.WHITE).maxByOrNull { minOf(ThemeManager.contrast(it, from), ThemeManager.contrast(it, to)) }!!
+        b.background = GradientDrawable(GradientDrawable.Orientation.RIGHT_LEFT, intArrayOf(from, to)).apply { cornerRadius = ctx.dpf(24).toFloat() }
+        b.setTextColor(label)
+        b.strokeWidth = 0
+    } else {
+        b.background = GradientDrawable().apply {
+            cornerRadius = ctx.dpf(24).toFloat()
+            setColor(ThemeManager.withAlpha(C.card, 150))
+            setStroke(ctx.dpf(2), ThemeManager.withAlpha(C.ink, 150))
+        }
+        b.setTextColor(C.ink)
+        b.strokeWidth = 0
+    }
+    b.backgroundTintList = null
+}
 
 fun chip(ctx: Context, text: String, fg: Int, bgColor: Int): TextView =
     TextView(ctx).apply {
         this.text = text; textSize = 13f; setTextColor(fg)
-        setTypeface(typeface, Typeface.BOLD)
+        typeface = Fonts.bold(ctx)
         val d = GradientDrawable().apply { cornerRadius = ctx.dpf(14).toFloat(); setColor(bgColor) }
         background = d
         setPadding(ctx.dpf(12), ctx.dpf(6), ctx.dpf(12), ctx.dpf(6))

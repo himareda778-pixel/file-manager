@@ -52,12 +52,14 @@ class ThemeTest {
         }
     }
 
-    @Test fun noChoiceKeepsOriginalPalette() {
+    @Test fun noChoiceDefaultsToSeaDark() {
+        // parity with COLTON: the app opens on COLTON's default (sea, dark)
         val app = RuntimeEnvironment.getApplication()
-        assertNull(ThemeManager.savedFamily(app))
+        assertEquals("sea", ThemeManager.savedFamily(app))
+        assertTrue(ThemeManager.isDark(app))
         ThemeManager.applySaved(app)
-        assertEquals(Color.parseColor("#F7F7F5"), C.bg)
-        assertEquals(Color.parseColor("#0E7A6D"), C.brand)
+        assertEquals(Color.parseColor("#031722"), C.bg)
+        assertEquals(Color.parseColor("#2BD4D0"), C.accent)
     }
 
     @Test fun selectPersistsFamilyAndModeAndRestores() {
@@ -67,7 +69,8 @@ class ThemeTest {
         assertTrue(ThemeManager.isDark(app))
         assertEquals(Color.parseColor("#031722"), C.bg)
         assertEquals(Color.parseColor("#1AA6A9"), C.bgBottom)
-        assertEquals(Color.parseColor("#2BD4D0"), C.brand)
+        assertEquals(Color.parseColor("#2BD4D0"), C.accent)
+        assertEquals(Color.parseColor("#9DF5E4"), C.brand)
         assertEquals(Color.parseColor("#EAFBFA"), C.ink)
         // mode toggle keeps the family
         ThemeManager.select(app, "sea", false)
@@ -75,13 +78,8 @@ class ThemeTest {
         assertFalse(ThemeManager.isDark(app))
         assertEquals(Color.parseColor("#F2FBFB"), C.bg)
         // a fresh applySaved (as a recreated activity would do) keeps the choice
-        ThemeManager.applyPalette(null)
         ThemeManager.applySaved(app)
         assertEquals(Color.parseColor("#F2FBFB"), C.bg)
-        // back to original
-        ThemeManager.select(app, null, false)
-        assertNull(ThemeManager.savedFamily(app))
-        assertEquals(Color.parseColor("#F7F7F5"), C.bg)
     }
 
     @Test fun legacyThemeIdMigratesToFamily() {
@@ -89,10 +87,10 @@ class ThemeTest {
         app.getSharedPreferences("fm_settings", 0).edit().putString("theme_id", "calm_lavender").commit()
         assertEquals("violet", ThemeManager.savedFamily(app))
         assertFalse(ThemeManager.isDark(app))
-        // unknown legacy ids fall back to original palette without crashing
+        // unknown legacy ids fall back to the sea default without crashing
         app.getSharedPreferences("fm_settings", 0).edit().putString("theme_id", "obsidian_sky").commit()
         app.getSharedPreferences("fm_settings", 0).edit().remove("theme_family").commit()
-        assertNull(ThemeManager.savedFamily(app))
+        assertEquals("sea", ThemeManager.savedFamily(app))
     }
 
     @Test fun filledButtonContrastFollowsBrandLuminance() {

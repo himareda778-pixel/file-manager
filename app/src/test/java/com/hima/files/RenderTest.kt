@@ -162,16 +162,15 @@ class RenderTest {
         val act = activity()
         act.show("settings", null, replace = true)
         pump()
-        // default prefs: no theme family chosen, so the only MaterialButtons on
-        // the settings screen are the two accessibility toggles, in order
+        // settings shows فاتح/داكن mode pills first, then the two accessibility toggles
         val buttons = ArrayList<com.google.android.material.button.MaterialButton>()
         fun collect(v: View) {
             if (v is com.google.android.material.button.MaterialButton) buttons.add(v)
             if (v is android.view.ViewGroup) for (i in 0 until v.childCount) collect(v.getChildAt(i))
         }
         collect(act.window.decorView.rootView)
-        assertEquals("settings must show both accessibility toggles", 2, buttons.size)
-        val motionBtn = buttons[1]
+        assertEquals("settings must show mode pills + both accessibility toggles", 4, buttons.size)
+        val motionBtn = buttons[3]
         assertEquals("إيقاف", motionBtn.text.toString())
         motionBtn.performClick()
         pump()

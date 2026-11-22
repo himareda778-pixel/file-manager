@@ -55,12 +55,13 @@ object ThemeManager {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** Saved family, or null when the user never picked a theme (original palette).
-     *  Migrates a legacy v1.1 theme_id where the family survives in COLTON. */
-    fun savedFamily(ctx: Context): String? {
+    /** Saved family; defaults to COLTON's default (sea) so Malafaty opens with
+     *  the same look as COLTON. Migrates a legacy v1.1 theme_id where the
+     *  family survives in COLTON. */
+    fun savedFamily(ctx: Context): String {
         val p = prefs(ctx)
         p.getString(KEY_FAMILY, null)?.let { return it }
-        val legacy = p.getString(KEY_LEGACY, null) ?: return null
+        val legacy = p.getString(KEY_LEGACY, null) ?: return "sea"
         val mapped = when (legacy) {
             "calm_deep_ocean" -> "ocean"
             "misty_forest" -> "emerald"
@@ -75,40 +76,88 @@ object ThemeManager {
                 putBoolean(KEY_DARK, false)
             }
         }.apply()
-        return mapped
+        return mapped ?: "sea"
     }
 
-    fun isDark(ctx: Context) = prefs(ctx).getBoolean(KEY_DARK, false)
+    fun isDark(ctx: Context) = prefs(ctx).getBoolean(KEY_DARK, true)
 
-    /** Current palette, or null for the app's original colors. */
-    fun current(ctx: Context): P? = savedFamily(ctx)?.let { variant(it, isDark(ctx)) }
+    /** Current palette; always one of the 8 COLTON families. */
+    fun current(ctx: Context): P = variant(savedFamily(ctx), isDark(ctx))
 
-    fun select(ctx: Context, family: String?, dark: Boolean) {
+    fun select(ctx: Context, family: String, dark: Boolean) {
         prefs(ctx).edit().apply {
-            if (family == null) remove(KEY_FAMILY) else {
-                putString(KEY_FAMILY, family)
-                putBoolean(KEY_DARK, dark)
-            }
+            putString(KEY_FAMILY, family)
+            putBoolean(KEY_DARK, dark)
         }.apply()
         applyPalette(current(ctx))
     }
 
-    fun applyPalette(t: P?) {
-        if (t == null) {
-            C.bg = c("#F7F7F5"); C.bgBottom = C.bg; C.flat = true
-            C.card = Color.WHITE; C.ink = c("#1F2937"); C.sub = c("#6B7280")
-            C.line = c("#E5E2DC"); C.track = c("#EAE8E3"); C.brand = c("#0E7A6D"); C.brandSoft = c("#DBF0E8")
-        } else {
-            C.bg = t.bgTop; C.bgBottom = t.bgBottom; C.flat = t.flat
-            C.card = t.card; C.ink = t.text; C.sub = t.dim
-            C.line = blend(t.text, t.bgTop, if (t.dark) 0.22f else 0.14f)
-            C.track = blend(t.text, t.bgTop, if (t.dark) 0.16f else 0.10f)
-            C.brand = t.accent
-            C.brandSoft = blend(t.accent, t.card, if (t.dark) 0.30f else 0.16f)
-        }
+    fun applyPalette(t: P) {
+        C.bg = t.bgTop; C.bgBottom = t.bgBottom; C.flat = t.flat
+        C.card = t.card; C.ink = t.text; C.sub = dimText(t)
+        C.line = blend(t.text, t.bgTop, if (t.dark) 0.22f else 0.14f)
+        C.track = blend(t.text, t.bgTop, if (t.dark) 0.16f else 0.10f)
+        C.accent = t.accent; C.accent2 = t.accent2
+        C.brand = accentText(t)
+        C.brandSoft = blend(t.accent, t.card, if (t.dark) 0.30f else 0.16f)
+        C.cardStroke = withAlpha(t.accent, 0x55)
     }
 
     fun applySaved(ctx: Context) = applyPalette(current(ctx))
+
+    // ---- COLTON theme engine helpers (ported 1:1 so every surface matches) ----
+    private fun lum(x: Int): Double { fun ch(v: Int): Double { val s = v / 255.0; return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4) }; return 0.2126 * ch(Color.red(x)) + 0.7152 * ch(Color.green(x)) + 0.0722 * ch(Color.blue(x)) }
+    fun contrast(a: Int, b: Int): Double { val x = lum(a); val y = lum(b); return (maxOf(x, y) + 0.05) / (minOf(x, y) + 0.05) }
+    fun accentText(t: P): Int {
+        var c = t.accent2; var k = 0f
+        while (k < 1f && (contrast(c, t.card) < 4.5 || contrast(c, t.bgTop) < 4.5)) {
+            k += 0.05f
+            c = Color.rgb((Color.red(t.accent2) + (Color.red(t.text) - Color.red(t.accent2)) * k).toInt(), (Color.green(t.accent2) + (Color.green(t.text) - Color.green(t.accent2)) * k).toInt(), (Color.blue(t.accent2) + (Color.blue(t.text) - Color.blue(t.accent2)) * k).toInt())
+        }
+        return c
+    }
+    fun isLight(t: P) = lum(t.bgTop) > 0.4
+    fun over(top: Int, bottom: Int): Int { val a = Color.alpha(top) / 255f; return Color.rgb((Color.red(top) * a + Color.red(bottom) * (1 - a)).toInt(), (Color.green(top) * a + Color.green(bottom) * (1 - a)).toInt(), (Color.blue(top) * a + Color.blue(bottom) * (1 - a)).toInt()) }
+    fun onFill(t: P, fill: Int): Int = listOf(t.text, t.bgTop, Color.BLACK, Color.WHITE).maxByOrNull { contrast(it, fill) }!!
+    fun legible(c0: Int, t: P, vararg on: Int): Int {
+        var k = 0f; var c = c0
+        while (k < 1f && on.any { contrast(c, it) < 4.5 }) {
+            k += 0.05f
+            c = Color.rgb((Color.red(c0) + (Color.red(t.text) - Color.red(c0)) * k).toInt(), (Color.green(c0) + (Color.green(t.text) - Color.green(c0)) * k).toInt(), (Color.blue(c0) + (Color.blue(t.text) - Color.blue(c0)) * k).toInt())
+        }
+        return c
+    }
+    fun dimText(t: P): Int = legible(t.dim, t, t.card, t.bgTop)
+    /** ألوان الزر المتدرج مثل COLTON: accent→accent2 مع أعلى تباين للنص. */
+    class Btn(val from: Int, val to: Int, val label: Int)
+    fun button(t: P): Btn {
+        fun mix(c: Int, k: Float) = Color.rgb((Color.red(c) * (1 - k)).toInt(), (Color.green(c) * (1 - k)).toInt(), (Color.blue(c) * (1 - k)).toInt())
+        var k = 0f
+        while (true) {
+            val a = mix(t.accent, k); val b = mix(t.accent2, k)
+            fun worst(x: Int) = minOf(contrast(x, a), contrast(x, b))
+            val label = listOf(t.bgTop, t.text, Color.BLACK, Color.WHITE).maxByOrNull { worst(it) }!!
+            if (worst(label) >= 4.5 || k >= 0.7f) return Btn(a, b, label)
+            k += 0.05f
+        }
+    }
+    fun withAlpha(color: Int, a: Int) = (color and 0x00FFFFFF) or (a shl 24)
+
+    /** شبكة اختيار السمات بشكل COLTON بالضبط: مربع بتدرج الوضع الحالي واسم العائلة عليه. */
+    fun themeGrid(ctx: Context, cols: Int, totalW: Int, onPicked: () -> Unit): android.widget.GridLayout {
+        val g = android.widget.GridLayout(ctx).apply { columnCount = cols; layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL }
+        val w = totalW / cols
+        val dm = isDark(ctx); val cur = current(ctx)
+        families.map { variant(it.first, dm) }.forEach { t ->
+            val cell = tv(ctx, t.nameAr, 14f, onFill(t, over(withAlpha(t.bgTop, 0x99), t.bgBottom)), true).apply {
+                gravity = android.view.Gravity.CENTER
+                background = swatch(t).also { it.cornerRadius = ctx.dpf(14).toFloat(); it.setStroke(if (t.family == cur.family) ctx.dpf(3) else ctx.dpf(1), if (t.family == cur.family) t.accent2 else t.accent) }
+                setOnClickListener { select(ctx, t.family, dm); onPicked() }
+            }
+            g.addView(cell, android.widget.GridLayout.LayoutParams().apply { width = w - ctx.dpf(8); height = ctx.dpf(64); setMargins(ctx.dpf(4), ctx.dpf(4), ctx.dpf(4), ctx.dpf(4)) })
+        }
+        return g
+    }
 
     /** Smooth multi-stop gradient like COLTON's background (no banding). */
     private fun smoothColors(top: Int, bottom: Int, stops: Int = 16): IntArray = IntArray(stops) { i ->
@@ -123,91 +172,11 @@ object ThemeManager {
     /** Root background for the current palette (solid when flat or unthemed). */
     fun rootBackground(ctx: Context): GradientDrawable {
         val t = current(ctx)
-        return if (t == null || t.flat) GradientDrawable().apply { setColor(C.bg) }
+        return if (t.flat) GradientDrawable().apply { setColor(C.bg) }
         else GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, smoothColors(t.bgTop, t.bgBottom)).apply { setDither(true) }
     }
 
     fun swatch(t: P): GradientDrawable =
         GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, smoothColors(t.bgTop, t.bgBottom)).apply { setDither(true) }
 
-    /**
-     * Per-theme gleam (اللمعة): a diagonal sheen tinted by the theme's own
-     * accent2 color, so every theme shines with its own color, the detail
-     * the user called out from COLTON's theme cards.
-     */
-    private fun gleam(t: P?): GradientDrawable {
-        val shine = if (t == null) C.amber else t.accent2
-        val a = if (t?.dark == false) 0x55 else 0x6E
-        val col = (a shl 24) or (shine and 0x00FFFFFF)
-        return GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(col, 0x00FFFFFF, col and 0x33FFFFFF)
-        )
-    }
-
-    /**
-     * Compact theme square: gradient swatch + per-theme gleam, name under it,
-     * check mark when selected. Shared by the settings grid and the drawer panel.
-     * [family] null = the app's original palette square.
-     */
-    fun themeSquare(ctx: android.content.Context, family: String?, selected: Boolean, onPick: () -> Unit): android.view.View {
-        val d = ctx.dpf(1)
-        val wrap = android.widget.LinearLayout(ctx).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            gravity = android.view.Gravity.CENTER_HORIZONTAL
-        }
-        val dark = variant(family ?: "sea", true)
-        val light = if (family == null) null else variant(family, false)
-        // swatch square: dark variant (or original brand colors) with the gleam on top
-        val base = if (family == null)
-            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(C.brand, C.amber))
-        else swatch(dark)
-        base.cornerRadius = (14 * d).toFloat()
-        val layers = android.graphics.drawable.LayerDrawable(arrayOf(base, gleam(if (family == null) null else dark))).apply {
-            setLayerInset(1, 0, 0, 0, 0)
-        }
-        val sq = android.widget.FrameLayout(ctx).apply {
-            background = layers
-            foreground = null
-        }
-        // light-variant corner chip so each family shows both modes
-        if (light != null) {
-            // small square (not circle): the family's light variant
-            val chipD = swatch(light).apply { cornerRadius = (5 * d).toFloat(); setStroke(d, C.line) }
-            val chip = android.view.View(ctx).apply { background = chipD }
-            val clp = android.widget.FrameLayout.LayoutParams(18 * d, 18 * d).apply {
-                gravity = android.view.Gravity.BOTTOM or android.view.Gravity.LEFT
-                setMargins(6 * d, 0, 0, 6 * d)
-            }
-            sq.addView(chip, clp)
-        }
-        if (selected) {
-            val mark = tv(ctx, "✓", 16f, if (luminance(dark.bgTop) > 140) Color.parseColor("#1F2937") else Color.WHITE, true)
-            val mlp = android.widget.FrameLayout.LayoutParams(-2, -2).apply {
-                gravity = android.view.Gravity.TOP or android.view.Gravity.RIGHT
-                setMargins(0, 4 * d, 6 * d, 0)
-            }
-            sq.addView(mark, mlp)
-        }
-        val sqLp = android.widget.LinearLayout.LayoutParams(-1, 0).apply { weight = 1f }
-        wrap.addView(sq, sqLp)
-        // selected outline
-        if (selected) {
-            sq.outlineProvider = null
-            layers.setLayerInset(0, 0, 0, 0, 0)
-            sq.foreground = GradientDrawable().apply {
-                cornerRadius = (14 * d).toFloat()
-                setStroke(2 * d, C.brand)
-            }
-        }
-        val name = if (family == null) "الأصلي" else families.first { it.first == family }.second
-        val label = tv(ctx, name, 11.5f, if (selected) C.ink else C.sub, selected).apply {
-            gravity = android.view.Gravity.CENTER
-            textAlignment = android.view.View.TEXT_ALIGNMENT_CENTER
-            maxLines = 1
-        }
-        wrap.addView(label)
-        wrap.setOnClickListener { onPick() }
-        return wrap
-    }
 }
