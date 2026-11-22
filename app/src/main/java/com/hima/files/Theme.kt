@@ -48,10 +48,14 @@ object ThemeManager {
         // «غروب الغرب» — مرشح معاينة فقط (مستوحى من غروب Red Dead Redemption 2)، غير قابل للاختيار بعد
         P("west", "غروب الغرب", c("#190507"), c("#8E1A20"), c("#2B0A0E"), c("#E8632F"), c("#F0B45C"), c("#FFF3E8"), c("#E0AE96"), family = "west", dark = true),
         P("west_light", "غروب الغرب", c("#FFF6EE"), c("#FFE0C2"), c("#FFEDDB"), c("#B33E12"), c("#E07B2E"), c("#3A1508"), c("#7A4E38"), family = "west", dark = false),
+        // معاينات بديلة لنفس السمة (غير قابلة للاختيار): جمر المخيم / ذهب السهول / ليل الغرب
+        P("west_ember", "غروب الغرب", c("#0E0806"), c("#45200E"), c("#1E100A"), c("#FF8C3A"), c("#FFC46B"), c("#FFF3E8"), c("#D9A98C"), family = "west_ember", dark = true),
+        P("west_gold", "غروب الغرب", c("#181005"), c("#A06820"), c("#2C1E0C"), c("#FFC46B"), c("#FF8C5A"), c("#FFF6E8"), c("#E0C09A"), family = "west_gold", dark = true),
+        P("west_night", "غروب الغرب", c("#070B16"), c("#16224A"), c("#101832"), c("#F0B45C"), c("#E8632F"), c("#EEF2FF"), c("#A8B4DC"), family = "west_night", dark = true),
     )
 
     val families: List<Pair<String, String>> =
-        all.map { it.family to it.nameAr }.distinct().filter { it.first != "west" }
+        all.map { it.family to it.nameAr }.distinct().filter { !it.first.startsWith("west") }
 
     fun variant(family: String, dark: Boolean): P =
         all.firstOrNull { it.family == family && it.dark == dark } ?: all[0]
