@@ -209,6 +209,15 @@ class BrowserScreen(a: MainActivity) : Screen(a) {
 
     override fun onShow() {
         if (::web.isInitialized) web.onResume()
+        // A link shared into the app (or sent via "open with") must actually load here;
+        // before this fix it was set on the activity but never consumed, so the user
+        // still had to paste it by hand (his exact complaint 2026-11-23 01:21).
+        val shared = act.pendingShareUrl
+        if (!shared.isNullOrBlank() && ::web.isInitialized && ::urlInput.isInitialized) {
+            act.pendingShareUrl = null
+            urlInput.setText(shared)
+            loadTyped()
+        }
     }
 
     private fun loadTyped() {

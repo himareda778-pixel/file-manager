@@ -119,6 +119,8 @@ class RenderTest {
             assertFalse("منظم التنزيلات must not be on home anymore", findText(root, "منظم التنزيلات"))
             // the pre-download route replaces it: browser tile present
             assertTrue("متصفح التنزيل tile must be on home", findText(root, "متصفح التنزيل"))
+            // storage card must explain the total is the userdata partition, not marketed capacity
+            assertTrue("userdata-partition clarification must render", findText(root, "قسم البيانات الفعلية"))
         } finally {
             HomeScreen.statOverride = null
         }

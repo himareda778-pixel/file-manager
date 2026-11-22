@@ -102,6 +102,12 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         head.addView(tv(act, fmtSize(available) + " متاح", 13f, C.sub))
         v.addView(head)
         v.addView(spacer(act, 4))
+        // StatFs (developer.android.com/reference/android/os/StatFs): totalBytes is the size of
+        // the FILESYSTEM holding the data root (the userdata partition), not the whole flash chip.
+        // System/vendor partitions and the decimal-vs-binary gap (GB marketing vs GiB here) are why
+        // this reads below the advertised capacity - say so instead of letting it look like an error.
+        v.addView(tv(act, "الإجمالي المعروض هو مساحة قسم البيانات الفعلية بعد النظام، مش السعة المعلنة للجهاز", 11f, C.sub))
+        v.addView(spacer(act, 2))
         // StatFs (Android API docs): availableBytes = free and usable by apps;
         // freeBytes = free including system-reserved blocks apps can't use.
         v.addView(tv(act, "المتاح للتطبيقات: " + fmtSize(available) + " · الفاضي شامل محجوز النظام: " + fmtSize(free), 11f, C.sub))

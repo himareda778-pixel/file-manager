@@ -110,6 +110,9 @@ class MainActivity : AppCompatActivity() {
 
         if (!hasStorageAccess()) {
             showPermissionScreen()
+        } else if (pendingShareUrl != null) {
+            // shared/opened links go straight into the in-app browser, not the paste box
+            show("browser", replace = true)
         } else {
             show("home", replace = true)
         }
@@ -326,18 +329,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleShare(i: Intent?) {
-        if (i?.action == Intent.ACTION_SEND) {
-            val text = i.getStringExtra(Intent.EXTRA_TEXT)
-            if (!text.isNullOrBlank()) {
-                val m = Regex("https?://\\S+").find(text)
-                pendingShareUrl = m?.value ?: text.trim()
+        when (i?.action) {
+            Intent.ACTION_SEND -> {
+                val text = i.getStringExtra(Intent.EXTRA_TEXT)
+                if (!text.isNullOrBlank()) {
+                    val m = Regex("https?://\\S+").find(text)
+                    pendingShareUrl = m?.value ?: text.trim()
+                }
             }
+            Intent.ACTION_VIEW -> i.dataString?.takeIf { it.startsWith("http://") || it.startsWith("https://") }?.let { pendingShareUrl = it }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleShare(intent)
-        if (pendingShareUrl != null) { switchTab("download") }
+        if (pendingShareUrl != null) { switchTab("browser") }
     }
 }
