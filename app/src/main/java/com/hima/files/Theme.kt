@@ -45,17 +45,13 @@ object ThemeManager {
         P("calm_deep_ocean", "المحيط", c("#F4F9FD"), c("#E6F2FA"), c("#E6F2FA"), c("#3B82A6"), c("#56B4D3"), c("#1E3A5F"), c("#64748B"), flat = true, family = "ocean", dark = false),
         P("sands_dark", "الرمال", c("#15120A"), c("#7C6C3E"), c("#2A241A"), c("#D4BC85"), c("#F0E0B8"), c("#FBF3E8"), c("#CDB8A0"), family = "sands", dark = true),
         P("soft_desert_sands", "الرمال", c("#FAF8F5"), c("#F2ECE1"), c("#F2ECE1"), c("#B08968"), c("#DDB892"), c("#4A3B32"), c("#7F6A5D"), flat = true, family = "sands", dark = false),
-        // «غروب الغرب» — مرشح معاينة فقط (مستوحى من غروب Red Dead Redemption 2)، غير قابل للاختيار بعد
+        // «غروب الغرب» — اعتمده المستخدم 2026-11-23 من ٤ معاينات (مستوحى من غروب Red Dead Redemption 2)
         P("west", "غروب الغرب", c("#190507"), c("#8E1A20"), c("#2B0A0E"), c("#E8632F"), c("#F0B45C"), c("#FFF3E8"), c("#E0AE96"), family = "west", dark = true),
         P("west_light", "غروب الغرب", c("#FFF6EE"), c("#FFE0C2"), c("#FFEDDB"), c("#B33E12"), c("#E07B2E"), c("#3A1508"), c("#7A4E38"), family = "west", dark = false),
-        // معاينات بديلة لنفس السمة (غير قابلة للاختيار): جمر المخيم / ذهب السهول / ليل الغرب
-        P("west_ember", "غروب الغرب", c("#0E0806"), c("#45200E"), c("#1E100A"), c("#FF8C3A"), c("#FFC46B"), c("#FFF3E8"), c("#D9A98C"), family = "west_ember", dark = true),
-        P("west_gold", "غروب الغرب", c("#181005"), c("#A06820"), c("#2C1E0C"), c("#FFC46B"), c("#FF8C5A"), c("#FFF6E8"), c("#E0C09A"), family = "west_gold", dark = true),
-        P("west_night", "غروب الغرب", c("#070B16"), c("#16224A"), c("#101832"), c("#F0B45C"), c("#E8632F"), c("#EEF2FF"), c("#A8B4DC"), family = "west_night", dark = true),
     )
 
     val families: List<Pair<String, String>> =
-        all.map { it.family to it.nameAr }.distinct().filter { !it.first.startsWith("west") }
+        all.map { it.family to it.nameAr }.distinct()
 
     fun variant(family: String, dark: Boolean): P =
         all.firstOrNull { it.family == family && it.dark == dark } ?: all[0]

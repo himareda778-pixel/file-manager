@@ -31,9 +31,9 @@ class ThemeTest {
     }
 
     @Test fun eightPairedFamiliesFromColtonSource() {
-        assertEquals(21, ThemeManager.all.size)
-        assertEquals(8, ThemeManager.families.size)
-        assertEquals(21, ThemeManager.all.map { it.id }.distinct().size)
+        assertEquals(18, ThemeManager.all.size)
+        assertEquals(9, ThemeManager.families.size)
+        assertEquals(18, ThemeManager.all.map { it.id }.distinct().size)
         for ((family, _) in ThemeManager.families) {
             assertTrue("family $family needs a dark variant", ThemeManager.all.any { it.family == family && it.dark })
             assertTrue("family $family needs a light variant", ThemeManager.all.any { it.family == family && !it.dark })

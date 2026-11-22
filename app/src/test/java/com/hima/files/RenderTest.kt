@@ -140,24 +140,6 @@ class RenderTest {
         }
     }
 
-    @Test fun westDesignsPreview() {
-        val app = RuntimeEnvironment.getApplication()
-        UiPrefs.reduceMotion = true
-        HomeScreen.statOverride = Triple(128L * 1073741824L, 43_500_000_000L, 46_800_000_000L)
-        try {
-            for ((tag, fam) in listOf("d1" to "west", "d2" to "west_ember", "d3" to "west_gold", "d4" to "west_night")) {
-                app.getSharedPreferences("fm_settings", 0).edit().clear().putString("theme_family", fam).putBoolean("theme_dark", true).commit()
-                val act = activity()
-                capture(act.window.decorView.rootView, "$tag-west-home")
-                act.finish()
-            }
-        } finally {
-            UiPrefs.reduceMotion = false
-            HomeScreen.statOverride = null
-            app.getSharedPreferences("fm_settings", 0).edit().clear().commit()
-        }
-    }
-
     @Test fun renderDrawerAndBrowser() {
         UiPrefs.reduceMotion = true // deterministic placement, no animation mid-capture
         try {
