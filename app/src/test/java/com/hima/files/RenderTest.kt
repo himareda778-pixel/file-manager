@@ -124,6 +124,22 @@ class RenderTest {
         }
     }
 
+    @Test fun westSunsetPreview() {
+        val app = RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("fm_settings", 0).edit().clear().putString("theme_family", "west").putBoolean("theme_dark", true).commit()
+        UiPrefs.reduceMotion = true
+        try {
+            val act = activity()
+            capture(act.window.decorView.rootView, "p1-west-home-dark")
+            act.show("settings", null, replace = true)
+            pump()
+            capture(act.window.decorView.rootView, "p2-west-settings-dark")
+        } finally {
+            UiPrefs.reduceMotion = false
+            app.getSharedPreferences("fm_settings", 0).edit().clear().commit()
+        }
+    }
+
     @Test fun renderDrawerAndBrowser() {
         UiPrefs.reduceMotion = true // deterministic placement, no animation mid-capture
         try {
@@ -282,7 +298,7 @@ class RenderTest {
         // restore original palette for any later tests in this JVM
         RuntimeEnvironment.getApplication()
             .getSharedPreferences("fm_settings", 0).edit().clear().commit()
-        ThemeManager.applyPalette(null)
+        ThemeManager.applySaved(RuntimeEnvironment.getApplication())
     }
 
     @Test fun deleteDialogCancelKeepsFile_confirmDeletes() {

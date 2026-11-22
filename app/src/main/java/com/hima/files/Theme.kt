@@ -45,10 +45,13 @@ object ThemeManager {
         P("calm_deep_ocean", "المحيط", c("#F4F9FD"), c("#E6F2FA"), c("#E6F2FA"), c("#3B82A6"), c("#56B4D3"), c("#1E3A5F"), c("#64748B"), flat = true, family = "ocean", dark = false),
         P("sands_dark", "الرمال", c("#15120A"), c("#7C6C3E"), c("#2A241A"), c("#D4BC85"), c("#F0E0B8"), c("#FBF3E8"), c("#CDB8A0"), family = "sands", dark = true),
         P("soft_desert_sands", "الرمال", c("#FAF8F5"), c("#F2ECE1"), c("#F2ECE1"), c("#B08968"), c("#DDB892"), c("#4A3B32"), c("#7F6A5D"), flat = true, family = "sands", dark = false),
+        // «غروب الغرب» — مرشح معاينة فقط (مستوحى من غروب Red Dead Redemption 2)، غير قابل للاختيار بعد
+        P("west", "غروب الغرب", c("#20060A"), c("#C2571B"), c("#341210"), c("#FF7847"), c("#FFC46B"), c("#FFF3E8"), c("#E8B89A"), family = "west", dark = true),
+        P("west_light", "غروب الغرب", c("#FFF6EE"), c("#FFE0C2"), c("#FFEDDB"), c("#B33E12"), c("#E07B2E"), c("#3A1508"), c("#7A4E38"), family = "west", dark = false),
     )
 
     val families: List<Pair<String, String>> =
-        all.map { it.family to it.nameAr }.distinct()
+        all.map { it.family to it.nameAr }.distinct().filter { it.first != "west" }
 
     fun variant(family: String, dark: Boolean): P =
         all.firstOrNull { it.family == family && it.dark == dark } ?: all[0]

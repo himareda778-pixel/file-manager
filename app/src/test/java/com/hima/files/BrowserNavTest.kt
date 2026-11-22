@@ -47,6 +47,6 @@ class BrowserNavTest {
     @Test fun versionBumpMakesTheUpdateVisibleOnPhone() {
         // 2026-11-22 feedback: the resent build looked like "same version,
         // no update". The badge reads BuildConfig, so pin the new version here.
-        assertEquals("1.4.2", BuildConfig.VERSION_NAME)
+        assertEquals("1.4.3", BuildConfig.VERSION_NAME)
     }
 }

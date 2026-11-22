@@ -25,7 +25,7 @@ class ThemeTest {
         MainActivity.forceStorageAccessForTests = true
         val app = RuntimeEnvironment.getApplication()
         app.getSharedPreferences("fm_settings", 0).edit().clear().commit()
-        ThemeManager.applyPalette(null)
+        ThemeManager.applySaved(RuntimeEnvironment.getApplication())
         val ops = app.getSystemService(AppOpsManager::class.java)
         Shadows.shadowOf(ops).setMode("android:manage_external_storage", Process.myUid(), app.packageName, AppOpsManager.MODE_ALLOWED)
     }
