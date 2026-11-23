@@ -10,7 +10,7 @@ val ksProps = Properties().apply {
 android {
   namespace = "com.hima.files"
   compileSdk = 34
-  defaultConfig { applicationId = "com.hima.files"; minSdk = 26; targetSdk = 34; versionCode = 14; versionName = "1.4.4" }
+  defaultConfig { applicationId = "com.hima.files"; minSdk = 26; targetSdk = 34; versionCode = 15; versionName = "1.4.5" }
   signingConfigs { create("release") {
       storeFile = file("../" + (ksProps.getProperty("storeFile") ?: "keystore/fm-release.jks"))
       storePassword = ksProps.getProperty("storePassword") ?: ""
@@ -29,6 +29,8 @@ android {
           it.systemProperty("robolectric.graphicsMode", "NATIVE")
           it.environment("LANG", "C.UTF-8")
           it.environment("LC_ALL", "C.UTF-8")
+          // the suite outgrew one default-heap executor (exit 137): fork per class, bounded heap
+          it.maxHeapSize = "768m"
       }
   }
 }

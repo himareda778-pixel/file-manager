@@ -262,6 +262,15 @@ class BrowserScreen(a: MainActivity) : Screen(a) {
         body.addView(list)
 
         val dlg = AlertDialog.Builder(act).setView(view).create()
+        dlg.setOnShowListener {
+            // themed surface: the default AlertDialog panel is white, and our C.ink text
+            // is near-white - unreadable without this (pixel-review catch 2026-11-23)
+            dlg.window?.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = act.dpf(16).toFloat()
+                setColor(C.card)
+                setStroke(act.dpf(1), C.line)
+            })
+        }
 
         fun reload() {
             list.removeAllViews()

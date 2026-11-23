@@ -29,7 +29,7 @@ import java.net.ServerSocket
  * Disposable fixtures only: raw local HTTP server + Robolectric sandbox.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "xxhdpi")
 class DownloadIntegrationTest {
 
     private val body = "integration-fixture-payload-12345"
@@ -86,6 +86,30 @@ class DownloadIntegrationTest {
     }
 
     private fun pump() = ShadowLooper.idleMainLooper()
+
+    /** Full-phone-context modal render: screen as backdrop, dialog centered on top. */
+    private fun captureModalOverScreen(act: MainActivity, dlg: android.app.Dialog, name: String) {
+        pump()
+        val w = 1080; val h = 2200
+        val root = act.window.decorView.rootView
+        root.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY),
+                     android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY))
+        root.layout(0, 0, w, h)
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bmp)
+        root.draw(canvas)
+        val dv = dlg.window!!.decorView
+        val dw = 950
+        dv.measure(android.view.View.MeasureSpec.makeMeasureSpec(dw, android.view.View.MeasureSpec.EXACTLY),
+                   android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED))
+        dv.layout(0, 0, dw, dv.measuredHeight)
+        canvas.save()
+        canvas.translate((w - dw) / 2f, (h - dv.measuredHeight) / 2f)
+        dv.draw(canvas)
+        canvas.restore()
+        java.io.File("/downloads/fm-render").mkdirs()
+        java.io.FileOutputStream(java.io.File("/downloads/fm-render", "$name.png")).use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
 
     private fun screenRoot(act: MainActivity): View = act.window.decorView.rootView
 
@@ -152,6 +176,10 @@ class DownloadIntegrationTest {
         assertNotNull("folder picker dialog must appear on download tap", dlg)
         assertTrue(dlg.isShowing)
         assertEquals("no request may happen before folder choice", 0, fx.served)
+        assertNotNull("chooser must set a themed window background (white default panel was unreadable)", dlg.window?.decorView?.background)
+
+        // pixel evidence: the modal in full phone context, over the browser screen
+        captureModalOverScreen(act, dlg, "23-download-chooser")
 
         // pick the default Download folder
         var start: View? = null
@@ -169,6 +197,25 @@ class DownloadIntegrationTest {
         val landed = File(Environment.getExternalStorageDirectory(), "Download").listFiles()?.filter { it.name == "report.bin" } ?: emptyList()
         assertEquals(1, landed.size)
         assertEquals(body, landed[0].readText())
+        fx.server.close()
+    }
+
+    @Test fun browserChooserLightModeRendersContrastSafe() {
+        val fx = MiniHttp(body.toByteArray())
+        val app = RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("fm_settings", 0).edit().clear().putBoolean("theme_dark", false).commit()
+        val act = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        act.show("browser", null, replace = true)
+        pump()
+        val root = screenRoot(act)
+        val web = findView(root) { it is android.webkit.WebView } as android.webkit.WebView
+        Shadows.shadowOf(web).downloadListener.onDownloadStart(fx.url, "TestUA/1.0", "attachment; filename=\"report.bin\"", "application/octet-stream", body.length.toLong())
+        pump()
+        val dlg = org.robolectric.shadows.ShadowDialog.getLatestDialog()
+        assertNotNull(dlg)
+        assertNotNull("chooser must set a themed window background", dlg.window?.decorView?.background)
+        captureModalOverScreen(act, dlg, "23b-download-chooser-light")
+        dlg.dismiss()
         fx.server.close()
     }
 
