@@ -12,6 +12,30 @@ import java.security.MessageDigest
  * on disposable temp directories without a device.
  */
 object FileOps {
+    /** Name search under [root]: case-insensitive substring on file and folder names. Skips hidden
+     *  entries and Android/data, Android/obb (Android blocks them for apps anyway). Stops at [limit]
+     *  or when [cancelled]. Folders sort first, then by name. */
+    fun searchByName(root: File, query: String, limit: Int = 300, cancelled: () -> Boolean = { false }): List<File> {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return emptyList()
+        val out = ArrayList<File>()
+        val rootPath = root.absolutePath
+        fun walk(d: File) {
+            if (cancelled() || out.size >= limit) return
+            val kids = try { d.listFiles() } catch (e: Exception) { null } ?: return
+            for (f in kids) {
+                if (cancelled() || out.size >= limit) return
+                if (f.name.startsWith(".")) continue
+                val rel = f.absolutePath.removePrefix("$rootPath/")
+                if (rel == "Android/data" || rel == "Android/obb") continue
+                if (f.name.lowercase().contains(q)) out.add(f)
+                if (f.isDirectory) walk(f)
+            }
+        }
+        walk(root)
+        return out.sortedWith(compareByDescending<File> { it.isDirectory }.thenBy { it.name.lowercase() })
+    }
+
 
     /** True only for an existing regular file that is not a symlink. */
     fun isSafeRegularFile(f: File): Boolean = try {

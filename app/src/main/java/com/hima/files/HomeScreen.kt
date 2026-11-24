@@ -18,56 +18,31 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     private val scroll = ScrollView(act)
 
     init {
+        val outer = col(act)
         scroll.addView(body)
-        addView(scroll)
+        outer.addView(scroll, lp(-1, 0).apply { weight = 1f })
+        outer.addView(searchBar(), lpm(-1, -2, act.dpf(16), act.dpf(8), act.dpf(16), act.dpf(16)))
+        addView(outer, LayoutParams(-1, -1))
     }
 
     override fun onShow() {
         body.removeAllViews()
+        buildTiles()
+        body.addView(spacer(act, 14))
         buildStorage()
         body.addView(spacer(act, 14))
-        buildBrowse()
-        body.addView(spacer(act, 14))
-        buildTiles()
-        body.addView(spacer(act, 24))
     }
 
-    /** Device-first browsing: the real top-level directories of the storage
-     *  root, tappable into the folder browser. This is the foundation the
-     *  user asked for — the actual phone file tree, not a dashboard. */
-    private fun buildBrowse() {
-        val root = storageRoot()
-        val dirs = root.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }
-            ?.sortedBy { it.name.lowercase() } ?: emptyList()
-        val c = card(act)
-        val v = col(act)
-        val head = row(act)
-        head.gravity = android.view.Gravity.CENTER_VERTICAL
-        head.addView(tv(act, "تصفح الجهاز", 16f, C.ink, true), lp(0, -2).apply { weight = 1f })
-        val all = tv(act, "كل الملفات", 13f, C.brand, true)
-        all.setOnClickListener { act.show("folders", storageRootPath()) }
-        head.addView(all, lp(-2, -2))
-        v.addView(head)
-        v.addView(spacer(act, 8))
-        if (dirs.isEmpty()) {
-            v.addView(tv(act, "مفيش فولدرات ظاهرة — راجع صلاحية الوصول لكل الملفات من إعدادات النظام", 13f, C.sub))
-        }
-        for (d in dirs.take(8)) {
-            val r = row(act)
-            r.gravity = android.view.Gravity.CENTER_VERTICAL
-            r.addView(iconView(act, R.drawable.ic_folder, C.amber, 18))
-            val tt = col(act)
-            tt.addView(tv(act, d.name, 14f, C.ink, true))
-            val n = d.listFiles()?.size ?: 0
-            tt.addView(tv(act, ar("$n") + " عنصر", 11f, C.sub))
-            r.addView(tt, lp(0, -2).apply { weight = 1f; marginStart = act.dpf(10) })
-            r.addView(tv(act, "‹", 18f, C.sub))
-            r.setOnClickListener { act.show("folders", d.absolutePath) }
-            v.addView(r, lp(-1, -2))
-            v.addView(spacer(act, 6))
-        }
-        c.addView(v)
-        body.addView(c)
+    /** Bottom search bar: opens the name search (files and folders). */
+    private fun searchBar(): View {
+        val pal = ThemeManager.current(act)
+        val c = android.widget.FrameLayout(act)
+        c.background = ThemeManager.swatch(pal).also { it.cornerRadius = act.dpf(26).toFloat(); it.setStroke(act.dpf(2), pal.accent2) }
+        c.setPadding(act.dpf(20), act.dpf(14), act.dpf(20), act.dpf(14))
+        c.addView(tv(act, "بحث عن ملف أو فولدر", 15f, C.ink, true), android.widget.FrameLayout.LayoutParams(-1, -2))
+        c.isClickable = true
+        c.setOnClickListener { act.show("search") }
+        return c
     }
 
     // منظم التنزيلات removed per user request (2026-11-21): he moves files
@@ -76,6 +51,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     private fun buildStorage() {
         val c = card(act)
         body.addView(c)
+        c.setOnClickListener { act.show("folders", storageRootPath()) }
         val override = statOverride
         if (override != null) { fillStorage(c, override); return }
         val base = readInput(null) ?: run {
@@ -195,7 +171,6 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             Tile("الصوت", C.blue, "categories:audio", R.drawable.ic_audio),
             Tile("المستندات", C.amber, "categories:docs", R.drawable.ic_doc),
             Tile("أرشيف و APK", C.red, "categories:archives", R.drawable.ic_archive),
-            Tile("كل الملفات", C.brand, "folders:$root", R.drawable.ic_folder),
             Tile("التطبيقات", C.amber, "apps:", R.drawable.ic_apps),
             Tile("التحليل", C.red, "analysis:", R.drawable.ic_analysis)
         )
@@ -205,18 +180,26 @@ class HomeScreen(a: MainActivity) : Screen(a) {
                 r = row(act)
                 body.addView(r, lp(-1, -2))
             }
+            val pal = ThemeManager.current(act)
             val t = col(act)
             t.gravity = android.view.Gravity.CENTER
-            t.setPadding(0, act.dpf(16), 0, act.dpf(16))
+            t.setPadding(act.dpf(4), 0, act.dpf(4), 0)
             val ic = iconView(act, tile.icon, tile.color, 24)
             t.addView(ic)
-            val label = tv(act, tile.name, 13f, C.ink, true).apply {
+            val label = tv(act, tile.name, 13f, ThemeManager.onFill(pal, ThemeManager.withAlpha(pal.bgTop, 0xFF)), true).apply {
                 gravity = android.view.Gravity.CENTER
                 textAlignment = android.view.View.TEXT_ALIGNMENT_CENTER
             }
             t.addView(label)
-            val tc = card(act, pad = 0)
-            tc.addView(t)
+            // COLTON-style button: lively themed gradient, outlined rounded square (not muted)
+            val tc = android.widget.FrameLayout(act)
+            tc.background = ThemeManager.swatch(pal).also {
+                it.cornerRadius = act.dpf(18).toFloat()
+                it.setStroke(act.dpf(2), tile.color)
+            }
+            tc.isClickable = true
+            t.gravity = android.view.Gravity.CENTER
+            tc.addView(t, android.widget.FrameLayout.LayoutParams(-1, -1))
             tc.setOnClickListener {
                 val (screen, arg) = tile.route.split(":", limit = 2).let { it[0] to it.getOrNull(1) }
                 when (screen) {
@@ -228,7 +211,14 @@ class HomeScreen(a: MainActivity) : Screen(a) {
                 }
             }
             tc.enterAnim((i * 45).toLong())
-            r!!.addView(tc, lpm(0, -2, act.dpf(3), act.dpf(3), act.dpf(3), act.dpf(3)).apply { weight = 1f })
+            val sq = SquareFrame(act)
+            sq.addView(tc, android.widget.FrameLayout.LayoutParams(-1, -1))
+            r!!.addView(sq, lpm(0, -2, act.dpf(5), act.dpf(5), act.dpf(5), act.dpf(5)).apply { weight = 1f })
         }
     }
+}
+
+/** Frame whose height always equals its width: separate square tiles. */
+class SquareFrame(ctx: android.content.Context) : android.widget.FrameLayout(ctx) {
+    override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(View.MeasureSpec.getSize(w), View.MeasureSpec.EXACTLY))
 }

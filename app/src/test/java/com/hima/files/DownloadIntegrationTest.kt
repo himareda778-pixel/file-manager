@@ -156,7 +156,7 @@ class DownloadIntegrationTest {
         assertTrue(dl.listFiles()?.none { it.name.startsWith("report") } ?: true)
     }
 
-    @Test fun browserTapShowsFolderPickerBeforeDownloading() {
+    @Test fun browserTapDownloadsStraightToDownloadFolderWithoutAsking() {
         val fx = MiniHttp(body.toByteArray())
         val act = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         act.show("browser", null, replace = true)
@@ -165,27 +165,12 @@ class DownloadIntegrationTest {
         val web = findView(root) { it is android.webkit.WebView } as android.webkit.WebView
         val listener = Shadows.shadowOf(web).downloadListener
         assertNotNull("browser must register a DownloadListener", listener)
-
-        // a download tap inside the in-app browser
         listener.onDownloadStart(fx.url, "TestUA/1.0", "attachment; filename=\"report.bin\"", "application/octet-stream", body.length.toLong())
         pump()
-
-        // the folder picker is up and the server has NOT been contacted yet:
-        // nothing downloads before the user picks a folder
         val dlg = org.robolectric.shadows.ShadowDialog.getLatestDialog()
-        assertNotNull("folder picker dialog must appear on download tap", dlg)
-        assertTrue(dlg.isShowing)
-        assertEquals("no request may happen before folder choice", 0, fx.served)
-        assertNotNull("chooser must set a themed window background (white default panel was unreadable)", dlg.window?.decorView?.background)
-
-        // pixel evidence: the modal in full phone context, over the browser screen
-        captureModalOverScreen(act, dlg, "23-download-chooser")
-
-        // pick the default Download folder
-        var start: View? = null
-        walk(dlg.window!!.decorView) { if (it is MaterialButton && it.text.toString().contains("نزّل هنا")) start = it }
-        assertNotNull("start button missing in picker", start)
-        start!!.performClick()
+        var asked = false
+        if (dlg != null) walk(dlg.window!!.decorView) { if (it is MaterialButton && it.text.toString().contains("نزّل هنا")) asked = true }
+        assertFalse("no save-folder question may appear", asked)
 
         var done = false
         val deadline = System.currentTimeMillis() + 15000
@@ -197,25 +182,6 @@ class DownloadIntegrationTest {
         val landed = File(Environment.getExternalStorageDirectory(), "Download").listFiles()?.filter { it.name == "report.bin" } ?: emptyList()
         assertEquals(1, landed.size)
         assertEquals(body, landed[0].readText())
-        fx.server.close()
-    }
-
-    @Test fun browserChooserLightModeRendersContrastSafe() {
-        val fx = MiniHttp(body.toByteArray())
-        val app = RuntimeEnvironment.getApplication()
-        app.getSharedPreferences("fm_settings", 0).edit().clear().putBoolean("theme_dark", false).commit()
-        val act = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        act.show("browser", null, replace = true)
-        pump()
-        val root = screenRoot(act)
-        val web = findView(root) { it is android.webkit.WebView } as android.webkit.WebView
-        Shadows.shadowOf(web).downloadListener.onDownloadStart(fx.url, "TestUA/1.0", "attachment; filename=\"report.bin\"", "application/octet-stream", body.length.toLong())
-        pump()
-        val dlg = org.robolectric.shadows.ShadowDialog.getLatestDialog()
-        assertNotNull(dlg)
-        assertNotNull("chooser must set a themed window background", dlg.window?.decorView?.background)
-        captureModalOverScreen(act, dlg, "23b-download-chooser-light")
-        dlg.dismiss()
         fx.server.close()
     }
 

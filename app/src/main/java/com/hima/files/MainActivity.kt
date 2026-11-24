@@ -52,7 +52,7 @@ class MainActivity : AppCompatActivity() {
         }
         val base = FrameLayout(this)
         base.background = ThemeManager.rootBackground(this)
-        base.addView(BubblesView(this, pal, !UiPrefs.reduceMotion), FrameLayout.LayoutParams(-1, -1))
+        base.addView(FlowView(this, pal, !UiPrefs.reduceMotion), FrameLayout.LayoutParams(-1, -1))
         if (pal.family == "vice") base.addView(ImageView(this).apply {
             setImageResource(R.drawable.bg_palms); alpha = 0.16f; scaleType = ImageView.ScaleType.CENTER_CROP
         }, FrameLayout.LayoutParams(-1, -1))
@@ -94,16 +94,8 @@ class MainActivity : AppCompatActivity() {
         container = FrameLayout(this)
         root.addView(container, lp(-1, 0).apply { weight = 1f })
 
-        navBar = row(this).apply {
-            setBackgroundColor(ThemeManager.withAlpha(pal.bgTop, 0xEE))
-            setPadding(dpf(6), dpf(6), dpf(6), dpf(6))
-        }
-        addNavTab(navBar, "الرئيسية", "home")
-        addNavTab(navBar, "الفولدرات", "folders")
-        addNavTab(navBar, "تنزيل", "download")
-        addNavTab(navBar, "التطبيقات", "apps")
-        addNavTab(navBar, "الإعدادات", "settings")
-        root.addView(navBar, lp(-1, -2))
+        // bottom tab bar removed (user, 2026-11-24): home has center buttons, a storage card and a search bar
+        navBar = row(this)
         base.addView(root, FrameLayout.LayoutParams(-1, -1))
 
         setContentView(base)
@@ -153,7 +145,7 @@ class MainActivity : AppCompatActivity() {
         inner.addView(ThemeManager.themeGrid(this, 2, panelW - dpf(32)) { closeDrawer(); recreate() })
         inner.addView(spacer(this, 12))
         val settingsBtn = btn(this, "الإعدادات", false)
-        settingsBtn.setOnClickListener { closeDrawer(); switchTab("settings") }
+        settingsBtn.setOnClickListener { closeDrawer(); show("settings") }
         inner.addView(settingsBtn, lp(-1, -2))
         inner.addView(spacer(this, 24))
 
@@ -214,11 +206,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun switchTab(id: String) {
-        // tabs map to root screens
+        // home is always the root; other destinations sit on top of it so Back returns home
         stack.forEach { it.second.onLeave() }
         stack.clear()
         container.removeAllViews()
-        show(id, replace = true)
+        show("home", replace = true)
+        if (id != "home") show(id)
     }
 
     fun hasStorageAccess(): Boolean =
@@ -277,6 +270,7 @@ class MainActivity : AppCompatActivity() {
         "analysis" -> AnalysisScreen(this, arg)
         "about" -> AboutScreen(this)
         "settings" -> SettingsScreen(this)
+        "search" -> SearchScreen(this)
         else -> HomeScreen(this)
     }
 

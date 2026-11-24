@@ -37,3 +37,20 @@ class StorageModelTest {
         assertEquals(ar("128") + "\u00A0جيجا", StorageModel.fmtCapacity(128 * GB))
     }
 }
+
+class SearchByNameTest {
+    @org.junit.Rule @JvmField val tmp = org.junit.rules.TemporaryFolder()
+    @Test fun findsFilesAndFoldersByNameSkipsHiddenAndAndroidData() {
+        val root = tmp.root
+        java.io.File(root, "Docs/Invoice").mkdirs()
+        java.io.File(root, "Docs/invoice-2026.pdf").writeText("x")
+        java.io.File(root, "Docs/notes.txt").writeText("invoice inside the content only")
+        java.io.File(root, ".hidden").mkdirs(); java.io.File(root, ".hidden/invoice.txt").writeText("x")
+        java.io.File(root, "Android/data/app").mkdirs(); java.io.File(root, "Android/data/app/invoice.db").writeText("x")
+        val r = FileOps.searchByName(root, " INVOICE ")
+        assertEquals(listOf("Invoice", "invoice-2026.pdf"), r.map { it.name })
+        assertTrue(r[0].isDirectory)
+        assertTrue(FileOps.searchByName(root, "").isEmpty())
+        assertEquals(1, FileOps.searchByName(root, "invoice", limit = 1).size)
+    }
+}

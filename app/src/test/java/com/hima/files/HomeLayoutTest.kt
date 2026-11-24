@@ -1,0 +1,93 @@
+package com.hima.files
+
+import android.content.Intent
+import android.view.View
+import android.view.ViewGroup
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class HomeLayoutTest {
+    private fun launch(): MainActivity {
+        HomeScreen.statOverride = StorageModel.Input(128_000_000_000L, 112_700_000_000L, 58_700_000_000L, 55_000_000_000L, 14_000_000_000L, 9_000_000_000L, 3_000_000_000L, 21_000_000_000L)
+        MainActivity.forceStorageAccessForTests = true
+        return Robolectric.buildActivity(MainActivity::class.java, Intent(Intent.ACTION_MAIN)).setup().get()
+    }
+    private fun top(act: MainActivity): String? {
+        val f = MainActivity::class.java.getDeclaredField("stack"); f.isAccessible = true
+        @Suppress("UNCHECKED_CAST") return (f.get(act) as ArrayList<Pair<String, Screen>>).lastOrNull()?.first
+    }
+    private fun all(v: View, out: MutableList<View> = ArrayList()): List<View> {
+        out.add(v); if (v is ViewGroup) for (i in 0 until v.childCount) all(v.getChildAt(i), out); return out
+    }
+    private fun clickText(act: MainActivity, text: String) {
+        val tvv = all(act.window.decorView.rootView).filterIsInstance<android.widget.TextView>().first { it.text.toString().contains(text) }
+        var p: View? = tvv
+        while (p != null && !p.hasOnClickListeners()) p = p.parent as? View
+        assertNotNull("no clickable ancestor for $text", p); p!!.performClick()
+    }
+    private fun has(act: MainActivity, text: String) =
+        all(act.window.decorView.rootView).filterIsInstance<android.widget.TextView>().any { it.text.toString().contains(text) }
+
+    @Test fun homeHasSquareSeparateTilesSearchAndNoBottomTabsOrFolderList() {
+        val act = launch()
+        try {
+            assertEquals("home", top(act))
+            assertFalse("folder list section must be gone", has(act, "تصفح الجهاز"))
+            assertTrue(has(act, "بحث عن ملف أو فولدر"))
+            for (n in listOf("الصور", "التنزيلات", "الفيديو", "الصوت", "المستندات", "التطبيقات")) assertTrue(n, has(act, n))
+            val squares = all(act.window.decorView.rootView).filterIsInstance<SquareFrame>()
+            assertEquals(9, squares.size)
+            // bottom tab labels must not exist as a bar
+            assertFalse(has(act, "الفولدرات"))
+            // each tile is its own container (no shared parent card holding two tiles)
+            assertEquals(9, squares.map { it.parent }.size)
+            squares.forEach { assertEquals(1, it.childCount) }
+        } finally { HomeScreen.statOverride = null }
+    }
+
+    @Test fun storageCardOpensFolders() {
+        val act = launch()
+        try { clickText(act, "المستخدم"); assertEquals("folders", top(act)) } finally { HomeScreen.statOverride = null }
+    }
+
+    @Test fun searchBarOpensSearchAndBackReturnsHome() {
+        val act = launch()
+        try {
+            clickText(act, "بحث عن ملف أو فولدر")
+            assertEquals("search", top(act))
+            act.onBackPressed()
+            assertEquals("home", top(act))
+        } finally { HomeScreen.statOverride = null }
+    }
+
+    @Test fun settingsFromDrawerHasBackToHome() {
+        val act = launch()
+        try {
+            act.openDrawer()
+            clickText(act, "الإعدادات")
+            assertEquals("settings", top(act))
+            act.onBackPressed()
+            assertEquals("home", top(act))
+        } finally { HomeScreen.statOverride = null }
+    }
+
+    @Test fun searchScreenShowsResultsFromStorage() {
+        val act = launch()
+        try {
+            val root = storageRoot(); java.io.File(root, "Qz Folder").mkdirs(); java.io.File(root, "Qz Folder/qz-file.txt").writeText("a")
+            act.show("search")
+            val s = SearchScreen::class.java
+            val scr = (MainActivity::class.java.getDeclaredField("stack").apply { isAccessible = true }.get(act) as ArrayList<Pair<String, Screen>>).last().second as SearchScreen
+            scr.run("qz-file", sync = true)
+            assertTrue(has(act, "qz-file.txt"))
+            scr.run("zzzz-nothing", sync = true)
+            assertTrue(has(act, "مفيش نتيجة"))
+        } finally { HomeScreen.statOverride = null }
+    }
+}

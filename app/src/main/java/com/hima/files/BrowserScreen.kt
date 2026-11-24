@@ -20,8 +20,8 @@ import java.io.File
 
 /**
  * متصفح التنزيل: a lightweight in-app browser. When a download link is tapped
- * here, the app catches it (WebView DownloadListener), asks where to save it
- * BEFORE anything downloads, and saves it straight into the chosen folder.
+ * here, the app catches it (WebView DownloadListener) and saves it straight into
+ * the Download folder. It no longer asks for a folder first (user, 2026-11-24).
  *
  * Honest limits, also told to the user in-app:
  *  - Separate session from Chrome: logins done in Chrome don't carry over;
@@ -243,81 +243,13 @@ class BrowserScreen(a: MainActivity) : Screen(a) {
             return
         }
         val name = FileOps.downloadNameFor(contentDisposition, android.net.Uri.parse(url).path ?: "")
-        showSaveSheet(url, userAgent, name)
-    }
-
-    /** Folder choice BEFORE the download starts: the interaction the user asked for. */
-    private fun showSaveSheet(url: String, userAgent: String?, name: String) {
-        val dirs = storageRoot().listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.sortedBy { it.name.lowercase() } ?: emptyList()
-        var chosen = dirs.firstOrNull { it.name.equals("Download", true) } ?: dirs.firstOrNull()
-
-        val view = ScrollView(act)
-        val body = col(act, act.dpf(16))
-        view.addView(body)
-        body.addView(tv(act, name, 15f, C.ink, true))
-        body.addView(spacer(act, 4))
-        body.addView(tv(act, "يتحفظ فين؟", 13f, C.sub))
-        body.addView(spacer(act, 10))
-        val list = col(act)
-        body.addView(list)
-
-        val dlg = AlertDialog.Builder(act).setView(view).create()
-        dlg.setOnShowListener {
-            // themed surface: the default AlertDialog panel is white, and our C.ink text
-            // is near-white - unreadable without this (pixel-review catch 2026-11-23)
-            dlg.window?.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = act.dpf(16).toFloat()
-                setColor(C.card)
-                setStroke(act.dpf(1), C.line)
-            })
+        // no save-folder question (user, 2026-11-24): downloads go straight to the Download folder
+        val dest = File(storageRoot(), "Download")
+        if (!dest.exists() && !dest.mkdirs()) {
+            Toast.makeText(act, "مقدرتش أجهّز فولدر التنزيلات", Toast.LENGTH_SHORT).show()
+            return
         }
-
-        fun reload() {
-            list.removeAllViews()
-            for (d in dirs) {
-                val rowC = card(act, pad = 10, bgColor = if (d == chosen) C.brandSoft else C.card)
-                val r = row(act)
-                r.addView(tv(act, d.name, 14f, C.ink, d == chosen), lp(0, -2).apply { weight = 1f })
-                if (d == chosen) r.addView(tv(act, "✓", 15f, C.brand, true))
-                rowC.addView(r)
-                rowC.setOnClickListener { chosen = d; reload() }
-                list.addView(rowC)
-                list.addView(spacer(act, 6))
-            }
-            val newRow = card(act, pad = 10)
-            val nr = row(act)
-            nr.gravity = android.view.Gravity.CENTER
-            nr.addView(tv(act, "+ فولدر جديد", 13f, C.ink, true))
-            newRow.addView(nr)
-            newRow.setOnClickListener {
-                val input = EditText(act).apply { hint = "اسم الفولدر"; layoutDirection = View.LAYOUT_DIRECTION_RTL }
-                AlertDialog.Builder(act)
-                    .setTitle("فولدر جديد")
-                    .setView(input)
-                    .setPositiveButton("إضافة") { _, _ ->
-                        val n = input.text.toString().trim()
-                        if (n.isNotEmpty()) {
-                            val (nf, err) = FileOps.createFolder(storageRoot(), n)
-                            if (nf != null) { chosen = nf; reload() }
-                            else Toast.makeText(act, err ?: "مقدرتش أعمل الفولدر", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                    .setNegativeButton("إلغاء", null)
-                    .show()
-            }
-            list.addView(newRow)
-            list.addView(spacer(act, 12))
-            val startBtn = btn(act, "نزّل هنا", true, C.brand)
-            startBtn.setOnClickListener {
-                val dest = chosen
-                if (dest == null) { Toast.makeText(act, "اختار فولدر الأول", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
-                dlg.dismiss()
-                beginDownload(url, userAgent, dest)
-            }
-            list.addView(startBtn, lp(-1, -2))
-        }
-        reload()
-        dlg.show()
+        beginDownload(url, userAgent, dest)
     }
 
     private fun beginDownload(url: String, userAgent: String?, dest: File) {
