@@ -38,6 +38,22 @@ class StorageModelTest {
     }
 }
 
+class StorageUnitTest {
+    @Test fun binaryVolumeReadsAsItsAdvertisedNameNot137() {
+        val cap = 128L shl 30 // 137,438,953,472 bytes: what the handset reported
+        val r = StorageModel.compute(StorageModel.Input(cap, 105L shl 30, 60L shl 30, 58L shl 30, 0, 0, 0, null))
+        assertEquals(StorageModel.BIN_GB, r.unit)
+        assertEquals(ar("128") + "\u00A0جيجا", StorageModel.fmtCapacity(r.capacity, r.unit))
+        assertEquals(ar("68.0") + " جيجا", StorageModel.fmtDec(r.used, r.unit))
+    }
+    @Test fun decimalVolumeStaysDecimal() {
+        assertEquals(StorageModel.DEC_GB, StorageModel.unitFor(128_000_000_000L))
+        assertEquals(StorageModel.DEC_GB, StorageModel.unitFor(119_000_000_000L))
+        assertEquals(StorageModel.BIN_GB, StorageModel.unitFor(64L shl 30))
+        assertEquals(StorageModel.BIN_GB, StorageModel.unitFor(256L shl 30))
+    }
+}
+
 class SearchByNameTest {
     @org.junit.Rule @JvmField val tmp = org.junit.rules.TemporaryFolder()
     @Test fun findsFilesAndFoldersByNameSkipsHiddenAndAndroidData() {

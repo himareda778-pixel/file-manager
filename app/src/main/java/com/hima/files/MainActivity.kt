@@ -68,8 +68,6 @@ class MainActivity : AppCompatActivity() {
             setPadding(dpf(8), 0, dpf(8), 0)
         }
         titleView = tv(this, "", 20f, C.ink, true)
-        // Version badge follows BuildConfig so it can never drift from the release.
-        val badge = chip(this, ar(BuildConfig.VERSION_NAME).replace('.', '٫'), C.amber, C.amberSoft)
         // قائمة الثيمات الجانبية (تفتح على الشمال كما طلب المستخدم)
         val menuBtn = tv(this, "☰", 24f, C.brand, true).apply {
             setPadding(dpf(8), 0, dpf(4), 0)
@@ -87,7 +85,6 @@ class MainActivity : AppCompatActivity() {
         top.addView(menuBtn, lp(-2, -2))
         top.addView(backBtn, lp(-2, -2))
         top.addView(titleView, lp(0, -2).apply { weight = 1f; marginStart = dpf(4) })
-        top.addView(badge, lp(-2, -2))
         top.addView(darkBtn, lp(-2, -2))
         root.addView(top, lp(-1, -2))
 
@@ -305,7 +302,7 @@ class MainActivity : AppCompatActivity() {
         if (isDrawerOpen()) { closeDrawer(); return }
         val cur = stack.lastOrNull()
         if (cur != null && cur.first == "browser" && (cur.second as BrowserScreen).goBack()) return
-        if (cur != null && cur.first == "folders" && (cur.second as FoldersScreen).goUp()) return
+        // folders: Back returns to the screen that opened it; going up a level uses the in-screen "up" row
         if (cur != null && cur.first == "picker" && (cur.second as FolderPickerScreen).goUp()) return
         if (stack.size > 1) {
             val old = stack.removeAt(stack.size - 1)

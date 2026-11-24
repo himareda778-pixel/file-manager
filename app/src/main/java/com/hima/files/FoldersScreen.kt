@@ -25,6 +25,11 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
         reload()
     }
 
+    private fun atRoot() = path == storageRootPath() || path == storageRootPath() + "/"
+
+    /** Open a folder inside this screen (no new screen), so Back returns to wherever this screen was opened from. */
+    private fun open(p: String) { path = p; reload(); scroll.scrollTo(0, 0) }
+
     fun goUp(): Boolean {
         if (path == storageRootPath() || path == storageRootPath() + "/") return false
         path = File(path).parent ?: storageRootPath()
@@ -35,15 +40,32 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
     private fun reload() {
         body.removeAllViews()
         crumbs.text = crumbText()
-        body.addView(crumbs)
+        (crumbs.parent as? android.view.ViewGroup)?.removeView(crumbs)
+        val head = row(act)
+        head.gravity = android.view.Gravity.CENTER_VERTICAL
+        head.addView(crumbs, lp(0, -2).apply { weight = 1f })
+        head.addView(ViewMode.toggle(act) { reload() })
+        body.addView(head, lp(-1, -2))
         body.addView(spacer(act, 10))
+        if (!atRoot()) {
+            val up = card(act, pad = 12)
+            up.addView(tv(act, "↑ فولدر أعلى", 15f, C.brand, true))
+            up.setOnClickListener { goUp() }
+            body.addView(up); body.addView(spacer(act, 8))
+        }
 
         val dir = File(path)
         val items = dir.listFiles()?.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() })) ?: emptyList()
         if (items.isEmpty()) {
             body.addView(tv(act, "فولدر فاضي", 14f, C.sub))
         }
-        for (f in items) body.addView(itemRow(f))
+        if (ViewMode.isGrid(act)) {
+            body.addView(ViewMode.grid(act, items,
+                { f -> if (f.isDirectory) Triple(R.drawable.ic_folder, C.amber, C.amberSoft) else Triple(R.drawable.ic_file, C.blue, C.blueSoft) },
+                { f -> if (f.isDirectory) ar("${f.listFiles()?.size ?: 0}") + " عنصر" else fmtSize(f.length()) },
+                { f -> if (f.isDirectory) open(f.absolutePath) else fileDetails(f) },
+                { f -> fileDetails(f) }))
+        } else for (f in items) body.addView(itemRow(f))
 
         body.addView(spacer(act, 12))
         val newF = card(act)
@@ -84,7 +106,7 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
         r.addView(tv(act, "‹", 20f, C.sub))
         c.addView(r)
         c.setOnClickListener {
-            if (f.isDirectory) act.show("folders", f.absolutePath)
+            if (f.isDirectory) open(f.absolutePath)
             else fileDetails(f)
         }
         c.setOnLongClickListener { fileDetails(f); true }

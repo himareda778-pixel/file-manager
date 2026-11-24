@@ -112,12 +112,12 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         val r = StorageModel.compute(input)
         val v = col(act)
         val head = row(act)
-        head.addView(tv(act, "المستخدم " + StorageModel.fmtDec(r.used) + " من " + StorageModel.fmtCapacity(r.capacity), 17f, C.ink, true), lp(0, -2).apply { weight = 1f })
-        head.addView(tv(act, StorageModel.fmtDec(r.available) + " متاح", 13f, C.sub))
+        head.addView(tv(act, "المستخدم " + StorageModel.fmtDec(r.used, r.unit) + " من " + StorageModel.fmtCapacity(r.capacity, r.unit), 17f, C.ink, true), lp(0, -2).apply { weight = 1f })
+        head.addView(tv(act, StorageModel.fmtDec(r.available, r.unit) + " متاح", 13f, C.sub))
         v.addView(head)
         v.addView(spacer(act, 4))
         v.addView(tv(act, if (r.capacityFromDevice)
-            "السعة المعلنة للجهاز كما يرجعها أندرويد. «النظام والمحجوز» تقدير: الفرق بين السعة وقسم البيانات، وفيه أقسام محجوزة وتقريب. الحجم بالجيجا العشري."
+            "السعة المعلنة للجهاز كما يرجعها أندرويد. «النظام والمحجوز» تقدير: الفرق بين السعة وقسم البيانات، وفيه أقسام محجوزة وتقريب. " + (if (r.unit == StorageModel.BIN_GB) "الجهاز بيرجّع سعة ثنائية (١٢٨ جيجا = ١٢٨×١٠٢٤³ بايت) فكل الأرقام بالجيجا الثنائي." else "الحجم بالجيجا العشري.")
         else "تعذّرت قراءة سعة الجهاز الكلية، المعروض هو قسم البيانات فقط (من غير النظام)", 11f, C.sub))
         v.addView(spacer(act, 10))
         val bar = row(act)
@@ -135,7 +135,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             val lr = row(act)
             lr.gravity = android.view.Gravity.CENTER_VERTICAL
             lr.addView(View(act).apply { setBackgroundColor(segCols[names.indexOf(s.name).coerceAtLeast(0)]) }, lp(act.dpf(10), act.dpf(10)).apply { marginEnd = act.dpf(8) })
-            lr.addView(tv(act, s.name + " " + StorageModel.fmtDec(s.bytes), 11f, C.sub))
+            lr.addView(tv(act, s.name + " " + StorageModel.fmtDec(s.bytes, r.unit), 11f, C.sub))
             v.addView(lr, lp(-1, -2))
         }
         if (r.appsUnknown) v.addView(tv(act, "حجم التطبيقات غير محسوب: فعّل «الوصول لبيانات الاستخدام» من شاشة التطبيقات، وبيدخل في «غير مصنّف» لحد ما تفعّلها", 11f, C.sub))

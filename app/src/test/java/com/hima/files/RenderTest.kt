@@ -365,6 +365,21 @@ class RenderTest {
         }
     }
 
+    @Test fun renderCategoryLayouts() {
+        CategoriesScreen.fixtureRoot = Environment.getExternalStorageDirectory()
+        val app = RuntimeEnvironment.getApplication()
+        try {
+            val dl = File(Environment.getExternalStorageDirectory(), "Download")
+            for (n in listOf("فاتورة نوفمبر.pdf", "عقد الإيجار.docx", "ميزانية.xlsx", "ملاحظات.txt", "كتاب المحاسبة.pdf", "جدول الحصص.pdf", "تقرير المشروع.docx")) File(dl, n).writeText("sample " + n)
+            for (m in listOf("list", "grid", "large")) {
+                ViewMode.set(app, m)
+                val act = activity()
+                act.show("categories", "docs", replace = true); pump()
+                capture(act.window.decorView.rootView, "20-layout-$m")
+            }
+        } finally { CategoriesScreen.fixtureRoot = null; ViewMode.set(app, "list") }
+    }
+
     @Test fun renderFoldersRootAndCreateDialog() {
         val act = activity()
         val root = Environment.getExternalStorageDirectory()

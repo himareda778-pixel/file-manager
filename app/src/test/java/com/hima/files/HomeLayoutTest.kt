@@ -100,4 +100,58 @@ class HomeLayoutTest {
             finally { HomeScreen.statOverride = null }
         }
     }
+
+    @Test fun noVersionBadgeOnTopBar() {
+        val act = launch()
+        try { assertFalse(has(act, "١٫٥٫٢")); assertFalse(has(act, "١٫٥٫١")) } finally { HomeScreen.statOverride = null }
+    }
+
+    @Test fun backFromFolderReturnsStraightToOriginAfterWalkingDeepInside() {
+        val act = launch()
+        try {
+            val root = storageRoot()
+            java.io.File(root, "Qa/Qb/Qc").mkdirs()
+            clickText(act, "الصور") // any origin screen: go home -> categories
+            act.onBackPressed(); assertEquals("home", top(act))
+            act.show("folders", root.absolutePath)
+            clickText(act, "Qa"); clickText(act, "Qb"); clickText(act, "Qc")
+            assertEquals("folders", top(act))
+            act.onBackPressed()
+            assertEquals("one Back must leave folders and return to the origin screen", "home", top(act))
+        } finally { HomeScreen.statOverride = null }
+    }
+
+    @Test fun folderUpRowStillWalksUpOneLevel() {
+        val act = launch()
+        try {
+            val root = storageRoot(); java.io.File(root, "Ua/Ub").mkdirs()
+            act.show("folders", java.io.File(root, "Ua/Ub").absolutePath)
+            assertTrue(has(act, "Ua › Ub"))
+            clickText(act, "فولدر أعلى")
+            assertTrue(has(act, "Ua"))
+            assertFalse(has(act, "Ua › Ub"))
+            assertEquals("folders", top(act))
+        } finally { HomeScreen.statOverride = null }
+    }
+
+    @Test fun gridModeShowsSquaresInFoldersAndCategoriesAndPersists() {
+        val act = launch()
+        try {
+            val root = storageRoot(); java.io.File(root, "Ga").mkdirs(); java.io.File(root, "Ga/g1.txt").writeText("x"); java.io.File(root, "Ga/g2.txt").writeText("x")
+            act.show("folders", java.io.File(root, "Ga").absolutePath)
+            assertTrue(has(act, "▦ مربعات"))
+            assertEquals(0, all(act.window.decorView.rootView).filterIsInstance<SquareFrame>().size)
+            clickText(act, "▦ مربعات")
+            assertTrue(ViewMode.isGrid(act))
+            assertTrue(has(act, "▣ مربعات كبيرة"))
+            assertEquals(2, all(act.window.decorView.rootView).filterIsInstance<SquareFrame>().size)
+            assertTrue(has(act, "g1.txt"))
+            act.show("categories", "images")
+            assertTrue("categories shows the same toggle", has(act, "▣ مربعات كبيرة"))
+            clickText(act, "▣ مربعات كبيرة"); clickText(act, "☰ قائمة")
+            assertFalse(ViewMode.isGrid(act))
+            clickText(act, "▦ مربعات"); clickText(act, "▣ مربعات كبيرة")
+            assertEquals("large", ViewMode.mode(act))
+        } finally { HomeScreen.statOverride = null }
+    }
 }

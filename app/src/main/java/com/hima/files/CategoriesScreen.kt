@@ -43,6 +43,7 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
     private val chipsRow = row(act)
     private val listCol = col(act)
     private val countView = tv(act, "", 13f, C.sub)
+    private val countRow = row(act)
 
     init {
         scroll.addView(body)
@@ -51,7 +52,9 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         hsv.addView(chipsRow)
         body.addView(hsv, lp(-1, -2))
         body.addView(spacer(act, 10))
-        body.addView(countView)
+        countRow.gravity = android.view.Gravity.CENTER_VERTICAL
+        countRow.addView(countView, lp(0, -2).apply { weight = 1f })
+        body.addView(countRow, lp(-1, -2))
         body.addView(spacer(act, 8))
         body.addView(listCol)
         body.addView(spacer(act, 24))
@@ -85,6 +88,7 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
     private fun rescan() {
         val root = fixtureRoot ?: storageRoot()
         listCol.removeAllViews()
+        countRow.removeAllViews(); countRow.addView(countView, lp(0, -2).apply { weight = 1f }); countRow.addView(ViewMode.toggle(act) { showResults(category) })
         countView.text = "بيحمّل…"
         val p = progress(act)
         listCol.addView(p, lp(-2, -2))
@@ -113,10 +117,12 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
 
     private fun showResults(cat: String) {
         val root = fixtureRoot ?: storageRoot()
+        countRow.removeAllViews(); countRow.addView(countView, lp(0, -2).apply { weight = 1f }); countRow.addView(ViewMode.toggle(act) { showResults(cat) })
         val scan = lastScan ?: return
         val total = scan.files.size
         val shownFiles = scan.files.take(shown)
         listCol.removeAllViews()
+        countRow.removeAllViews(); countRow.addView(countView, lp(0, -2).apply { weight = 1f }); countRow.addView(ViewMode.toggle(act) { showResults(cat) })
         countView.text = "عرض " + ar("${shownFiles.size}") + " من " + ar("$total") + " · " + (categories[cat]?.name ?: "")
         if (scan.truncated) {
             val note = card(act, bgColor = C.amberSoft)
@@ -136,7 +142,13 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
             listCol.addView(empty)
             return
         }
-        for (f in shownFiles) listCol.addView(fileRow(f, root))
+        if (ViewMode.isGrid(act)) {
+            val m = categories[cat] ?: CatMeta("", C.blue, C.blueSoft, R.drawable.ic_file)
+            listCol.addView(ViewMode.grid(act, shownFiles, { Triple(m.icon, m.color, m.soft) },
+                { fmtSize(it.length()) }, { openFile(it) },
+                { act.show("folders", it.parentFile?.absolutePath ?: storageRootPath()) }))
+            listCol.addView(tv(act, "اضغط مطوّلًا على أي مربع لفتح فولدره", 11f, C.sub))
+        } else for (f in shownFiles) listCol.addView(fileRow(f, root))
         if (total > shownFiles.size) {
             listCol.addView(spacer(act, 4))
             val more = btn(act, "عرض أكثر (" + ar("${total - shownFiles.size}") + " باقي)", false, C.brand)
