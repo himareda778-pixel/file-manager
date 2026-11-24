@@ -42,10 +42,33 @@ fun MainActivity.openFileSmart(f: File) {
     }.setNegativeButton("إلغاء", null).show()
 }
 
+/** Content URI of [f] from the media index (images/audio/video only), or null. Used when FileProvider cannot cover the volume. */
+internal fun MainActivity.mediaStoreUriFor(f: File): android.net.Uri? {
+    val base = when (FileOps.categoryOf(f.name)) {
+        "images" -> android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        "videos" -> android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        "audio" -> android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        else -> return null
+    }
+    return try {
+        contentResolver.query(base, arrayOf(android.provider.MediaStore.MediaColumns._ID), "${android.provider.MediaStore.MediaColumns.DATA}=?", arrayOf(f.absolutePath), null)?.use { c ->
+            if (c.moveToFirst()) android.content.ContentUris.withAppendedId(base, c.getLong(0)) else null
+        }
+    } catch (e: Exception) { null }
+}
+
+/** FileProvider only covers the primary storage (file_paths.xml is deliberately not widened to the whole filesystem). */
+internal fun MainActivity.uriForOpen(f: File): android.net.Uri? =
+    try { FileProvider.getUriForFile(this, "com.hima.files.provider", f) } catch (e: IllegalArgumentException) { mediaStoreUriFor(f) }
+
 /** chooser=false uses Android's own resolver, which has its own "Just once / Always" buttons. */
 fun MainActivity.openExternal(f: File, chooser: Boolean): Boolean {
+    val uri = uriForOpen(f)
+    if (uri == null) {
+        Toast.makeText(this, "مقدرتش أجهّز الملف ده للفتح (ممكن يكون على كارت تخزين). جرّب تنسخه للذاكرة الداخلية.", Toast.LENGTH_LONG).show()
+        return false
+    }
     return try {
-        val uri = FileProvider.getUriForFile(this, "com.hima.files.provider", f)
         val byExt = mimeOf(f.name)
         val mime = if (byExt != "*/*") byExt else (contentResolver.getType(uri)?.takeIf { it != "application/octet-stream" } ?: "*/*")
         val i = Intent(Intent.ACTION_VIEW).apply {
@@ -54,8 +77,11 @@ fun MainActivity.openExternal(f: File, chooser: Boolean): Boolean {
         }
         startActivity(if (chooser) Intent.createChooser(i, "افتح بـ") else i)
         true
-    } catch (e: Exception) {
+    } catch (e: android.content.ActivityNotFoundException) {
         Toast.makeText(this, "مفيش تطبيق يفتح النوع ده. تقدر تغيّر الاختيار من الإعدادات > فتح الملفات.", Toast.LENGTH_LONG).show()
+        false
+    } catch (e: Exception) {
+        Toast.makeText(this, "الفتح فشل: " + (e.message ?: "خطأ غير معروف"), Toast.LENGTH_LONG).show()
         false
     }
 }
