@@ -25,8 +25,30 @@ object MediaIndex {
             else -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI to
                 "${MediaStore.Audio.Media.IS_RINGTONE}=0 AND ${MediaStore.Audio.Media.IS_NOTIFICATION}=0 AND ${MediaStore.Audio.Media.IS_ALARM}=0"
         }
-        return try {
+        val typed = try {
             ctx.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), selection, null, "date_modified DESC")?.use { fromCursor(it) }
+        } catch (e: Exception) { null }
+        // Valid typed results are never replaced. Only when the typed collection is unreadable or empty do we try
+        // MediaStore.Files, which all-files access is documented to cover, with the same filters.
+        if (!typed.isNullOrEmpty()) return typed
+        val viaFiles = filesTable(ctx, category)
+        return when {
+            viaFiles != null && viaFiles.isNotEmpty() -> viaFiles
+            typed != null -> typed          // typed readable but empty, Files table adds nothing
+            else -> viaFiles                // typed failed: Files result (possibly empty) or null if that failed too
+        }
+    }
+
+    private fun filesTable(ctx: Context, category: String): List<File>? {
+        val type = when (category) {
+            "images" -> MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE
+            "videos" -> MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
+            else -> MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO
+        }
+        var sel = "${MediaStore.Files.FileColumns.MEDIA_TYPE}=?"
+        if (category == "audio") sel += " AND ${MediaStore.Audio.Media.IS_RINGTONE}=0 AND ${MediaStore.Audio.Media.IS_NOTIFICATION}=0 AND ${MediaStore.Audio.Media.IS_ALARM}=0"
+        return try {
+            ctx.contentResolver.query(MediaStore.Files.getContentUri("external"), arrayOf(MediaStore.MediaColumns.DATA), sel, arrayOf(type.toString()), "date_modified DESC")?.use { fromCursor(it) }
         } catch (e: Exception) { null }
     }
 
