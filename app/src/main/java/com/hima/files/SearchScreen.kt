@@ -101,17 +101,6 @@ class SearchScreen(a: MainActivity) : Screen(a) {
     }
 
     private fun open(f: File) {
-        if (act.openInAppViewer(f)) return
-        try {
-            val uri = FileProvider.getUriForFile(act, "com.hima.files.provider", f)
-            val mime = act.contentResolver.getType(uri) ?: "*/*"
-            val i = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, mime)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            act.startActivity(Intent.createChooser(i, "افتح بـ"))
-        } catch (e: Exception) {
-            Toast.makeText(act, "مفيش تطبيق يفتح النوع ده", Toast.LENGTH_SHORT).show()
-        }
+        act.openFileSmart(f)
     }
 }

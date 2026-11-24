@@ -50,6 +50,61 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         ) { on -> UiPrefs.setReduceMotion(a, on) })
         body.addView(spacer(act, 18))
 
+        // الوصول: حالة صلاحيات الوصول الخاصة، وفتح شاشتها بالظبط في إعدادات أندرويد
+        body.addView(tv(a, "الوصول للبيانات", 17f, C.ink, true))
+        body.addView(spacer(a, 4))
+        body.addView(tv(a, "دي صلاحيات وصول خاصة بتتفعّل من إعدادات أندرويد نفسها، مش نافذة إذن عادية. التطبيق مش بيقدر يفعّلها لوحده.", 12f, C.sub))
+        body.addView(spacer(a, 10))
+        fun accessCard(name: String, on: Boolean, tagName: String, open: () -> Unit) {
+            val c = card(act, pad = 12); val r = row(act); r.gravity = android.view.Gravity.CENTER_VERTICAL
+            val t = col(act)
+            t.addView(tv(act, name, 15f, C.ink, true))
+            t.addView(tv(act, if (on) "مفعّل" else "مش مفعّل", 12f, if (on) C.green else C.red).apply { tag = tagName + "_state" })
+            r.addView(t, lp(0, -2).apply { weight = 1f })
+            val b = btn(act, "افتح الشاشة", false, C.brand); b.tag = tagName
+            b.setOnClickListener { open() }
+            r.addView(b, lp(-2, -2)); c.addView(r)
+            body.addView(c); body.addView(spacer(act, 8))
+        }
+        accessCard("الوصول لكل الملفات", act.hasStorageAccess(), "access_files") { act.openAllFilesAccessSettings() }
+        accessCard("الوصول لبيانات الاستخدام (لمساحة التطبيقات)", act.hasUsageAccessNow(), "access_usage") {
+            try { act.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (e: Exception) { android.widget.Toast.makeText(act, "مقدرتش أفتح الشاشة", android.widget.Toast.LENGTH_LONG).show() }
+        }
+        body.addView(spacer(act, 10))
+
+        // فتح الملفات: صور / صوت / فيديو
+        body.addView(tv(a, "فتح الملفات", 17f, C.ink, true))
+        body.addView(spacer(a, 4))
+        body.addView(tv(a, "اختار تفتح الصور والصوت والفيديو جوه Malafaty ولا في تطبيق تاني. لو اخترت تطبيق تاني وحطيت «دايمًا» في شاشة أندرويد، تغييره بيتم من إعدادات أندرويد > التطبيقات الافتراضية.", 12f, C.sub))
+        body.addView(spacer(a, 10))
+        val openRows = col(a)
+        fun paintOpen() {
+            openRows.removeAllViews()
+            for ((k, nm) in OpenPrefs.kinds) {
+                val c = card(act, pad = 12)
+                val r = row(act); r.gravity = android.view.Gravity.CENTER_VERTICAL
+                r.addView(tv(act, nm, 15f, C.ink, true), lp(0, -2).apply { weight = 1f })
+                val b = btn(act, OpenPrefs.label(OpenPrefs.get(act, k)), false, C.brand)
+                b.tag = "open_pref_$k"
+                b.setOnClickListener { OpenPrefs.set(act, k, OpenPrefs.next(OpenPrefs.get(act, k))); paintOpen() }
+                r.addView(b, lp(-2, -2)); c.addView(r)
+                openRows.addView(c); openRows.addView(spacer(act, 8))
+            }
+            val reset = btn(act, "إعادة ضبط الكل (اسألني كل مرة)", false, C.red); reset.tag = "open_pref_reset"
+            reset.setOnClickListener { OpenPrefs.resetAll(act); paintOpen() }
+            openRows.addView(reset, lp(-1, -2))
+        }
+        paintOpen()
+        body.addView(openRows)
+        body.addView(spacer(act, 18))
+
+        val diagC = card(act, pad = 12); diagC.tag = "storage_diag"
+        val diagR = row(act); diagR.gravity = android.view.Gravity.CENTER_VERTICAL
+        diagR.addView(tv(act, "تشخيص المساحة (أرقام خام)", 15f, C.ink, true), lp(0, -2).apply { weight = 1f })
+        diagR.addView(tv(act, "‹", 18f, C.sub)); diagC.addView(diagR)
+        diagC.setOnClickListener { act.show("storagediag") }
+        body.addView(diagC); body.addView(spacer(act, 10))
+
         // عن التطبيق (الشرح): reachable here after it left the top menu
         val aboutC = card(act, pad = 12)
         val aboutR = row(act)

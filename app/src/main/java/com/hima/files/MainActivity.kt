@@ -216,9 +216,26 @@ class MainActivity : AppCompatActivity() {
         else if (android.os.Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
         else androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
+    /** The exact special-access page for this app; falls back to the general list, then app details. */
+    fun openAllFilesAccessSettings() {
+        val tries = listOf(
+            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")),
+            Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        for (i in tries) { try { startActivity(i); return } catch (e: Exception) { } }
+        android.widget.Toast.makeText(this, "مقدرتش أفتح شاشة الوصول. افتحها من إعدادات أندرويد > التطبيقات > Malafaty", android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    fun hasUsageAccessNow(): Boolean = try {
+        val ops = getSystemService(android.app.AppOpsManager::class.java)
+        val mode = if (android.os.Build.VERSION.SDK_INT >= 29) ops.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), packageName)
+        else @Suppress("DEPRECATION") ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), packageName)
+        mode == android.app.AppOpsManager.MODE_ALLOWED
+    } catch (e: Exception) { false }
+
     fun requestStorageAccess() {
         if (android.os.Build.VERSION.SDK_INT >= 30) {
-            startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+            openAllFilesAccessSettings()
         } else {
             androidx.core.app.ActivityCompat.requestPermissions(this, arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 7)
         }
@@ -269,6 +286,7 @@ class MainActivity : AppCompatActivity() {
         "trash" -> TrashScreen(this)
         "favorites" -> FavoritesScreen(this)
         "settings" -> SettingsScreen(this)
+        "storagediag" -> StorageDiagScreen(this)
         "search" -> SearchScreen(this)
         else -> HomeScreen(this)
     }

@@ -119,7 +119,7 @@ class RenderTest {
             // user request 2026-11-21: the download organizer card is gone for good
             assertFalse("منظم التنزيلات must not be on home anymore", findText(root, "منظم التنزيلات"))
             // the pre-download route replaces it: browser tile present
-            assertTrue("متصفح التنزيل tile must be on home", findText(root, "متصفح التنزيل"))
+            assertFalse("download-browser tile was removed from home on request", findText(root, "متصفح التنزيل"))
             // storage card must explain the total is the userdata partition, not marketed capacity
             assertTrue("device-capacity label must render", findText(root, "السعة المعلنة للجهاز"))
             assertTrue("system line must be labeled as an estimate", findText(root, "النظام والمحجوز (تقدير)"))
@@ -210,7 +210,7 @@ class RenderTest {
             if (v is android.view.ViewGroup) for (i in 0 until v.childCount) collect(v.getChildAt(i))
         }
         collect(act.window.decorView.rootView)
-        assertEquals("settings must show mode pills + both accessibility toggles", 4, buttons.size)
+        assertTrue("settings must show mode pills + both accessibility toggles first", buttons.size >= 4)
         val motionBtn = buttons[3]
         assertEquals("إيقاف", motionBtn.text.toString())
         motionBtn.performClick()
@@ -602,5 +602,31 @@ class RenderTest {
         println("VIDEO_THUMB_RESULT " + (b != null))
         File(outDir, "video-thumb-result.txt").writeText(if (b != null) "decoded ${b.width}x${b.height}" else "null (Robolectric has no video decoder)")
         assertTrue(Thumbs.isMedia(v))
+    }
+
+    @Test fun renderSettingsAccessAndOpenChoices() {
+        val act = activity(); act.show("settings", replace = true); pump()
+        val sv = allViews(act.window.decorView.rootView).filterIsInstance<android.widget.ScrollView>().first()
+        val y = allViews(sv).first { it is android.widget.TextView && (it as android.widget.TextView).text.toString().contains("الوصول للبيانات") }
+        var top = 0; var p: View = y; while (p !== sv.getChildAt(0)) { top += p.top; p = p.parent as View }
+        sv.scrollTo(0, top); pump()
+        capture(act.window.decorView.rootView, "50-settings-access-open")
+    }
+
+    @Test fun renderStorageDiag() {
+        StorageDiagScreen.testRaw = StorageDiagScreen.Raw(112_000_000_000L, 58_000_000_000L, 55_000_000_000L, 137_438_953_472L, 58_700_000_000L)
+        try { val act = activity(); act.show("storagediag", replace = true); pump(); capture(act.window.decorView.rootView, "51-storage-diag") } finally { StorageDiagScreen.testRaw = null }
+    }
+
+    @Test fun renderOpenWithDialog() {
+        val act = activity(); act.openFileSmart(File(Environment.getExternalStorageDirectory(), "Download/صورة.png")); pump()
+        val dlg = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        capture(dlg.window!!.decorView, "52-open-with", wrapHeight = true)
+    }
+
+    @Test fun renderCategoriesUnreadableNotice() {
+        MediaIndex.testSource = { null }; CategoriesScreen.fixtureRoot = Environment.getExternalStorageDirectory()
+        try { val act = activity(); act.show("categories", "audio", replace = true); pump(); capture(act.window.decorView.rootView, "53-categories-unreadable") }
+        finally { MediaIndex.testSource = null; CategoriesScreen.fixtureRoot = null }
     }
 }

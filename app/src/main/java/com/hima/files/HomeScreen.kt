@@ -164,7 +164,6 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         val root = storageRootPath()
         data class Tile(val name: String, val color: Int, val route: String, val icon: Int)
         val tiles = listOf(
-            Tile("متصفح التنزيل", C.brand, "browser:", R.drawable.ic_download),
             Tile("التنزيلات", C.blue, "folders:$root/Download", R.drawable.ic_folder),
             Tile("الصور", C.green, "categories:images", R.drawable.ic_image),
             Tile("الفيديو", C.purple, "categories:videos", R.drawable.ic_video),

@@ -94,7 +94,7 @@ object FileOps {
      * canonical directory paths, never follows symlinked directories, skips
      * hidden entries. Returns real regular files matching [accept].
      */
-    fun safeWalk(root: File, maxResults: Int = 2000, accept: (File) -> Boolean): List<File> {
+    fun safeWalk(root: File, maxResults: Int = 2000, respectNoMedia: Boolean = false, accept: (File) -> Boolean): List<File> {
         val out = ArrayList<File>()
         val seen = HashSet<String>()
         val stack = ArrayDeque<File>()
@@ -104,6 +104,7 @@ object FileOps {
             val canon = try { d.canonicalPath } catch (e: Exception) { continue }
             if (!seen.add(canon)) continue
             val kids = try { d.listFiles() } catch (e: Exception) { null } ?: continue
+            if (respectNoMedia && kids.any { it.name == ".nomedia" }) continue
             for (k in kids) {
                 if (k.name.startsWith(".")) continue
                 try {
@@ -127,9 +128,9 @@ object FileOps {
 
     /** Real device files of one [category] (key of [categoryExts]), newest first.
      *  Collects up to [collectCap] matches; sets truncated when more exist. */
-    fun scanCategory(root: File, category: String, collectCap: Int = 5000, exclude: (File) -> Boolean = { false }): CategoryScan {
+    fun scanCategory(root: File, category: String, collectCap: Int = 5000, exclude: (File) -> Boolean = { false }, respectNoMedia: Boolean = false): CategoryScan {
         val exts = categoryExts[category] ?: return CategoryScan(emptyList(), false)
-        val found = safeWalk(root, maxResults = collectCap + 1) { f ->
+        val found = safeWalk(root, maxResults = collectCap + 1, respectNoMedia = respectNoMedia) { f ->
             !exclude(f) && f.name.substringAfterLast('.', "").lowercase() in exts
         }
         val truncated = found.size > collectCap

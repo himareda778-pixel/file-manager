@@ -42,11 +42,11 @@ class HomeLayoutTest {
             assertTrue(has(act, "بحث عن ملف أو فولدر"))
             for (n in listOf("الصور", "التنزيلات", "الفيديو", "الصوت", "المستندات", "التطبيقات")) assertTrue(n, has(act, n))
             val squares = all(act.window.decorView.rootView).filterIsInstance<SquareFrame>()
-            assertEquals(11, squares.size)
+            assertEquals(10, squares.size)
             // bottom tab labels must not exist as a bar
             assertFalse(has(act, "الفولدرات"))
             // each tile is its own container (no shared parent card holding two tiles)
-            assertEquals(11, squares.map { it.parent }.size)
+            assertEquals(10, squares.map { it.parent }.size)
             squares.forEach { assertEquals(1, it.childCount) }
         } finally { HomeScreen.statOverride = null }
     }
@@ -92,7 +92,7 @@ class HomeLayoutTest {
     }
 
     @Test fun everyTileOpensItsRoute() {
-        val expected = mapOf("متصفح التنزيل" to "browser", "التنزيلات" to "folders", "الصور" to "categories", "الفيديو" to "categories",
+        val expected = mapOf("التنزيلات" to "folders", "الصور" to "categories", "الفيديو" to "categories",
             "الصوت" to "categories", "المستندات" to "categories", "أرشيف و APK" to "categories", "التطبيقات" to "apps", "التحليل" to "analysis", "المفضلة" to "favorites", "سلة المحذوفات" to "trash")
         for ((label, route) in expected) {
             val act = launch()

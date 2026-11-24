@@ -28,14 +28,18 @@ object SortMode {
     fun set(ctx: Context, m: String) { ctx.getSharedPreferences("fm_settings", Context.MODE_PRIVATE).edit().putString(KEY, m).apply() }
     fun label(m: String) = modes.first { it.first == m }.second
 
+    private class K(val f: File, val m: Long, val s: Long, val d: Boolean, val n: String)
+    /** Stats each file once (a comparator that calls lastModified() hits the disk O(n log n) times). */
     fun apply(files: List<File>, mode: String, foldersFirst: Boolean = false): List<File> {
-        val cmp: Comparator<File> = when (mode) {
-            "old" -> compareBy<File> { it.lastModified() }.thenBy { it.name.lowercase() }
-            "name" -> compareBy<File> { it.name.lowercase() }
-            "size" -> compareByDescending<File> { if (it.isFile) it.length() else 0L }.thenBy { it.name.lowercase() }
-            else -> compareByDescending<File> { it.lastModified() }.thenBy { it.name.lowercase() }
+        val ks = files.map { K(it, it.lastModified(), if (it.isFile) it.length() else 0L, it.isDirectory, it.name.lowercase()) }
+        val cmp: Comparator<K> = when (mode) {
+            "old" -> compareBy<K> { it.m }.thenBy { it.n }
+            "name" -> compareBy<K> { it.n }
+            "size" -> compareByDescending<K> { it.s }.thenBy { it.n }
+            else -> compareByDescending<K> { it.m }.thenBy { it.n }
         }
-        return if (foldersFirst) files.sortedWith(compareByDescending<File> { it.isDirectory }.then(cmp)) else files.sortedWith(cmp)
+        val c2 = if (foldersFirst) compareByDescending<K> { it.d }.then(cmp) else cmp
+        return ks.sortedWith(c2).map { it.f }
     }
 }
 
@@ -54,6 +58,12 @@ object FavStore {
 }
 
 /** Run slow file work off the UI thread (tests run it inline). */
+/** Folder child count, computed off the UI thread so big folders don't stall the list. */
+fun lazyCount(act: MainActivity, dir: File, into: android.widget.TextView) {
+    into.text = "فولدر"
+    Work.run(act, { dir.list()?.size ?: 0 }) { n -> into.text = ar("$n") + " عنصر" }
+}
+
 object Work {
     @Volatile var inlineForTests = false
     fun <T> run(act: MainActivity, work: () -> T, done: (T) -> Unit) {

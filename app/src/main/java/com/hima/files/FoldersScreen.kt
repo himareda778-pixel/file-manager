@@ -19,6 +19,7 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
     private val scroll = ScrollView(act)
     private val crumbs = tv(act, "", 13f, C.brand)
     private val sel = Selection()
+    private var shown = 150
     private val bar = SelectionBar(act, sel) { reload() }
 
     init {
@@ -31,11 +32,12 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
     private fun atRoot() = path == storageRootPath() || path == storageRootPath() + "/"
 
     /** Open a folder inside this screen (no new screen), so Back returns to wherever this screen was opened from. */
-    private fun open(p: String) { path = p; reload(); scroll.scrollTo(0, 0) }
+    private fun open(p: String) { path = p; shown = 150; reload(); scroll.scrollTo(0, 0) }
 
     fun goUp(): Boolean {
         if (path == storageRootPath() || path == storageRootPath() + "/") return false
         path = File(path).parent ?: storageRootPath()
+        shown = 150
         reload()
         return true
     }
@@ -60,14 +62,22 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
         if (items.isEmpty()) {
             body.addView(tv(act, "فولدر فاضي", 14f, C.sub))
         }
+        val total = items.size
+        val pageItems = items.take(shown)
         if (ViewMode.isGrid(act)) {
-            body.addView(ViewMode.grid(act, items,
+            body.addView(ViewMode.grid(act, pageItems,
                 { f -> if (f.isDirectory) Triple(R.drawable.ic_folder, C.amber, C.amberSoft) else Triple(R.drawable.ic_file, C.blue, C.blueSoft) },
-                { f -> if (f.isDirectory) ar("${f.listFiles()?.size ?: 0}") + " عنصر" else fmtSize(f.length()) },
+                { f -> if (f.isDirectory) "فولدر" else fmtSize(f.length()) },
                 { f -> tapItem(f) },
                 { f -> if (!sel.active) fileDetails(f) },
                 { f -> sel.has(f) }))
-        } else for (f in items) body.addView(itemRow(f))
+        } else for (f in pageItems) body.addView(itemRow(f))
+        if (total > shown) {
+            val more = card(act, pad = 12); more.tag = "show_more"
+            more.addView(tv(act, "عرض المزيد (" + ar("${total - shown}") + " متبقي)", 15f, C.brand, true))
+            more.setOnClickListener { shown += 150; reload() }
+            body.addView(more); body.addView(spacer(act, 8))
+        }
 
         body.addView(spacer(act, 12))
         val newF = card(act)
@@ -105,11 +115,9 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
         r.addView(ic, lp(act.dpf(42), act.dpf(42)))
         val texts = col(act)
         texts.addView(tv(act, (if (sel.has(f)) "✓ " else "") + f.name, 15f, C.ink, f.isDirectory))
-        val meta = if (f.isDirectory) {
-            val n = f.listFiles()?.size ?: 0
-            ar("$n") + " عنصر"
-        } else fmtSize(f.length())
-        texts.addView(tv(act, meta, 12f, C.sub))
+        val metaTv = tv(act, if (f.isDirectory) "فولدر" else fmtSize(f.length()), 12f, C.sub)
+        if (f.isDirectory) lazyCount(act, f, metaTv)
+        texts.addView(metaTv)
         r.addView(texts, lp(0, -2).apply { weight = 1f; marginStart = act.dpf(12) })
         r.addView(tv(act, "‹", 20f, C.sub))
         c.addView(r)
@@ -183,18 +191,7 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
     }
 
     private fun openFile(f: File) {
-        if (act.openInAppViewer(f)) return
-        try {
-            val uri = FileProvider.getUriForFile(act, "com.hima.files.provider", f)
-            val mime = act.contentResolver.getType(uri) ?: guessMime(f.name)
-            val i = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, mime)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            act.startActivity(Intent.createChooser(i, "افتح بـ"))
-        } catch (e: Exception) {
-            Toast.makeText(act, "مفيش تطبيق يفتح النوع ده", Toast.LENGTH_SHORT).show()
-        }
+        act.openFileSmart(f)
     }
 
     private fun guessMime(name: String): String {

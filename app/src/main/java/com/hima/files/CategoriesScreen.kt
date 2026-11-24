@@ -106,16 +106,12 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         shown = 300
         if (fixtureRoot != null) {
             // deterministic path for tests: scan on the calling thread
-            lastScan = try { FileOps.scanCategory(root, cat) } catch (e: Exception) { FileOps.CategoryScan(emptyList(), false) }
+            lastScan = scanFor(root, cat)
             showResults(cat)
             return
         }
         thread {
-            val scan = try {
-                FileOps.scanCategory(root, cat)
-            } catch (e: Exception) {
-                FileOps.CategoryScan(emptyList(), false)
-            }
+            val scan = scanFor(root, cat)
             act.runOnUiThread {
                 if (category == cat) {
                     lastScan = scan
@@ -123,6 +119,42 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
                 }
             }
         }
+    }
+
+    /** index = MediaStore rows; empty = index readable but has none; unreadable = query failed; walk = folder scan (tests, or the user's opt-in). */
+    private var mediaState = "walk"
+    private val walkOptIn = HashSet<String>()
+    private fun scanFor(root: File, cat: String): FileOps.CategoryScan {
+        val media = MediaIndex.supports(cat)
+        val useIndex = media && !walkOptIn.contains(cat) && (fixtureRoot == null || MediaIndex.testSource != null)
+        if (useIndex) {
+            val rows = MediaIndex.filesFor(act, cat)
+            return when {
+                rows == null -> { mediaState = "unreadable"; FileOps.CategoryScan(emptyList(), false) }
+                rows.isEmpty() -> { mediaState = "empty"; FileOps.CategoryScan(emptyList(), false) }
+                else -> { mediaState = "index"; FileOps.CategoryScan(rows, false) }
+            }
+        }
+        mediaState = "walk"
+        return try { FileOps.scanCategory(root, cat, respectNoMedia = media) } catch (e: Exception) { FileOps.CategoryScan(emptyList(), false) }
+    }
+
+    private fun mediaNotice(cat: String): View? {
+        if (!MediaIndex.supports(cat)) return null
+        val c = card(act, bgColor = C.amberSoft); val v = col(act)
+        when (mediaState) {
+            "unreadable" -> {
+                v.addView(tv(act, "مقدرتش أقرا مكتبة الوسائط. اتأكد إن الوصول لكل الملفات مفعّل.", 13f, AMBER_INK_CAT, true))
+                val b1 = btn(act, "افتح شاشة الوصول", false, C.brand); b1.tag = "media_access"; b1.setOnClickListener { act.openAllFilesAccessSettings() }
+                val b2 = btn(act, "اعرض من فحص الفولدرات (ممكن يطلّع ملفات مش ظاهرة في المعرض)", false, C.red); b2.tag = "media_walk"
+                b2.setOnClickListener { walkOptIn.add(cat); rescan() }
+                v.addView(spacer(act, 8)); v.addView(b1, lp(-1, -2)); v.addView(spacer(act, 8)); v.addView(b2, lp(-1, -2))
+            }
+            "empty" -> v.addView(tv(act, "مكتبة الوسائط مفيهاش " + (categories[cat]?.name ?: "") + " دلوقتي. مش بعرض ملفات من فولدرات مخفية.", 13f, AMBER_INK_CAT, true))
+            "walk" -> v.addView(tv(act, "العرض ده من فحص الفولدرات المباشر، مش من مكتبة الوسائط.", 13f, AMBER_INK_CAT, true))
+            else -> return null
+        }
+        c.addView(v); return c
     }
 
     private fun showResults(cat: String) {
@@ -133,7 +165,8 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         val shownFiles = SortMode.apply(scan.files, SortMode.get(act)).take(shown)
         listCol.removeAllViews()
         refreshToolbar()
-        countView.text = "عرض " + ar("${shownFiles.size}") + " من " + ar("$total") + " · " + (categories[cat]?.name ?: "")
+        mediaNotice(cat)?.let { listCol.addView(it); listCol.addView(spacer(act, 8)) }
+        countView.text = "عرض " + ar("${shownFiles.size}") + " من " + ar("$total") + " · " + (categories[cat]?.name ?: "") + (if (MediaIndex.supports(cat)) (if (mediaState == "index") " · من مكتبة الوسائط" else if (mediaState == "walk") " · من فحص الفولدرات" else "") else "")
         if (scan.truncated) {
             val note = card(act, bgColor = C.amberSoft)
             val v = col(act)
@@ -206,18 +239,7 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
     }
 
     private fun openFile(f: File) {
-        if (act.openInAppViewer(f)) return
-        try {
-            val uri = FileProvider.getUriForFile(act, "com.hima.files.provider", f)
-            val mime = act.contentResolver.getType(uri) ?: guessMime(f.name)
-            val i = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, mime)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            act.startActivity(Intent.createChooser(i, "افتح بـ"))
-        } catch (e: Exception) {
-            Toast.makeText(act, "مفيش تطبيق يفتح النوع ده", Toast.LENGTH_SHORT).show()
-        }
+        act.openFileSmart(f)
     }
 
     private fun guessMime(name: String): String {
@@ -239,3 +261,5 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         }
     }
 }
+
+private const val AMBER_INK_CAT = 0xFF3B2A00.toInt()
