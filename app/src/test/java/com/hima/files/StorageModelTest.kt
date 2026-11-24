@@ -11,7 +11,7 @@ class StorageModelTest {
         assertEquals(88 * GB, r.used)
         assertTrue(r.capacityFromDevice)
         // system = 128-105 = 23 GB measured, other = 88-14-9-3-21-23 = 18
-        assertEquals(23 * GB, r.segs.first { it.name == "النظام" }.bytes)
+        assertEquals(23 * GB, r.segs.first { it.name.startsWith("النظام") }.bytes)
         assertEquals(18 * GB, r.segs.first { it.name.startsWith("ملفات أخرى") }.bytes)
         assertEquals(r.used, r.segs.sumOf { it.bytes })
     }
@@ -21,7 +21,7 @@ class StorageModelTest {
         assertEquals(105 * GB, r.capacity)
         assertEquals(65 * GB, r.used)
         assertTrue(r.appsUnknown)
-        assertNull(r.segs.firstOrNull { it.name == "النظام" })
+        assertNull(r.segs.firstOrNull { it.name.startsWith("النظام") })
     }
     @Test fun overlappingCategoriesNeverGoNegative() {
         val r = StorageModel.compute(StorageModel.Input(64 * GB, 52 * GB, 40 * GB, 38 * GB, 20 * GB, 0, 0, 20 * GB))

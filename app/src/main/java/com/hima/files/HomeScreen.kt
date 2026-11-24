@@ -141,12 +141,12 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         v.addView(head)
         v.addView(spacer(act, 4))
         v.addView(tv(act, if (r.capacityFromDevice)
-            "السعة الكلية للجهاز (النظام محسوب ضمن المستخدم) بالجيجا العشري زي إعدادات أندرويد"
+            "السعة المعلنة للجهاز كما يرجعها أندرويد. «النظام والمحجوز» تقدير: الفرق بين السعة وقسم البيانات، وفيه أقسام محجوزة وتقريب. الحجم بالجيجا العشري."
         else "تعذّرت قراءة سعة الجهاز الكلية، المعروض هو قسم البيانات فقط (من غير النظام)", 11f, C.sub))
         v.addView(spacer(act, 10))
         val bar = row(act)
         val segCols = intArrayOf(C.blue, C.green, C.amber, C.red, C.sub, C.purple)
-        val names = listOf("صور", "فيديو", "صوت", "تطبيقات", "النظام", "ملفات أخرى وغير مصنّف")
+        val names = listOf("صور", "فيديو", "صوت", "تطبيقات", "النظام والمحجوز (تقدير)", "ملفات أخرى وغير مصنّف")
         for (s in r.segs) {
             val w = s.bytes.toFloat() / r.barTotal
             if (w <= 0.005f) continue

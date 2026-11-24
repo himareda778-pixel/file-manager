@@ -10,11 +10,13 @@ import java.util.Locale
  * system partitions are not in it and GiB is smaller than GB. "Used" excluded the system, and
  * everything not photo/video/audio was lumped into one "other" bucket.
  *
- * New algorithm:
+ * New algorithm (no claim of exact parity with any vendor app):
  *  - capacity  = StorageStatsManager.getTotalBytes (whole volume, what the box says: 128 GB),
  *                falling back to the StatFs partition size when the API is not readable.
  *  - used      = capacity - free (the system counts as used, like Samsung).
- *  - system    = capacity - partition size, a measured difference, shown only when both are known.
+ *  - system    = capacity - partition size. This is a RESIDUAL, not a measured OS size: getTotalBytes is
+ *                documented as the advertised retail size (for display), so the gap also holds reserved
+ *                partitions and rounding up to the advertised capacity. Labeled as an estimate.
  *  - photos / video / audio from MediaStore, apps from StorageStats (needs usage access),
  *    and the remainder is shown as "unclassified", never hidden or invented.
  *  - sizes are decimal (1 GB = 1,000,000,000 bytes) in this card, as Android and Samsung show them.
@@ -58,7 +60,7 @@ object StorageModel {
         val other = if (overlap) 0L else rest
         val all = listOf(
             Seg("صور", i.images), Seg("فيديو", i.video), Seg("صوت", i.audio),
-            Seg("تطبيقات", apps), Seg("النظام", system), Seg("ملفات أخرى وغير مصنّف", other)
+            Seg("تطبيقات", apps), Seg("النظام والمحجوز (تقدير)", system), Seg("ملفات أخرى وغير مصنّف", other)
         ).filter { it.bytes > 0 }
         return Result(capacity, used, free, i.available, fromDevice, all,
             maxOf(used, classified, 1L), overlap, i.apps == null)
