@@ -175,6 +175,7 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
             listCol.addView(note)
             listCol.addView(spacer(act, 8))
         }
+        if (shownFiles.isEmpty() && (mediaState == "unreadable" || mediaState == "empty")) return
         if (shownFiles.isEmpty()) {
             val empty = card(act)
             val v = col(act)

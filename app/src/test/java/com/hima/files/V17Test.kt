@@ -67,6 +67,7 @@ class V17Test {
         val act = launch(); CategoriesScreen.fixtureRoot = storageRoot()
         act.show("categories", "audio")
         assertTrue(texts(act).any { it.contains("مقدرتش أقرا مكتبة الوسائط") })
+        assertFalse(texts(act).any { it.contains("مفيش ملفات") })
         assertFalse(texts(act).any { it.contains("ok.mp3") })
         assertEquals(1, byTag(act, "media_access").size)
         byTag(act, "media_walk").first().performClick()
@@ -130,7 +131,7 @@ class V17Test {
         StorageDiagScreen.testRaw = StorageDiagScreen.Raw(112_000_000_000L, 58_000_000_000L, 55_000_000_000L, 137_438_953_472L, 58_700_000_000L)
         val act = launch(); act.show("storagediag")
         val t = texts(act).joinToString("\n")
-        assertTrue(t.contains("137438953472")); assertTrue(t.contains("128.00 GiB")); assertTrue(t.contains("137.44 GB")); assertTrue(t.contains("نعم"))
+        assertTrue(t.contains("137438953472")); assertTrue(t.contains("128.00 GiB")); assertTrue(t.contains("137.44 GB")); assertTrue(t.contains("YES"))
         val u = 137_438_953_472L - 58_700_000_000L
         assertTrue(t.contains("$u"))
     }

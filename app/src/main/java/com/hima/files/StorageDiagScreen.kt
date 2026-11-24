@@ -14,21 +14,22 @@ class StorageDiagScreen(a: MainActivity) : Screen(a) {
     companion object {
         @Volatile var testRaw: Raw? = null
         fun gb(b: Long, unit: Double) = String.format(Locale.US, "%.2f", b / unit)
-        fun lines(r: Raw): List<String> {
-            val out = ArrayList<String>()
-            fun row(name: String, v: Long?) {
-                out.add(if (v == null) "$name: غير متاح" else "$name: $v بايت  =  ${gb(v, 1e9)} GB عشري  =  ${gb(v, 1073741824.0)} GiB ثنائي")
+        /** Each entry: Arabic label, then LTR value lines (bytes / GB / GiB), so no mixed-direction text. */
+        fun entries(r: Raw): List<Pair<String, List<String>>> {
+            val out = ArrayList<Pair<String, List<String>>>()
+            fun row(label: String, v: Long?) {
+                out.add(label to (if (v == null) listOf("n/a") else listOf("$v bytes", "${gb(v, 1e9)} GB (decimal)", "${gb(v, 1073741824.0)} GiB (binary)")))
             }
-            row("StorageStatsManager.getTotalBytes (السعة)", r.ssTotal)
-            row("StorageStatsManager.getFreeBytes (المتاح)", r.ssFree)
-            row("StatFs.getTotalBytes (قسم البيانات)", r.statTotal)
-            row("StatFs.getFreeBytes", r.statFree)
-            row("StatFs.getAvailableBytes", r.statAvail)
+            row("السعة (StorageStatsManager total)", r.ssTotal)
+            row("المتاح (StorageStatsManager free)", r.ssFree)
+            row("قسم البيانات (StatFs total)", r.statTotal)
+            row("StatFs free", r.statFree)
+            row("StatFs available", r.statAvail)
             if (r.ssTotal != null && r.ssFree != null) {
                 val used = r.ssTotal - r.ssFree
-                out.add("المستخدم = السعة − المتاح: $used بايت  =  ${gb(used, 1e9)} GB عشري  =  ${gb(used, 1073741824.0)} GiB ثنائي")
+                row("المستخدم = السعة − المتاح", used)
                 val pow2 = r.ssTotal > 0 && (r.ssTotal and (r.ssTotal - 1)) == 0L
-                out.add("السعة قوة اثنين بالضبط (حجم ثنائي)؟ " + if (pow2) "نعم" else "لا")
+                out.add("السعة قوة اثنين بالضبط (حجم ثنائي)؟" to listOf(if (pow2) "YES" else "NO"))
             }
             return out
         }
@@ -41,7 +42,11 @@ class StorageDiagScreen(a: MainActivity) : Screen(a) {
         body.addView(tv(act, "الأرقام دي خام زي ما أندرويد بيرجّعها من غير تقريب. قارنها بالمستخدم في «ملفاتي» أو الإعدادات، والصور اللي تبعتها تكفي. مفيش أسماء ملفات ولا بيانات شخصية.", 13f, C.sub))
         body.addView(spacer(act, 12))
         val raw = testRaw ?: read()
-        for (l in lines(raw)) { body.addView(tv(act, l, 13f, C.ink).apply { textDirection = android.view.View.TEXT_DIRECTION_LTR; gravity = android.view.Gravity.START }); body.addView(spacer(act, 8)) }
+        for ((label, vals) in entries(raw)) {
+            body.addView(tv(act, label, 13f, C.sub))
+            val v = tv(act, vals.joinToString("\n"), 15f, C.ink, true).apply { textDirection = android.view.View.TEXT_DIRECTION_LTR; gravity = android.view.Gravity.START; typeface = android.graphics.Typeface.MONOSPACE }
+            body.addView(v); body.addView(spacer(act, 10))
+        }
     }
 
     private fun read(): Raw {
