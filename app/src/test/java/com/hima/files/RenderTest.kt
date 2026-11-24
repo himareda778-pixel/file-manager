@@ -595,4 +595,12 @@ class RenderTest {
         assertTrue(ia in 0 until ib)
         SortMode.set(act, "new")
     }
+
+    @Test fun videoThumbnailDecodeAttempt() {
+        val v = File(Environment.getExternalStorageDirectory(), "Download/film-old.mp4")
+        val b = Thumbs.decode(v, 128)
+        println("VIDEO_THUMB_RESULT " + (b != null))
+        File(outDir, "video-thumb-result.txt").writeText(if (b != null) "decoded ${b.width}x${b.height}" else "null (Robolectric has no video decoder)")
+        assertTrue(Thumbs.isMedia(v))
+    }
 }

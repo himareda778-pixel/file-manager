@@ -303,7 +303,7 @@ object FileOps {
             when {
                 !isSafeRegularFile(f) -> { skipped++; notes.add("skipped unsafe: ${f.name}") }
                 md5(f) != survivorHash -> { skipped++; notes.add("skipped changed: ${f.name}") }
-                f.delete() -> deleted++
+                Trash.moveToTrash(f).first -> deleted++   // to the trash, never a permanent delete
                 else -> { skipped++; notes.add("delete failed: ${f.name}") }
             }
         }

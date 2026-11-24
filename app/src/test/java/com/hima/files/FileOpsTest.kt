@@ -9,6 +9,8 @@ import java.nio.file.Files
 
 class FileOpsTest {
     @get:Rule val tmp = TemporaryFolder()
+    @org.junit.Before fun trashSeam() { Trash.rootBase = tmp.root }
+    @org.junit.After fun trashSeamOff() { Trash.rootBase = null }
 
     private fun file(name: String, content: String, dir: File = tmp.root, mtime: Long? = null): File {
         val f = File(dir, name)

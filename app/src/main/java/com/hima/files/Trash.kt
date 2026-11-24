@@ -47,7 +47,7 @@ object Trash {
             if (!d.isDirectory) continue
             val kid = File(d, "item").listFiles()?.firstOrNull() ?: continue
             val lines = try { File(d, "info").readLines() } catch (e: Exception) { emptyList() }
-            val orig = lines.getOrNull(0) ?: File(storageRoot(), kid.name).absolutePath
+            val orig = lines.getOrNull(0) ?: File(rootBase ?: storageRoot(), kid.name).absolutePath
             val at = lines.getOrNull(1)?.toLongOrNull() ?: d.lastModified()
             out.add(Item(d, kid, orig, at))
         }
@@ -57,7 +57,7 @@ object Trash {
     /** Put the item back where it came from (recreating the folder if needed). Never overwrites: a name clash gets "-1". */
     fun restore(item: Item): Pair<File?, String?> {
         if (!item.file.exists()) return null to "الملف مش موجود في السلة"
-        val parent = File(item.origPath).parentFile ?: storageRoot()
+        val parent = File(item.origPath).parentFile ?: (rootBase ?: storageRoot())
         if (!parent.exists() && !parent.mkdirs()) return null to "مقدرتش أرجّع الفولدر الأصلي"
         val target = FileOps.uniqueDestination(parent, item.file.name)
         return try {

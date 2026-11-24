@@ -89,4 +89,45 @@ class TrashCopyTest {
         assertEquals(listOf("c.txt", "b.txt", "a.txt", "zdir"), SortMode.apply(l, "size").map { it.name })
         assertEquals("zdir", SortMode.apply(l, "new", foldersFirst = true)[0].name)
     }
+
+    @Test fun moveFolderIntoItselfOrDescendantRefusedAndNothingChanges() {
+        file("d/sub/a.txt", "A")
+        val (ok1, e1) = FileOps.move(File(base, "d"), File(base, "d/sub")); assertFalse(ok1); assertNotNull(e1)
+        val (ok2, _) = FileOps.move(File(base, "d"), File(base, "d")); assertFalse(ok2)
+        assertEquals("A", File(base, "d/sub/a.txt").readText()); assertFalse(File(base, "d/sub/d").exists())
+    }
+    @Test fun partialMultiMoveKeepsClashingOriginalAndMovesTheRest() {
+        val a = file("a.txt", "A-new"); val b = file("b.txt", "B"); val dest = tmp.newFolder("dest"); File(dest, "a.txt").writeText("A-old")
+        val res = listOf(a, b).map { FileOps.move(it, dest) }
+        assertFalse(res[0].first); assertTrue(res[1].first)
+        assertEquals("A-new", a.readText()); assertEquals("A-old", File(dest, "a.txt").readText())
+        assertFalse(b.exists()); assertEquals("B", File(dest, "b.txt").readText())
+    }
+    @Test fun trashFailureLeavesTheOriginalUntouched() {
+        val f = file("keep.txt", "precious")
+        Trash.root().parentFile.mkdirs(); Trash.root().writeText("i am a file, so the trash cannot be created")
+        val (ok, err) = Trash.moveToTrash(f)
+        assertFalse(ok); assertNotNull(err); assertEquals("precious", f.readText())
+    }
+    @Test fun restoreWithLostMetadataStillRestoresToStorageRootNeverLosesTheFile() {
+        val f = file("docs/a.txt", "x"); Trash.moveToTrash(f)
+        val it0 = Trash.list()[0]; File(it0.dir, "info").delete()
+        val items = Trash.list(); assertEquals(1, items.size); assertEquals("x", items[0].file.readText())
+        val (r, e) = Trash.restore(items[0]); assertNotNull(e, r); assertEquals("x", r!!.readText())
+    }
+    @Test fun restoreWhenOriginalParentIsNowAFileKeepsItemInTrash() {
+        val f = file("p/a.txt", "x"); Trash.moveToTrash(f); File(base, "p").deleteRecursively(); File(base, "p").writeText("blocker")
+        val (r, e) = Trash.restore(Trash.list()[0])
+        assertNull(r); assertNotNull(e); assertEquals(1, Trash.list().size); assertEquals("x", Trash.list()[0].file.readText())
+    }
+    @Test fun copyFailureRemovesOnlyThePartialCopyNotTheOriginal() {
+        val f = file("a.txt", "data"); val gone = File(base, "nodir")
+        val (r, e) = FileOps.copy(f, gone); assertNull(r); assertNotNull(e); assertEquals("data", f.readText())
+    }
+    @Test fun duplicateCleanupGoesToTrashAndIsRestorable() {
+        val a = file("x/a.bin", "same-content").also { it.setLastModified(1000) }; val b = file("y/a.bin", "same-content").also { it.setLastModified(2000) }
+        val r = FileOps.deleteDuplicateCopies(listOf(a, b)); assertEquals(1, r.deleted)
+        assertTrue(a.exists()); assertFalse(b.exists()); assertEquals(1, Trash.list().size)
+        Trash.restore(Trash.list()[0]); assertEquals("same-content", b.readText())
+    }
 }

@@ -102,11 +102,11 @@ class AnalysisScreen(a: MainActivity, private val mode: String?) : Screen(a) {
         if (selected.isEmpty()) { Toast.makeText(act, "حدد ملفات الأول", Toast.LENGTH_SHORT).show(); return }
         AlertDialog.Builder(act)
             .setTitle("تأكيد الحذف")
-            .setMessage("حذف " + ar("${selected.size}") + " ملف نهائيًا؟ مفيش تراجع.")
-            .setPositiveButton("امسح") { _, _ ->
+            .setMessage(ar("${selected.size}") + " ملف هيتنقلوا لسلة المحذوفات. تقدر ترجّعهم منها، ومفيش مسح تلقائي.")
+            .setPositiveButton("انقل للسلة") { _, _ ->
                 var ok = 0
-                for (p in selected) if (FileOps.delete(File(p))) ok++
-                Toast.makeText(act, "اتمسح " + ar("$ok") + " ملف", Toast.LENGTH_SHORT).show()
+                for (p in selected) if (Trash.moveToTrash(File(p)).first) ok++
+                Toast.makeText(act, "اتنقل " + ar("$ok") + " ملف للسلة", Toast.LENGTH_SHORT).show()
                 selected.clear()
                 showLarge()
             }
@@ -148,10 +148,10 @@ class AnalysisScreen(a: MainActivity, private val mode: String?) : Screen(a) {
         b.setOnClickListener {
             AlertDialog.Builder(act)
                 .setTitle("تأكيد")
-                .setMessage("هيتحتفظ بأقدم نسخة ويتمسح " + ar("${group.size - 1}") + " نسخة. مفيش تراجع.")
-                .setPositiveButton("امسح الباقي") { _, _ ->
+                .setMessage("هيتحتفظ بأقدم نسخة وتتنقل " + ar("${group.size - 1}") + " نسخة لسلة المحذوفات (تقدر ترجّعها).")
+                .setPositiveButton("انقل الباقي للسلة") { _, _ ->
                 val r = FileOps.deleteDuplicateCopies(group)
-                val msg = "اتمسح " + ar("${r.deleted}") + " نسخة" + (if (r.skipped > 0) " · اتخطّى " + ar("${r.skipped}") else "")
+                val msg = "اتنقل للسلة " + ar("${r.deleted}") + " نسخة" + (if (r.skipped > 0) " · اتخطّى " + ar("${r.skipped}") else "")
                 Toast.makeText(act, msg, Toast.LENGTH_SHORT).show()
                 showDupes()
             }
