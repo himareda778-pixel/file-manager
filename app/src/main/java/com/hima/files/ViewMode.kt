@@ -28,7 +28,8 @@ object ViewMode {
         act: MainActivity, files: List<File>,
         icon: (File) -> Triple<Int, Int, Int>,   // (drawable, color, soft background)
         meta: (File) -> String,
-        onClick: (File) -> Unit, onLong: (File) -> Unit
+        onClick: (File) -> Unit, onLong: (File) -> Unit,
+        selected: (File) -> Boolean = { false }
     ): View {
         val large = mode(act) == "large"
         val COLUMNS = if (large) 2 else 3
@@ -40,15 +41,20 @@ object ViewMode {
             val t = col(act)
             t.gravity = android.view.Gravity.CENTER
             t.setPadding(act.dpf(4), act.dpf(6), act.dpf(4), act.dpf(6))
-            t.addView(iconView(act, res, color, if (large) 40 else 26).apply {
+            val boxDp = if (large) 84 else 56
+            val img = iconView(act, res, color, if (large) 44 else 30).apply {
                 background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = act.dpf(12).toFloat(); setColor(soft) }
-                setPadding(act.dpf(8), act.dpf(8), act.dpf(8), act.dpf(8))
-            }, lp(act.dpf(if (large) 68 else 46), act.dpf(if (large) 68 else 46)))
-            t.addView(tv(act, f.name, if (large) 14f else 11f, C.ink, f.isDirectory).apply {
+                setPadding(act.dpf(10), act.dpf(10), act.dpf(10), act.dpf(10))
+                outlineProvider = android.view.ViewOutlineProvider.BACKGROUND; clipToOutline = true
+            }
+            if (Thumbs.isMedia(f)) Thumbs.load(f, img, act.dpf(boxDp) * 2)
+            t.addView(img, lp(act.dpf(boxDp), act.dpf(boxDp)))
+            t.addView(tv(act, (if (selected(f)) "✓ " else "") + f.name, if (large) 14f else 11f, C.ink, f.isDirectory).apply {
                 gravity = android.view.Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
             }, lpm(-1, -2, 0, act.dpf(4), 0, 0))
             t.addView(tv(act, meta(f), if (large) 12f else 10f, C.sub).apply { gravity = android.view.Gravity.CENTER; maxLines = 1 })
             val c = card(act, pad = 4)
+            markSelected(c, selected(f))
             c.addView(t)
             c.setOnClickListener { onClick(f) }
             c.setOnLongClickListener { onLong(f); true }

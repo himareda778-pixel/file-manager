@@ -18,10 +18,13 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
     private val body = col(act, act.dpf(16))
     private val scroll = ScrollView(act)
     private val crumbs = tv(act, "", 13f, C.brand)
+    private val sel = Selection()
+    private val bar = SelectionBar(act, sel) { reload() }
 
     init {
         scroll.addView(body)
         addView(scroll)
+        addView(bar, LayoutParams(-1, -2, android.view.Gravity.BOTTOM))
         reload()
     }
 
@@ -41,11 +44,9 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
         body.removeAllViews()
         crumbs.text = crumbText()
         (crumbs.parent as? android.view.ViewGroup)?.removeView(crumbs)
-        val head = row(act)
-        head.gravity = android.view.Gravity.CENTER_VERTICAL
-        head.addView(crumbs, lp(0, -2).apply { weight = 1f })
-        head.addView(ViewMode.toggle(act) { reload() })
-        body.addView(head, lp(-1, -2))
+        body.addView(crumbs)
+        body.addView(spacer(act, 6))
+        body.addView(fileToolbar(act, sel, path) { reload() })
         body.addView(spacer(act, 10))
         if (!atRoot()) {
             val up = card(act, pad = 12)
@@ -55,7 +56,7 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
         }
 
         val dir = File(path)
-        val items = dir.listFiles()?.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() })) ?: emptyList()
+        val items = SortMode.apply((dir.listFiles()?.toList() ?: emptyList()).filter { it.name != Trash.DIR }, SortMode.get(act), foldersFirst = true)
         if (items.isEmpty()) {
             body.addView(tv(act, "فولدر فاضي", 14f, C.sub))
         }
@@ -63,8 +64,9 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
             body.addView(ViewMode.grid(act, items,
                 { f -> if (f.isDirectory) Triple(R.drawable.ic_folder, C.amber, C.amberSoft) else Triple(R.drawable.ic_file, C.blue, C.blueSoft) },
                 { f -> if (f.isDirectory) ar("${f.listFiles()?.size ?: 0}") + " عنصر" else fmtSize(f.length()) },
-                { f -> if (f.isDirectory) open(f.absolutePath) else fileDetails(f) },
-                { f -> fileDetails(f) }))
+                { f -> tapItem(f) },
+                { f -> if (!sel.active) fileDetails(f) },
+                { f -> sel.has(f) }))
         } else for (f in items) body.addView(itemRow(f))
 
         body.addView(spacer(act, 12))
@@ -75,7 +77,13 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
         newF.addView(nf)
         newF.setOnClickListener { createFolderDialog() }
         body.addView(newF)
-        body.addView(spacer(act, 24))
+        body.addView(spacer(act, if (sel.active) 110 else 24))
+        bar.update()
+    }
+
+    private fun tapItem(f: File) {
+        if (sel.active) { val y = scroll.scrollY; sel.toggle(f); reload(); scroll.post { scroll.scrollTo(0, y) } }
+        else if (f.isDirectory) open(f.absolutePath) else fileDetails(f)
     }
 
     private fun crumbText(): String {
@@ -96,7 +104,7 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
         }
         r.addView(ic, lp(act.dpf(42), act.dpf(42)))
         val texts = col(act)
-        texts.addView(tv(act, f.name, 15f, C.ink, f.isDirectory))
+        texts.addView(tv(act, (if (sel.has(f)) "✓ " else "") + f.name, 15f, C.ink, f.isDirectory))
         val meta = if (f.isDirectory) {
             val n = f.listFiles()?.size ?: 0
             ar("$n") + " عنصر"
@@ -105,11 +113,9 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
         r.addView(texts, lp(0, -2).apply { weight = 1f; marginStart = act.dpf(12) })
         r.addView(tv(act, "‹", 20f, C.sub))
         c.addView(r)
-        c.setOnClickListener {
-            if (f.isDirectory) open(f.absolutePath)
-            else fileDetails(f)
-        }
-        c.setOnLongClickListener { fileDetails(f); true }
+        markSelected(c, sel.has(f))
+        c.setOnClickListener { tapItem(f) }
+        c.setOnLongClickListener { if (!sel.active) fileDetails(f); true }
         val wrap = col(act)
         wrap.addView(c)
         wrap.addView(spacer(act, 8))
@@ -152,6 +158,14 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
             v.addView(open, lp(-1, -2))
             v.addView(spacer(act, 8))
         }
+        if (f.isFile) {
+            val sh = btn(act, "مشاركة", false, C.blue); sh.tag = "detail_share"
+            sh.setOnClickListener { sheet.dismiss(); shareFiles(act, listOf(f)) }
+            v.addView(sh, lp(-1, -2)); v.addView(spacer(act, 8))
+        }
+        val cp = btn(act, "نسخ لفولدر تاني", false); cp.tag = "detail_copy"
+        cp.setOnClickListener { sheet.dismiss(); PickerRequest.files = listOf(f); PickerRequest.copy = true; act.show("picker", "multi") }
+        v.addView(cp, lp(-1, -2)); v.addView(spacer(act, 8))
         val move = btn(act, "نقل لفولدر تاني", false)
         move.setOnClickListener { sheet.dismiss(); moveDialog(f) }
         v.addView(move, lp(-1, -2))
@@ -228,12 +242,8 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
     private fun deleteDialog(f: File) {
         AlertDialog.Builder(act)
             .setTitle("حذف")
-            .setMessage("تمسح «${f.name}»؟ مفيش تراجع بعد الحذف.")
-            .setPositiveButton("امسح") { _, _ ->
-                val ok = FileOps.delete(f)
-                Toast.makeText(act, if (ok) "اتمسح" else "المسح فشل", Toast.LENGTH_SHORT).show()
-                reload()
-            }
+            .setMessage("«${f.name}» هتتنقل لسلة المحذوفات. تقدر ترجّعها منها، ومفيش مسح تلقائي.")
+            .setPositiveButton("انقل للسلة") { _, _ -> trashAll(act, listOf(f)) { reload() } }
             .setNegativeButton("إلغاء", null)
             .show()
     }

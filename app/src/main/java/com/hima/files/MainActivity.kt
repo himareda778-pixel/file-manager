@@ -266,6 +266,8 @@ class MainActivity : AppCompatActivity() {
         "appdetail" -> AppDetailScreen(this, arg ?: "")
         "analysis" -> AnalysisScreen(this, arg)
         "about" -> AboutScreen(this)
+        "trash" -> TrashScreen(this)
+        "favorites" -> FavoritesScreen(this)
         "settings" -> SettingsScreen(this)
         "search" -> SearchScreen(this)
         else -> HomeScreen(this)

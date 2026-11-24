@@ -2,6 +2,7 @@ package com.hima.files
 
 import android.content.Intent
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -43,21 +44,24 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
     private val chipsRow = row(act)
     private val listCol = col(act)
     private val countView = tv(act, "", 13f, C.sub)
-    private val countRow = row(act)
+    private val toolbarHolder = FrameLayout(act)
+    private val sel = Selection()
+    private val bar = SelectionBar(act, sel) { rescan() }
 
     init {
         scroll.addView(body)
         addView(scroll)
+        addView(bar, LayoutParams(-1, -2, android.view.Gravity.BOTTOM))
         val hsv = HorizontalScrollView(act).apply { isHorizontalScrollBarEnabled = false }
         hsv.addView(chipsRow)
         body.addView(hsv, lp(-1, -2))
         body.addView(spacer(act, 10))
-        countRow.gravity = android.view.Gravity.CENTER_VERTICAL
-        countRow.addView(countView, lp(0, -2).apply { weight = 1f })
-        body.addView(countRow, lp(-1, -2))
+        body.addView(countView)
+        body.addView(spacer(act, 6))
+        body.addView(toolbarHolder, lp(-1, -2))
         body.addView(spacer(act, 8))
         body.addView(listCol)
-        body.addView(spacer(act, 24))
+        body.addView(spacer(act, 110))
     }
 
     override fun onShow() {
@@ -85,10 +89,16 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         }
     }
 
+    private fun refreshToolbar() {
+        toolbarHolder.removeAllViews()
+        toolbarHolder.addView(fileToolbar(act, sel, null) { showResults(category) })
+        bar.update()
+    }
+
     private fun rescan() {
         val root = fixtureRoot ?: storageRoot()
         listCol.removeAllViews()
-        countRow.removeAllViews(); countRow.addView(countView, lp(0, -2).apply { weight = 1f }); countRow.addView(ViewMode.toggle(act) { showResults(category) })
+        refreshToolbar()
         countView.text = "بيحمّل…"
         val p = progress(act)
         listCol.addView(p, lp(-2, -2))
@@ -117,12 +127,12 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
 
     private fun showResults(cat: String) {
         val root = fixtureRoot ?: storageRoot()
-        countRow.removeAllViews(); countRow.addView(countView, lp(0, -2).apply { weight = 1f }); countRow.addView(ViewMode.toggle(act) { showResults(cat) })
+        refreshToolbar()
         val scan = lastScan ?: return
         val total = scan.files.size
-        val shownFiles = scan.files.take(shown)
+        val shownFiles = SortMode.apply(scan.files, SortMode.get(act)).take(shown)
         listCol.removeAllViews()
-        countRow.removeAllViews(); countRow.addView(countView, lp(0, -2).apply { weight = 1f }); countRow.addView(ViewMode.toggle(act) { showResults(cat) })
+        refreshToolbar()
         countView.text = "عرض " + ar("${shownFiles.size}") + " من " + ar("$total") + " · " + (categories[cat]?.name ?: "")
         if (scan.truncated) {
             val note = card(act, bgColor = C.amberSoft)
@@ -145,8 +155,9 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         if (ViewMode.isGrid(act)) {
             val m = categories[cat] ?: CatMeta("", C.blue, C.blueSoft, R.drawable.ic_file)
             listCol.addView(ViewMode.grid(act, shownFiles, { Triple(m.icon, m.color, m.soft) },
-                { fmtSize(it.length()) }, { openFile(it) },
-                { act.show("folders", it.parentFile?.absolutePath ?: storageRootPath()) }))
+                { fmtSize(it.length()) }, { tapFile(it) },
+                { if (!sel.active) act.show("folders", it.parentFile?.absolutePath ?: storageRootPath()) },
+                { sel.has(it) }))
             listCol.addView(tv(act, "اضغط مطوّلًا على أي مربع لفتح فولدره", 11f, C.sub))
         } else {
             listCol.addView(tv(act, "اضغط مطوّلًا على أي ملف لفتح فولدره", 11f, C.sub))
@@ -174,19 +185,24 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         }
         r.addView(ic, lp(act.dpf(42), act.dpf(42)))
         val texts = col(act)
-        texts.addView(tv(act, f.name, 15f, C.ink))
+        texts.addView(tv(act, (if (sel.has(f)) "✓ " else "") + f.name, 15f, C.ink))
         val parentRel = f.parentFile?.absolutePath?.removePrefix(root.absolutePath)?.trim('/')?.ifEmpty { "التخزين" } ?: ""
         val date = SimpleDateFormat("d MMM", Locale("ar")).format(Date(f.lastModified()))
         texts.addView(tv(act, fmtSize(f.length()) + " · " + date, 12f, C.sub))
         texts.addView(tv(act, parentRel, 11f, C.sub))
         r.addView(texts, lp(0, -2).apply { weight = 1f; marginStart = act.dpf(12) })
         c.addView(r)
-        c.setOnClickListener { openFile(f) }
-        c.setOnLongClickListener { act.show("folders", f.parentFile?.absolutePath ?: storageRootPath()); true }
+        markSelected(c, sel.has(f))
+        c.setOnClickListener { tapFile(f) }
+        c.setOnLongClickListener { if (!sel.active) act.show("folders", f.parentFile?.absolutePath ?: storageRootPath()); true }
         val wrap = col(act)
         wrap.addView(c)
         wrap.addView(spacer(act, 8))
         return wrap
+    }
+
+    private fun tapFile(f: File) {
+        if (sel.active) { val y = scroll.scrollY; sel.toggle(f); showResults(category); scroll.post { scroll.scrollTo(0, y) } } else openFile(f)
     }
 
     private fun openFile(f: File) {

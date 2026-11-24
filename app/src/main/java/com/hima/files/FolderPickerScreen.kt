@@ -10,7 +10,9 @@ import java.io.File
 class FolderPickerScreen(a: MainActivity, fileToMove: String?) : Screen(a) {
 
     override val title = "تحديد المسار"
-    private val moving = fileToMove?.let { File(it) }
+    private val multi = fileToMove == "multi"
+    private val copyMode = multi && PickerRequest.copy
+    private val moving: List<File> = if (multi) PickerRequest.files else listOfNotNull(fileToMove?.let { File(it) })
     private var path: String = storageRootPath()
     private val body = col(act, act.dpf(16))
     private val scroll = ScrollView(act)
@@ -34,7 +36,7 @@ class FolderPickerScreen(a: MainActivity, fileToMove: String?) : Screen(a) {
         crumbs.text = crumbText()
         body.addView(crumbs)
         body.addView(spacer(act, 6))
-        body.addView(tv(act, "انقل «${moving?.name ?: ""}» إلى أي فولدر متاح:", 13f, C.sub))
+        body.addView(tv(act, (if (copyMode) "انسخ " else "انقل ") + (if (moving.size == 1) "«${moving[0].name}»" else ar("${moving.size}") + " عنصر") + " إلى أي فولدر متاح:", 13f, C.sub))
         body.addView(spacer(act, 10))
 
         val dir = File(path)
@@ -45,7 +47,7 @@ class FolderPickerScreen(a: MainActivity, fileToMove: String?) : Screen(a) {
         for (d in dirs) body.addView(dirRow(d))
 
         body.addView(spacer(act, 10))
-        val pick = btn(act, "انقل هنا: " + (if (path == storageRootPath()) "التخزين الداخلي" else File(path).name), true, C.brand)
+        val pick = btn(act, (if (copyMode) "انسخ هنا: " else "انقل هنا: ") + (if (path == storageRootPath()) "التخزين الداخلي" else File(path).name), true, C.brand)
         pick.setOnClickListener { pickHere() }
         body.addView(pick, lp(-1, -2))
         body.addView(spacer(act, 24))
@@ -69,11 +71,20 @@ class FolderPickerScreen(a: MainActivity, fileToMove: String?) : Screen(a) {
     }
 
     private fun pickHere() {
-        val src = moving
-        if (src == null) { act.onBackPressed(); return }
-        val (ok, err) = FileOps.move(src, File(path))
-        Toast.makeText(act, if (ok) "انتقل «${src.name}»" else (err ?: "النقل فشل"), Toast.LENGTH_SHORT).show()
-        act.onBackPressed()
+        val files = moving
+        if (files.isEmpty()) { act.onBackPressed(); return }
+        val dest = File(path)
+        val copy = copyMode
+        Work.run(act, {
+            files.map { f -> if (copy) { val (r, e) = FileOps.copy(f, dest); (r != null) to e } else FileOps.move(f, dest) }
+        }) { res ->
+            val okN = res.count { it.first }
+            val bad = res.firstOrNull { !it.first }
+            val verb = if (copy) "اتنسخ " else "انتقل "
+            Toast.makeText(act, if (bad == null) verb + ar("$okN") else verb + ar("$okN") + "، وفشل " + ar("${res.size - okN}") + ": " + (bad.second ?: ""), Toast.LENGTH_LONG).show()
+            PickerRequest.files = emptyList()
+            act.onBackPressed()
+        }
     }
 
     private fun crumbText(): String {

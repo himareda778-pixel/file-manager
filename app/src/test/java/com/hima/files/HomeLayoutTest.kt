@@ -42,11 +42,11 @@ class HomeLayoutTest {
             assertTrue(has(act, "بحث عن ملف أو فولدر"))
             for (n in listOf("الصور", "التنزيلات", "الفيديو", "الصوت", "المستندات", "التطبيقات")) assertTrue(n, has(act, n))
             val squares = all(act.window.decorView.rootView).filterIsInstance<SquareFrame>()
-            assertEquals(9, squares.size)
+            assertEquals(11, squares.size)
             // bottom tab labels must not exist as a bar
             assertFalse(has(act, "الفولدرات"))
             // each tile is its own container (no shared parent card holding two tiles)
-            assertEquals(9, squares.map { it.parent }.size)
+            assertEquals(11, squares.map { it.parent }.size)
             squares.forEach { assertEquals(1, it.childCount) }
         } finally { HomeScreen.statOverride = null }
     }
@@ -93,7 +93,7 @@ class HomeLayoutTest {
 
     @Test fun everyTileOpensItsRoute() {
         val expected = mapOf("متصفح التنزيل" to "browser", "التنزيلات" to "folders", "الصور" to "categories", "الفيديو" to "categories",
-            "الصوت" to "categories", "المستندات" to "categories", "أرشيف و APK" to "categories", "التطبيقات" to "apps", "التحليل" to "analysis")
+            "الصوت" to "categories", "المستندات" to "categories", "أرشيف و APK" to "categories", "التطبيقات" to "apps", "التحليل" to "analysis", "المفضلة" to "favorites", "سلة المحذوفات" to "trash")
         for ((label, route) in expected) {
             val act = launch()
             try { clickText(act, label); assertEquals(label, route, top(act)); var n = 0; while (top(act) != "home" && n++ < 4) act.onBackPressed() /* folders browser steps up a directory first */; assertEquals("back from $label", "home", top(act)) }
@@ -170,5 +170,43 @@ class HomeLayoutTest {
             assertEquals("folders", top(act))
             assertTrue(has(act, "Lp"))
         } finally { CategoriesScreen.fixtureRoot = null; HomeScreen.statOverride = null }
+    }
+
+    @Test fun foldersViewListsNewestFirstNotAlphabetic() {
+        val act = launch()
+        try {
+            val d = java.io.File(storageRoot(), "Ord"); d.deleteRecursively(); d.mkdirs()
+            java.io.File(d, "a-old.txt").apply { writeText("x"); setLastModified(1_000_000_000_000L) }
+            java.io.File(d, "z-new.txt").apply { writeText("x"); setLastModified(1_700_000_000_000L) }
+            java.io.File(d, "m-mid.txt").apply { writeText("x"); setLastModified(1_300_000_000_000L) }
+            ViewMode.set(act, "list")
+            act.show("folders", d.absolutePath)
+            val names = all(act.window.decorView.rootView).filterIsInstance<android.widget.TextView>().map { it.text.toString() }
+            val ord = names.filter { it.contains(".txt") }.map { Regex("[a-z]-[a-z]+\\.txt").find(it)!!.value }
+            assertEquals(listOf("z-new.txt", "m-mid.txt", "a-old.txt"), ord)
+        } finally { HomeScreen.statOverride = null }
+    }
+
+    @Test fun aboutShowsCreditAndOnlyTheIconsOpenTheUserSuppliedLinks() {
+        val act = launch()
+        try {
+            act.show("about")
+            assertTrue(has(act, "Created by Ibrahim Reda"))
+            assertTrue(has(act, "@ibrahimreda2215")); assertTrue(has(act, "@himareda660"))
+            // no written links anywhere on the screen
+            assertFalse(all(act.window.decorView.rootView).filterIsInstance<android.widget.TextView>().any { it.text.toString().contains("://") || it.text.toString().contains("wa.me") || it.text.toString().contains("201010522958") })
+            val icons = all(act.window.decorView.rootView).filter { it.tag == "social_icon" }
+            assertEquals(4, icons.size)
+            // labels are not clickable
+            val labels = all(act.window.decorView.rootView).filterIsInstance<android.widget.TextView>().filter { it.text.toString().startsWith("@") }
+            labels.forEach { assertFalse(it.hasOnClickListeners()) }
+            val sh = org.robolectric.Shadows.shadowOf(act)
+            val got = icons.map { it.performClick(); sh.nextStartedActivity.data.toString() }
+            assertEquals(listOf(AboutScreen.FACEBOOK_URL, AboutScreen.INSTAGRAM_URL, AboutScreen.TIKTOK_URL, AboutScreen.WHATSAPP_URL), got)
+            assertEquals("https://www.facebook.com/share/1Edv6ZFFY3/", got[0])
+            assertEquals("https://www.instagram.com/ibrahimreda2215?avpt=MTBwNWtmNjFud3AwaA==", got[1])
+            assertEquals("https://www.tiktok.com/@himareda660", got[2])
+            assertEquals("https://wa.me/201010522958", got[3])
+        } finally { HomeScreen.statOverride = null }
     }
 }

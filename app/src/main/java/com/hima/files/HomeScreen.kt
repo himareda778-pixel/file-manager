@@ -172,7 +172,9 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             Tile("المستندات", C.amber, "categories:docs", R.drawable.ic_doc),
             Tile("أرشيف و APK", C.red, "categories:archives", R.drawable.ic_archive),
             Tile("التطبيقات", C.amber, "apps:", R.drawable.ic_apps),
-            Tile("التحليل", C.red, "analysis:", R.drawable.ic_analysis)
+            Tile("التحليل", C.red, "analysis:", R.drawable.ic_analysis),
+            Tile("المفضلة", C.amber, "favorites:", R.drawable.ic_star),
+            Tile("سلة المحذوفات", C.red, "trash:", R.drawable.ic_trash)
         )
         var r: LinearLayout? = null
         tiles.forEachIndexed { i, tile ->
@@ -222,6 +224,8 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             sq.addView(tc, android.widget.FrameLayout.LayoutParams(-1, -1))
             r!!.addView(sq, lpm(0, -2, act.dpf(5), act.dpf(5), act.dpf(5), act.dpf(5)).apply { weight = 1f })
         }
+        // keep the last row's tiles the same size as the others
+        repeat((3 - tiles.size % 3) % 3) { r!!.addView(View(act), lpm(0, 1, act.dpf(5), 0, act.dpf(5), 0).apply { weight = 1f }) }
     }
 }
 

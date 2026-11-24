@@ -33,7 +33,7 @@ object FileOps {
             }
         }
         walk(root)
-        return out.sortedWith(compareByDescending<File> { it.isDirectory }.thenBy { it.name.lowercase() })
+        return out.sortedWith(compareByDescending<File> { it.isDirectory }.thenByDescending { it.lastModified() }.thenBy { it.name.lowercase() })
     }
 
 
@@ -192,6 +192,39 @@ object FileOps {
         val parent = f.parentFile ?: return false to "مكان غير صالح"
         val dest = File(parent, n)
         return moveNoClobber(f, dest, "فيه حاجة بنفس الاسم")
+    }
+
+    /**
+     * Copy [src] into [destDir], keeping the original. Never overwrites: a name clash gets "-1" etc.
+     * Folders copy recursively (symlinks skipped, never into themselves). The size is checked after the
+     * copy; on any failure the half-written copy (which this call created) is removed and the original is untouched.
+     */
+    fun copy(src: File, destDir: File): Pair<File?, String?> {
+        if (!src.exists()) return null to "الملف مش موجود"
+        if (!destDir.isDirectory) return null to "الوجهة مش فولدر"
+        if (Files.isSymbolicLink(src.toPath())) return null to "مش بنقدر ننسخ اختصارات"
+        if (src.isDirectory && File(destDir, src.name).canonicalPath.startsWith(src.canonicalPath + File.separator)) return null to "مينفعش أنسخ الفولدر جوه نفسه"
+        if (src.isDirectory && destDir.canonicalPath == src.canonicalPath) return null to "مينفعش أنسخ الفولدر جوه نفسه"
+        val target = uniqueDestination(destDir, src.name)
+        return try {
+            if (src.isFile) {
+                Files.copy(src.toPath(), target.toPath(), java.nio.file.StandardCopyOption.COPY_ATTRIBUTES)
+                if (target.length() != src.length()) throw java.io.IOException("size")
+            } else {
+                var bytes = 0L
+                src.walkTopDown().onEnter { !Files.isSymbolicLink(it.toPath()) }.forEach { f ->
+                    if (Files.isSymbolicLink(f.toPath())) return@forEach
+                    val rel = f.relativeTo(src).path
+                    val t = if (rel.isEmpty()) target else File(target, rel)
+                    if (f.isDirectory) { if (!t.mkdirs() && !t.isDirectory) throw java.io.IOException("mkdir") }
+                    else { Files.copy(f.toPath(), t.toPath(), java.nio.file.StandardCopyOption.COPY_ATTRIBUTES); bytes += f.length(); if (t.length() != f.length()) throw java.io.IOException("size") }
+                }
+            }
+            target to null
+        } catch (e: Exception) {
+            try { if (target.exists()) target.deleteRecursively() } catch (_: Exception) {}
+            null to "النسخ فشل — الأصل زي ما هو"
+        }
     }
 
     /** Delete one file/folder after the caller's confirm dialog. Symlinks refused. */

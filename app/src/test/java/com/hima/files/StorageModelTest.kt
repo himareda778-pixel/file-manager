@@ -69,4 +69,15 @@ class SearchByNameTest {
         assertTrue(FileOps.searchByName(root, "").isEmpty())
         assertEquals(1, FileOps.searchByName(root, "invoice", limit = 1).size)
     }
+
+    @Test fun resultsAreNewestFirstWithinFoldersThenFiles() {
+        val root = tmp.root
+        val old = java.io.File(root, "zz-old-qry.txt").apply { writeText("x"); setLastModified(1_000_000_000_000L) }
+        val new = java.io.File(root, "aa-new-qry.txt").apply { writeText("x"); setLastModified(1_700_000_000_000L) }
+        val dOld = java.io.File(root, "qry-dold").apply { mkdirs(); setLastModified(1_100_000_000_000L) }
+        val dNew = java.io.File(root, "qry-dnew").apply { mkdirs(); setLastModified(1_600_000_000_000L) }
+        // lastModified of a dir changes when files are created inside; set again after creation
+        dOld.setLastModified(1_100_000_000_000L); dNew.setLastModified(1_600_000_000_000L)
+        assertEquals(listOf("qry-dnew", "qry-dold", "aa-new-qry.txt", "zz-old-qry.txt"), FileOps.searchByName(root, "qry").map { it.name })
+    }
 }

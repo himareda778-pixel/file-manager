@@ -31,6 +31,7 @@ class RenderTest {
     private val outDir = File("/downloads/fm-render")
 
     @Before fun setUp() {
+        Work.inlineForTests = true; Thumbs.inlineForTests = true
         MainActivity.forceStorageAccessForTests = true
         val app = RuntimeEnvironment.getApplication()
         val ops = app.getSystemService(AppOpsManager::class.java)
@@ -380,6 +381,12 @@ class RenderTest {
         } finally { CategoriesScreen.fixtureRoot = null; ViewMode.set(app, "list") }
     }
 
+    @Test fun renderAbout() {
+        val act = activity()
+        act.show("about", null, replace = true); pump()
+        capture(act.window.decorView.rootView, "30-about")
+    }
+
     @Test fun renderFoldersRootAndCreateDialog() {
         val act = activity()
         val root = Environment.getExternalStorageDirectory()
@@ -484,5 +491,108 @@ class RenderTest {
         m.invoke(scr); pump()
         assertFalse(victim.exists())
         assertTrue(File(root, "Download/film-new.mp4").exists())
+    }
+
+    private fun allViews(v: View, out: MutableList<View> = ArrayList()): List<View> {
+        out.add(v); if (v is android.view.ViewGroup) for (i in 0 until v.childCount) allViews(v.getChildAt(i), out); return out
+    }
+    private fun byTag(act: MainActivity, t: String) = allViews(act.window.decorView.rootView).filter { it.tag == t }
+    private fun clickTag(act: MainActivity, t: String) { val v = byTag(act, t).first(); v.performClick(); pump() }
+    private fun rowFor(act: MainActivity, name: String): View {
+        val tvv = allViews(act.window.decorView.rootView).filterIsInstance<android.widget.TextView>().first { it.text.toString().contains(name) }
+        var p: View? = tvv; while (p != null && !p.hasOnClickListeners()) p = p.parent as? View; return p!!
+    }
+    private fun openFolders(act: MainActivity, rel: String): File {
+        val dir = File(Environment.getExternalStorageDirectory(), rel)
+        act.show("folders", dir.absolutePath, replace = true); pump(); return dir
+    }
+    private fun inline() { Work.inlineForTests = true; Thumbs.inlineForTests = true }
+
+    @Test fun renderHome11Tiles() {
+        HomeScreen.statOverride = StorageModel.Input(128_000_000_000L, 112_700_000_000L, 46_800_000_000L, 43_500_000_000L, 14_000_000_000L, 9_000_000_000L, 3_000_000_000L, 21_000_000_000L)
+        try {
+            val act = activity(); val root = act.window.decorView.rootView
+            assertTrue(findText(root, "سلة المحذوفات")); assertTrue(findText(root, "المفضلة"))
+            capture(root, "40-home-11")
+            val sv = allViews(root).filterIsInstance<android.widget.ScrollView>().firstOrNull()
+            sv?.fullScroll(View.FOCUS_DOWN); pump()
+            val bmpH = (sv?.getChildAt(0)?.height ?: 0)
+            println("HOME content height $bmpH")
+        } finally { HomeScreen.statOverride = null }
+    }
+
+    @Test fun selectDeleteGoesToTrashThenRestoreFromTrashScreen() {
+        inline(); Trash.rootBase = Environment.getExternalStorageDirectory()
+        try {
+            val act = activity(); val dir = openFolders(act, "Download")
+            val target = File(dir, "تقرير.pdf"); assertTrue(target.exists())
+            clickTag(act, "select_chip")
+            rowFor(act, "تقرير.pdf").performClick(); pump()
+            capture(act.window.decorView.rootView, "41-select-bar")
+            assertTrue(allViews(act.window.decorView.rootView).filterIsInstance<android.widget.TextView>().any { it.text.toString().contains("✓") })
+            clickTag(act, "sel_delete"); pump()
+            val dlg = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).performClick(); pump()
+            assertFalse("moved out", target.exists())
+            assertEquals(1, Trash.list().size)
+            act.show("trash", null); pump()
+            capture(act.window.decorView.rootView, "42-trash")
+            clickTag(act, "trash_restore"); pump()
+            assertTrue("restored", target.exists()); assertEquals("fixture-pdf-content", target.readText())
+            assertEquals(0, Trash.list().size)
+        } finally { Trash.rootBase = null; Work.inlineForTests = false; Thumbs.inlineForTests = false }
+    }
+
+    @Test fun multiCopyAndMoveThroughPickerKeepOrMoveFiles() {
+        inline()
+        try {
+            val act = activity(); val root = Environment.getExternalStorageDirectory()
+            val dest = File(root, "Qdest").also { it.mkdirs() }
+            val a = File(root, "Download/تقرير.pdf"); val b = File(root, "Download/صورة.png")
+            PickerRequest.files = listOf(a, b); PickerRequest.copy = true
+            act.show("picker", "multi", replace = false); pump()
+            val scr = currentScreen(act)
+            val m = scr.javaClass.getDeclaredField("path").apply { isAccessible = true }; m.set(scr, dest.absolutePath)
+            val ph = scr.javaClass.getDeclaredMethod("pickHere").apply { isAccessible = true }; ph.invoke(scr); pump()
+            assertTrue(a.exists() && b.exists()); assertTrue(File(dest, "تقرير.pdf").exists() && File(dest, "صورة.png").exists())
+            PickerRequest.files = listOf(a, b); PickerRequest.copy = false
+            act.show("picker", "multi", replace = false); pump()
+            val dest2 = File(root, "Qdest2").also { it.mkdirs() }
+            val scr2 = currentScreen(act); m.set(scr2, dest2.absolutePath); ph.invoke(scr2); pump()
+            assertFalse(a.exists()); assertFalse(b.exists())
+            assertEquals("fixture-pdf-content", File(dest2, "تقرير.pdf").readText()); assertTrue(File(dest2, "صورة.png").exists())
+            assertTrue("earlier copies untouched", File(dest, "تقرير.pdf").exists())
+        } finally { Work.inlineForTests = false; Thumbs.inlineForTests = false }
+    }
+
+    @Test fun gridShowsRealThumbnailForImage() {
+        inline()
+        try {
+            val act = activity(); val dir = openFolders(act, "Download")
+            ViewMode.set(act, "large"); act.show("folders", dir.absolutePath, replace = true); pump()
+            val imgs = allViews(act.window.decorView.rootView).filterIsInstance<android.widget.ImageView>().filter { it.drawable is androidx.core.graphics.drawable.RoundedBitmapDrawable }
+            assertTrue("a real bitmap thumbnail must be set", imgs.isNotEmpty())
+            capture(act.window.decorView.rootView, "43-grid-thumbs")
+            assertNotNull(Thumbs.decode(File(dir, "صورة.png"), 128))
+        } finally { Work.inlineForTests = false; Thumbs.inlineForTests = false }
+    }
+
+    @Test fun favoriteFolderToggleAndFavoritesScreenOpensIt() {
+        val act = activity(); val dir = openFolders(act, "Download")
+        FavStore.toggle(act, dir.absolutePath); assertTrue(FavStore.has(act, dir.absolutePath))
+        act.show("favorites", null, replace = false); pump()
+        assertTrue(findText(act.window.decorView.rootView, "Download"))
+        capture(act.window.decorView.rootView, "44-favorites")
+        rowFor(act, "Download").performClick(); pump()
+        assertTrue(FavStore.toggle(act, dir.absolutePath).not())
+    }
+
+    @Test fun sortChipChangesOrderOfFolderView() {
+        val act = activity(); val dir = openFolders(act, "Download")
+        SortMode.set(act, "name"); act.show("folders", dir.absolutePath, replace = true); pump()
+        val names = allViews(act.window.decorView.rootView).filterIsInstance<android.widget.TextView>().map { it.text.toString() }
+        val ia = names.indexOfFirst { it.contains("film-old") }; val ib = names.indexOfFirst { it.contains("تقرير") }
+        assertTrue(ia in 0 until ib)
+        SortMode.set(act, "new")
     }
 }
