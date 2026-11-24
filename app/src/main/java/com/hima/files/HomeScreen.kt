@@ -11,7 +11,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
 
     companion object {
         /** Test-only deterministic storage override: Triple(total, available, free) bytes. */
-        @Volatile var statOverride: Triple<Long, Long, Long>? = null
+        @Volatile var statOverride: StorageModel.Input? = null
     }
     override val title = "Malafaty"
     private val body = col(act, act.dpf(16))
@@ -75,66 +75,96 @@ class HomeScreen(a: MainActivity) : Screen(a) {
 
     private fun buildStorage() {
         val c = card(act)
-        val v = col(act)
-        val (total, available, free) = statOverride ?: run {
-            val stat = android.os.StatFs(storageRootPath())
-            Triple(stat.totalBytes, stat.availableBytes, stat.freeBytes)
-        }
-        // never display invented zero capacity: a failed/empty StatFs read shows unavailable
-        if (total <= 0L) {
+        body.addView(c)
+        val override = statOverride
+        if (override != null) { fillStorage(c, override); return }
+        val base = readInput(null) ?: run {
+            val v = col(act)
             v.addView(tv(act, "قراءة التخزين غير متاحة على هذا الجهاز", 14f, C.sub))
-            c.addView(v)
-            body.addView(c)
-            return
+            c.addView(v); return
         }
-        val used = total - free
+        fillStorage(c, base)
+        if (hasUsageAccess()) {
+            Thread {
+                val apps = try { appsBytes() } catch (e: Exception) { null }
+                if (apps != null) act.runOnUiThread { fillStorage(c, readInput(apps) ?: base) }
+            }.start()
+        }
+    }
 
-        val sizes = LongArray(4) // images, video, audio, other
-        sizes[0] = querySize(MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
-        sizes[1] = querySize(MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
-        sizes[2] = querySize(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI)
-        var other = used - sizes[0] - sizes[1] - sizes[2]
-        if (other < 0) other = 0
-        sizes[3] = other
+    private fun hasUsageAccess(): Boolean = try {
+        val ops = act.getSystemService(android.app.AppOpsManager::class.java)
+        val mode = if (android.os.Build.VERSION.SDK_INT >= 29)
+            ops.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), act.packageName)
+        else @Suppress("DEPRECATION") ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), act.packageName)
+        mode == android.app.AppOpsManager.MODE_ALLOWED
+    } catch (e: Exception) { false }
 
+    /** user-installed apps: code + data; system apps: only their data (their code is in the system partition). */
+    private fun appsBytes(): Long {
+        val stats = act.getSystemService(android.app.usage.StorageStatsManager::class.java)
+        val pm = act.packageManager
+        var sum = 0L
+        for (ai in pm.getInstalledApplications(0)) {
+            val system = ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0 &&
+                ai.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP == 0
+            try {
+                val s = stats.queryStatsForPackage(android.os.storage.StorageManager.UUID_DEFAULT, ai.packageName, android.os.Process.myUserHandle())
+                sum += if (system) s.dataBytes else s.appBytes + s.dataBytes
+            } catch (e: Exception) { }
+        }
+        return sum
+    }
+
+    private fun readInput(apps: Long?): StorageModel.Input? {
+        val stat = try { android.os.StatFs(storageRootPath()) } catch (e: Exception) { return null }
+        if (stat.totalBytes <= 0L) return null
+        var capacity = 0L; var free = stat.freeBytes
+        try {
+            val ssm = act.getSystemService(android.app.usage.StorageStatsManager::class.java)
+            capacity = ssm.getTotalBytes(android.os.storage.StorageManager.UUID_DEFAULT)
+            free = ssm.getFreeBytes(android.os.storage.StorageManager.UUID_DEFAULT)
+        } catch (e: Exception) { }
+        return StorageModel.Input(capacity, stat.totalBytes, free, stat.availableBytes,
+            querySize(MediaStore.Images.Media.EXTERNAL_CONTENT_URI),
+            querySize(MediaStore.Video.Media.EXTERNAL_CONTENT_URI),
+            querySize(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI), apps)
+    }
+
+    private fun fillStorage(c: android.view.ViewGroup, input: StorageModel.Input) {
+        c.removeAllViews()
+        val r = StorageModel.compute(input)
+        val v = col(act)
         val head = row(act)
-        head.addView(tv(act, "المستخدم " + ar(String.format("%.1f", used / 1073741824.0)) + " من " + ar(String.format("%.0f", total / 1073741824.0)) + "\u00A0جيجا", 17f, C.ink, true), lp(0, -2).apply { weight = 1f })
-        head.addView(tv(act, fmtSize(available) + " متاح", 13f, C.sub))
+        head.addView(tv(act, "المستخدم " + StorageModel.fmtDec(r.used) + " من " + StorageModel.fmtCapacity(r.capacity), 17f, C.ink, true), lp(0, -2).apply { weight = 1f })
+        head.addView(tv(act, StorageModel.fmtDec(r.available) + " متاح", 13f, C.sub))
         v.addView(head)
         v.addView(spacer(act, 4))
-        // StatFs (developer.android.com/reference/android/os/StatFs): totalBytes is the size of
-        // the FILESYSTEM holding the data root (the userdata partition), not the whole flash chip.
-        // System/vendor partitions and the decimal-vs-binary gap (GB marketing vs GiB here) are why
-        // this reads below the advertised capacity - say so instead of letting it look like an error.
-        v.addView(tv(act, "الإجمالي المعروض هو مساحة قسم البيانات الفعلية بعد النظام، مش السعة المعلنة للجهاز", 11f, C.sub))
-        v.addView(spacer(act, 2))
-        // StatFs (Android API docs): availableBytes = free and usable by apps;
-        // freeBytes = free including system-reserved blocks apps can't use.
-        v.addView(tv(act, "المتاح للتطبيقات: " + fmtSize(available) + " · الفاضي شامل محجوز النظام: " + fmtSize(free), 11f, C.sub))
+        v.addView(tv(act, if (r.capacityFromDevice)
+            "السعة الكلية للجهاز (النظام محسوب ضمن المستخدم) بالجيجا العشري زي إعدادات أندرويد"
+        else "تعذّرت قراءة سعة الجهاز الكلية، المعروض هو قسم البيانات فقط (من غير النظام)", 11f, C.sub))
         v.addView(spacer(act, 10))
-
-        // segmented bar
         val bar = row(act)
-        val segCols = intArrayOf(C.blue, C.green, C.amber, C.purple)
-        for (i in 0..3) {
-            val w = if (used > 0) sizes[i].toFloat() / used else 0f
+        val segCols = intArrayOf(C.blue, C.green, C.amber, C.red, C.sub, C.purple)
+        val names = listOf("صور", "فيديو", "صوت", "تطبيقات", "النظام", "ملفات أخرى وغير مصنّف")
+        for (s in r.segs) {
+            val w = s.bytes.toFloat() / r.barTotal
             if (w <= 0.005f) continue
-            val seg = View(act).apply { setBackgroundColor(segCols[i]) }
+            val seg = View(act).apply { setBackgroundColor(segCols[names.indexOf(s.name).coerceAtLeast(0)]) }
             bar.addView(seg, lp(0, act.dpf(10)).apply { weight = w })
         }
         v.addView(bar, lp(-1, -2))
         v.addView(spacer(act, 8))
-        val legend = row(act)
-        val names = arrayOf("صور", "فيديو", "صوت", "أخرى")
-        for (i in 0..3) {
-            if (sizes[i] <= 0) continue
-            legend.addView(tv(act, names[i] + " " + fmtSize(sizes[i]), 11f, C.sub), lpm(-2, -2, 0, 0, act.dpf(10), 0))
+        for (s in r.segs) {
+            val lr = row(act)
+            lr.gravity = android.view.Gravity.CENTER_VERTICAL
+            lr.addView(View(act).apply { setBackgroundColor(segCols[names.indexOf(s.name).coerceAtLeast(0)]) }, lp(act.dpf(10), act.dpf(10)).apply { marginEnd = act.dpf(8) })
+            lr.addView(tv(act, s.name + " " + StorageModel.fmtDec(s.bytes), 11f, C.sub))
+            v.addView(lr, lp(-1, -2))
         }
-        v.addView(legend)
+        if (r.appsUnknown) v.addView(tv(act, "حجم التطبيقات غير محسوب: فعّل «الوصول لبيانات الاستخدام» من شاشة التطبيقات، وبيدخل في «غير مصنّف» لحد ما تفعّلها", 11f, C.sub))
+        if (r.overlap) v.addView(tv(act, "الفئات بتتداخل شوية (ملفات الوسائط جوه بيانات تطبيقات) فمجموعها أكبر من المستخدم", 11f, C.sub))
         c.addView(v)
-        body.addView(c)
-
-        // animate bar (skipped entirely when the user asked for reduced motion)
         if (!UiPrefs.reduceMotion) {
             c.post {
                 val anim = ValueAnimator.ofFloat(0f, 1f).setDuration(400)

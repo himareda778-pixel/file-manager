@@ -10,7 +10,7 @@ val ksProps = Properties().apply {
 android {
   namespace = "com.hima.files"
   compileSdk = 34
-  defaultConfig { applicationId = "com.hima.files"; minSdk = 26; targetSdk = 34; versionCode = 15; versionName = "1.4.5" }
+  defaultConfig { applicationId = "com.hima.files"; minSdk = 26; targetSdk = 34; versionCode = 16; versionName = "1.4.6" }
   signingConfigs { create("release") {
       storeFile = file("../" + (ksProps.getProperty("storeFile") ?: "keystore/fm-release.jks"))
       storePassword = ksProps.getProperty("storePassword") ?: ""

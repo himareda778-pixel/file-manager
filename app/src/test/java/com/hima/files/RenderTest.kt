@@ -110,7 +110,7 @@ class RenderTest {
 
     @Test fun renderHome() {
         // deterministic nonzero storage fixture: verifies layout/units with real-looking values
-        HomeScreen.statOverride = Triple(128L * 1073741824L, 43_500_000_000L, 46_800_000_000L)
+        HomeScreen.statOverride = StorageModel.Input(128_000_000_000L, 112_700_000_000L, 46_800_000_000L, 43_500_000_000L, 14_000_000_000L, 9_000_000_000L, 3_000_000_000L, 21_000_000_000L)
         try {
             val act = activity()
             val root = act.window.decorView.rootView
@@ -120,7 +120,8 @@ class RenderTest {
             // the pre-download route replaces it: browser tile present
             assertTrue("متصفح التنزيل tile must be on home", findText(root, "متصفح التنزيل"))
             // storage card must explain the total is the userdata partition, not marketed capacity
-            assertTrue("userdata-partition clarification must render", findText(root, "قسم البيانات الفعلية"))
+            assertTrue("device-capacity label must render", findText(root, "السعة الكلية للجهاز"))
+            assertTrue("128 GB capacity must render", findText(root, "١٢٨"))
         } finally {
             HomeScreen.statOverride = null
         }
