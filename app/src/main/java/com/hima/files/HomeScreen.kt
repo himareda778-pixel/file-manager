@@ -15,7 +15,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     }
     override val title = "Malafaty"
     private val body = col(act, act.dpf(16))
-    private val scroll = ScrollView(act)
+    internal val scroll = ScrollView(act)
 
     init {
         val outer = col(act)
@@ -30,7 +30,7 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         buildTiles()
         body.addView(spacer(act, 14))
         buildStorage()
-        body.addView(spacer(act, 14))
+        body.addView(spacer(act, 28))
     }
 
     /** Bottom search bar: opens the name search (files and folders). */
@@ -186,14 +186,21 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             t.setPadding(act.dpf(4), 0, act.dpf(4), 0)
             val ic = iconView(act, tile.icon, tile.color, 24)
             t.addView(ic)
-            val label = tv(act, tile.name, 13f, ThemeManager.onFill(pal, ThemeManager.withAlpha(pal.bgTop, 0xFF)), true).apply {
+            // per-tile fill: each button gets its own vivid gradient from its color (like COLTON's per-theme buttons)
+            fun mixc(a: Int, b: Int, k: Float) = android.graphics.Color.rgb(
+                (android.graphics.Color.red(a) * (1 - k) + android.graphics.Color.red(b) * k).toInt(),
+                (android.graphics.Color.green(a) * (1 - k) + android.graphics.Color.green(b) * k).toInt(),
+                (android.graphics.Color.blue(a) * (1 - k) + android.graphics.Color.blue(b) * k).toInt())
+            val fillTop = mixc(pal.bgTop, tile.color, 0.25f)
+            val fillBottom = mixc(pal.bgBottom, tile.color, 0.70f)
+            val label = tv(act, tile.name, 13f, ThemeManager.onFill(pal, mixc(fillTop, fillBottom, 0.6f)), true).apply {
                 gravity = android.view.Gravity.CENTER
                 textAlignment = android.view.View.TEXT_ALIGNMENT_CENTER
             }
             t.addView(label)
             // COLTON-style button: lively themed gradient, outlined rounded square (not muted)
             val tc = android.widget.FrameLayout(act)
-            tc.background = ThemeManager.swatch(pal).also {
+            tc.background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(fillTop, fillBottom)).also {
                 it.cornerRadius = act.dpf(18).toFloat()
                 it.setStroke(act.dpf(2), tile.color)
             }

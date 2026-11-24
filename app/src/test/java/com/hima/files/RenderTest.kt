@@ -128,6 +128,26 @@ class RenderTest {
         }
     }
 
+    @Test fun renderHomeScrolledToBottom() {
+        HomeScreen.statOverride = StorageModel.Input(128_000_000_000L, 112_700_000_000L, 46_800_000_000L, 43_500_000_000L, 14_000_000_000L, 9_000_000_000L, 3_000_000_000L, 21_000_000_000L)
+        try {
+            val act = activity()
+            val root = act.window.decorView.rootView
+            val w = 1080; val h = 1700 // shorter than content so the scroll area must scroll
+            root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+            root.layout(0, 0, w, h)
+            val home = (MainActivity::class.java.getDeclaredField("stack").apply { isAccessible = true }.get(act) as ArrayList<Pair<String, Screen>>).last().second as HomeScreen
+            val sc = home.scroll
+            val content = sc.getChildAt(0)
+            assertTrue("content must exceed viewport for this proof", content.height > sc.height)
+            sc.scrollTo(0, content.height - sc.height)
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            root.draw(Canvas(bmp))
+            FileOutputStream(File(outDir, "01b-home-scrolled-bottom.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            println("SCROLL viewport=${sc.height} content=${content.height} scrollY=${sc.scrollY}")
+        } finally { HomeScreen.statOverride = null }
+    }
+
     @Test fun westSunsetPreview() {
         val app = RuntimeEnvironment.getApplication()
         app.getSharedPreferences("fm_settings", 0).edit().clear().putString("theme_family", "west").putBoolean("theme_dark", true).commit()

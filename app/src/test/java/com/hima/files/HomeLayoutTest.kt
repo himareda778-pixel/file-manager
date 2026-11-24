@@ -90,4 +90,14 @@ class HomeLayoutTest {
             assertTrue(has(act, "مفيش نتيجة"))
         } finally { HomeScreen.statOverride = null }
     }
+
+    @Test fun everyTileOpensItsRoute() {
+        val expected = mapOf("متصفح التنزيل" to "browser", "التنزيلات" to "folders", "الصور" to "categories", "الفيديو" to "categories",
+            "الصوت" to "categories", "المستندات" to "categories", "أرشيف و APK" to "categories", "التطبيقات" to "apps", "التحليل" to "analysis")
+        for ((label, route) in expected) {
+            val act = launch()
+            try { clickText(act, label); assertEquals(label, route, top(act)); var n = 0; while (top(act) != "home" && n++ < 4) act.onBackPressed() /* folders browser steps up a directory first */; assertEquals("back from $label", "home", top(act)) }
+            finally { HomeScreen.statOverride = null }
+        }
+    }
 }
