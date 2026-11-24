@@ -10,6 +10,7 @@ import java.io.File
 class HomeScreen(a: MainActivity) : Screen(a) {
 
     companion object {
+        @Volatile private var scanGen = 0
         /** Test-only deterministic storage override: Triple(total, available, free) bytes. */
         @Volatile var statOverride: StorageModel.Input? = null
     }
@@ -54,19 +55,45 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         c.setOnClickListener { act.show("folders", storageRootPath()) }
         val override = statOverride
         if (override != null) { fillStorage(c, override); return }
-        val base = readInput(null) ?: run {
-            val v = col(act)
-            v.addView(tv(act, "قراءة التخزين غير متاحة على هذا الجهاز", 14f, C.sub))
-            c.addView(v); return
-        }
-        fillStorage(c, base)
-        if (hasUsageAccess()) {
-            Thread {
-                val apps = try { appsBytes() } catch (e: Exception) { null }
-                if (apps != null) act.runOnUiThread { fillStorage(c, readInput(apps) ?: base) }
-            }.start()
+        // Reading storage walks every MediaStore row (three full scans) and every app's size. That must never
+        // run on the UI thread: it stalled the whole app each time Home opened. Read it on a worker thread.
+        val wait = col(act)
+        wait.addView(tv(act, "بيقرأ التخزين…", 14f, C.sub))
+        c.addView(wait)
+        loadStorageAsync { input ->
+            if (input == null) {
+                c.removeAllViews()
+                val v = col(act)
+                v.addView(tv(act, "قراءة التخزين غير متاحة على هذا الجهاز", 14f, C.sub))
+                c.addView(v)
+            } else fillStorage(c, input)
         }
     }
+
+    /** Test seam: the thread the storage/media scan ran on. */
+    @Volatile internal var lastScanThread: Thread? = null
+
+    /** Phase 1 (no app sizes) and phase 2 (with app sizes, only when usage access is on) both arrive on the UI thread. */
+    internal fun loadStorageAsync(done: (StorageModel.Input?) -> Unit) {
+        val gen = ++scanGen
+        Thread {
+            lastScanThread = Thread.currentThread()
+            val base = try { readInput(null) } catch (e: Exception) { null }
+            if (!alive(gen)) return@Thread
+            act.runOnUiThread { if (alive(gen)) done(base) }
+            if (base != null && hasUsageAccess()) {
+                val apps = try { appsBytes() } catch (e: Exception) { null }
+                if (apps != null && alive(gen)) {
+                    val full = StorageModel.Input(base.capacity, base.partitionTotal, base.free, base.available, base.images, base.video, base.audio, apps)
+                    act.runOnUiThread { if (alive(gen)) done(full) }
+                }
+            }
+        }.start()
+    }
+
+    // A newer Home build (user left and came back) supersedes older loads: their results are dropped.
+    private fun alive(gen: Int) = gen == scanGen && !act.isFinishing && !act.isDestroyed
+
 
     private fun hasUsageAccess(): Boolean = try {
         val ops = act.getSystemService(android.app.AppOpsManager::class.java)

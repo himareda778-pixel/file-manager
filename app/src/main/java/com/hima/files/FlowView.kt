@@ -29,7 +29,10 @@ class FlowView(ctx: Context, private val t: ThemeManager.P, animate: Boolean) : 
             anim = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = 1000; repeatCount = ValueAnimator.INFINITE; interpolator = LinearInterpolator()
                 addUpdateListener {
-                    val now = System.nanoTime(); phase += (now - last) / 1e9f; last = now
+                    // Decorative drift: ~30 fps is enough and halves the per-frame path work on the UI thread.
+                    val now = System.nanoTime()
+                    if (now - last < 33_000_000L) return@addUpdateListener
+                    phase += (now - last) / 1e9f; last = now
                     invalidate()
                 }; start()
             }
@@ -44,10 +47,24 @@ class FlowView(ctx: Context, private val t: ThemeManager.P, animate: Boolean) : 
         Band(0.84f, 0.045f, 1.1f, 0.060f, 3.1f, 36, true)
     )
 
+    // One gradient per band, built when the size changes. It used to be allocated 3x per frame.
+    private var shaders: List<Shader> = emptyList()
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        super.onSizeChanged(w, h, ow, oh)
+        val hf = h.toFloat()
+        shaders = bands.map { b ->
+            val base = hf * b.y; val amp = hf * b.amp
+            val col = if (b.useA2) t.accent2 else t.accent
+            LinearGradient(0f, base - amp, 0f, base + amp * 2.2f,
+                ThemeManager.withAlpha(col, b.alpha), ThemeManager.withAlpha(col, 0), Shader.TileMode.CLAMP)
+        }
+    }
+
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
-        for (b in bands) {
+        if (shaders.size != bands.size) onSizeChanged(width, height, width, height)
+        for ((bi, b) in bands.withIndex()) {
             val base = h * b.y; val amp = h * b.amp; val k = (2 * Math.PI / (w * b.len)).toFloat()
             path.rewind(); path.moveTo(0f, base + amp * 2.2f)
             var x = 0f
@@ -57,9 +74,7 @@ class FlowView(ctx: Context, private val t: ThemeManager.P, animate: Boolean) : 
                 x += 12f
             }
             path.lineTo(w, base + amp * 2.2f); path.close()
-            val col = if (b.useA2) t.accent2 else t.accent
-            paint.shader = LinearGradient(0f, base - amp, 0f, base + amp * 2.2f,
-                ThemeManager.withAlpha(col, b.alpha), ThemeManager.withAlpha(col, 0), Shader.TileMode.CLAMP)
+            paint.shader = shaders[bi]
             c.drawPath(path, paint)
         }
     }
