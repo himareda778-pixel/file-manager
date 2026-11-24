@@ -48,7 +48,21 @@ object MediaIndex {
         var sel = "${MediaStore.Files.FileColumns.MEDIA_TYPE}=?"
         if (category == "audio") sel += " AND ${MediaStore.Audio.Media.IS_RINGTONE}=0 AND ${MediaStore.Audio.Media.IS_NOTIFICATION}=0 AND ${MediaStore.Audio.Media.IS_ALARM}=0"
         return try {
-            ctx.contentResolver.query(MediaStore.Files.getContentUri("external"), arrayOf(MediaStore.MediaColumns.DATA), sel, arrayOf(type.toString()), "date_modified DESC")?.use { fromCursor(it) }
+            val filesUri = MediaStore.Files.getContentUri("external")
+            val proj = arrayOf(MediaStore.MediaColumns.DATA)
+            val c = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                // Say explicitly that pending (still being written) and trashed items are excluded, instead of relying on defaults.
+                val q = android.os.Bundle().apply {
+                    putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, sel)
+                    putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(type.toString()))
+                    putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf("date_modified"))
+                    putInt(android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION, android.content.ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
+                    putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_EXCLUDE)
+                    putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_EXCLUDE)
+                }
+                ctx.contentResolver.query(filesUri, proj, q, null)
+            } else ctx.contentResolver.query(filesUri, proj, sel, arrayOf(type.toString()), "date_modified DESC")
+            c?.use { fromCursor(it) }
         } catch (e: Exception) { null }
     }
 

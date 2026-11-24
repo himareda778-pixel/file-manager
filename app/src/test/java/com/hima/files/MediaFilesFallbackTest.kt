@@ -19,12 +19,16 @@ class MediaFilesFallbackTest {
     /** Fake MediaStore keyed by whether the query hit the Files table or a typed collection. */
     class Fake(val typed: () -> List<String>, val files: () -> List<String>) : android.content.ContentProvider() {
         var typedCalls = 0; var filesCalls = 0
-        var filesSel: String? = null; var filesArgs: Array<String>? = null
+        var filesSel: String? = null; var filesArgs: Array<String>? = null; var filesExtras: android.os.Bundle? = null
         override fun onCreate() = true
         override fun query(u: Uri, p: Array<String>?, sel: String?, args: Array<String>?, o: String?): android.database.Cursor? {
             val isFiles = u.pathSegments.getOrNull(1) == "file"
             val rows = if (isFiles) { filesCalls++; filesSel = sel; filesArgs = args; files() } else { typedCalls++; typed() }
             val c = MatrixCursor(arrayOf("_data")); rows.forEach { c.addRow(arrayOf(it)) }; return c
+        }
+        override fun query(u: Uri, p: Array<String>?, extras: android.os.Bundle?, s: android.os.CancellationSignal?): android.database.Cursor? {
+            if (u.pathSegments.getOrNull(1) == "file") filesExtras = extras
+            return query(u, p, extras?.getString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION), extras?.getStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS), null)
         }
         override fun getType(u: Uri): String? = null
         override fun insert(u: Uri, v: android.content.ContentValues?): Uri? = null
@@ -53,6 +57,8 @@ class MediaFilesFallbackTest {
         assertEquals("dedup, hidden path and missing file dropped", listOf(a), r)
         assertArrayEquals(arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO.toString()), f.filesArgs)
         assertTrue(f.filesSel!!.contains("media_type=?") && f.filesSel!!.contains(MediaStore.Audio.Media.IS_RINGTONE))
+        assertEquals("pending excluded explicitly", MediaStore.MATCH_EXCLUDE, f.filesExtras!!.getInt(MediaStore.QUERY_ARG_MATCH_PENDING, -1))
+        assertEquals("trashed excluded explicitly", MediaStore.MATCH_EXCLUDE, f.filesExtras!!.getInt(MediaStore.QUERY_ARG_MATCH_TRASHED, -1))
         hiddenDir.deleteRecursively()
     }
 
