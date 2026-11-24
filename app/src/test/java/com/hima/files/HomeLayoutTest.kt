@@ -154,4 +154,21 @@ class HomeLayoutTest {
             assertEquals("large", ViewMode.mode(act))
         } finally { HomeScreen.statOverride = null }
     }
+
+    @Test fun categoryListHasNoRepeatedFolderLabelAndLongPressOpensFolder() {
+        val act = launch()
+        try {
+            val root = storageRoot(); java.io.File(root, "Lp").mkdirs(); java.io.File(root, "Lp/lp-doc.pdf").writeText("x")
+            CategoriesScreen.fixtureRoot = root
+            ViewMode.set(act, "list")
+            act.show("categories", "docs")
+            assertTrue(has(act, "lp-doc.pdf"))
+            assertFalse("repeated per-row folder label must be gone", all(act.window.decorView.rootView).filterIsInstance<android.widget.TextView>().any { it.text.toString() == "الفولدر" })
+            var p: View? = all(act.window.decorView.rootView).filterIsInstance<android.widget.TextView>().first { it.text.toString().contains("lp-doc.pdf") }
+            while (p != null && !p.hasOnLongClickListeners()) p = p.parent as? View
+            assertNotNull(p); p!!.performLongClick()
+            assertEquals("folders", top(act))
+            assertTrue(has(act, "Lp"))
+        } finally { CategoriesScreen.fixtureRoot = null; HomeScreen.statOverride = null }
+    }
 }

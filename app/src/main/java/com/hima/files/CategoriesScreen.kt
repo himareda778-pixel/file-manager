@@ -148,7 +148,10 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
                 { fmtSize(it.length()) }, { openFile(it) },
                 { act.show("folders", it.parentFile?.absolutePath ?: storageRootPath()) }))
             listCol.addView(tv(act, "اضغط مطوّلًا على أي مربع لفتح فولدره", 11f, C.sub))
-        } else for (f in shownFiles) listCol.addView(fileRow(f, root))
+        } else {
+            listCol.addView(tv(act, "اضغط مطوّلًا على أي ملف لفتح فولدره", 11f, C.sub))
+            for (f in shownFiles) listCol.addView(fileRow(f, root))
+        }
         if (total > shownFiles.size) {
             listCol.addView(spacer(act, 4))
             val more = btn(act, "عرض أكثر (" + ar("${total - shownFiles.size}") + " باقي)", false, C.brand)
@@ -177,15 +180,9 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         texts.addView(tv(act, fmtSize(f.length()) + " · " + date, 12f, C.sub))
         texts.addView(tv(act, parentRel, 11f, C.sub))
         r.addView(texts, lp(0, -2).apply { weight = 1f; marginStart = act.dpf(12) })
-        val folderBtn = tv(act, "الفولدر", 12f, C.blue, true).apply {
-            setPadding(act.dpf(8), act.dpf(6), act.dpf(8), act.dpf(6))
-        }
-        folderBtn.setOnClickListener {
-            act.show("folders", f.parentFile?.absolutePath ?: storageRootPath())
-        }
-        r.addView(folderBtn, lp(-2, -2))
         c.addView(r)
         c.setOnClickListener { openFile(f) }
+        c.setOnLongClickListener { act.show("folders", f.parentFile?.absolutePath ?: storageRootPath()); true }
         val wrap = col(act)
         wrap.addView(c)
         wrap.addView(spacer(act, 8))
