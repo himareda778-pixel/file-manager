@@ -67,7 +67,7 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
         if (ViewMode.isGrid(act)) {
             body.addView(ViewMode.grid(act, pageItems,
                 { f -> if (f.isDirectory) Triple(R.drawable.ic_folder, C.amber, C.amberSoft) else Triple(R.drawable.ic_file, C.blue, C.blueSoft) },
-                { f -> if (f.isDirectory) "فولدر" else fmtSize(f.length()) },
+                { f -> if (f.isDirectory) "" else fmtSize(f.length()) },
                 { f -> tapItem(f) },
                 { f -> if (!sel.active) fileDetails(f) },
                 { f -> sel.has(f) }))
@@ -115,7 +115,7 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
         r.addView(ic, lp(act.dpf(42), act.dpf(42)))
         val texts = col(act)
         texts.addView(tv(act, (if (sel.has(f)) "✓ " else "") + f.name, 15f, C.ink, f.isDirectory))
-        val metaTv = tv(act, if (f.isDirectory) "فولدر" else fmtSize(f.length()), 12f, C.sub)
+        val metaTv = tv(act, if (f.isDirectory) "" else fmtSize(f.length()), 12f, C.sub)
         if (f.isDirectory) lazyCount(act, f, metaTv)
         texts.addView(metaTv)
         r.addView(texts, lp(0, -2).apply { weight = 1f; marginStart = act.dpf(12) })
@@ -157,7 +157,7 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
         val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(act)
         val v = col(act, act.dpf(20))
         v.addView(tv(act, f.name, 18f, C.ink, true))
-        v.addView(tv(act, if (f.isDirectory) "فولدر" else fmtSize(f.length()), 14f, C.sub))
+        v.addView(tv(act, if (f.isDirectory) "" else fmtSize(f.length()), 14f, C.sub))
         v.addView(tv(act, "المكان: " + crumbText(), 13f, C.sub))
         v.addView(spacer(act, 14))
         if (f.isFile) {

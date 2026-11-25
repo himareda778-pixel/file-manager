@@ -60,7 +60,7 @@ object FavStore {
 /** Run slow file work off the UI thread (tests run it inline). */
 /** Folder child count, computed off the UI thread so big folders don't stall the list. */
 fun lazyCount(act: MainActivity, dir: File, into: android.widget.TextView) {
-    into.text = "فولدر"
+    into.text = ""
     Work.run(act, { dir.list()?.size ?: 0 }) { n -> into.text = ar("$n") + " عنصر" }
 }
 
@@ -317,7 +317,7 @@ class TrashScreen(a: MainActivity) : Screen(a) {
         val v = col(act)
         v.addView(tv(act, item.file.name, 15f, C.ink, true))
         val date = SimpleDateFormat("d MMM HH:mm", Locale("ar")).format(Date(item.deletedAt))
-        v.addView(tv(act, (if (item.file.isDirectory) "فولدر" else fmtSize(Trash.sizeOf(item.file))) + " · اتحذف " + date, 12f, C.sub))
+        v.addView(tv(act, (if (item.file.isDirectory) "" else fmtSize(Trash.sizeOf(item.file)) + " · ") + "اتحذف " + date, 12f, C.sub))
         v.addView(tv(act, "كان في: " + (File(item.origPath).parent ?: "").removePrefix(storageRootPath()).ifEmpty { "/" }, 11f, C.sub))
         v.addView(spacer(act, 8))
         val r = row(act)
