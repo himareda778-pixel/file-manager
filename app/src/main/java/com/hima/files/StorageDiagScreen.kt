@@ -30,6 +30,9 @@ class StorageDiagScreen(a: MainActivity) : Screen(a) {
                 row("المستخدم = السعة − المتاح", used)
                 val pow2 = r.ssTotal > 0 && (r.ssTotal and (r.ssTotal - 1)) == 0L
                 out.add("السعة قوة اثنين بالضبط (حجم ثنائي)؟" to listOf(if (pow2) "YES" else "NO"))
+                val nom = StorageModel.roundStorageSize(r.ssTotal)
+                out.add("السعة المعلنة اللي التطبيق بيعرضها (تقريب)" to listOf("$nom bytes", "${gb(nom, 1e9)} GB (decimal)"))
+                out.add("المستخدم المعروض = المعلنة − المتاح" to listOf("${gb((nom - r.ssFree).coerceAtLeast(0L), 1e9)} GB (decimal)"))
             }
             return out
         }

@@ -62,6 +62,28 @@ class StorageUnitTest {
         assertEquals(1000 * GB, StorageModel.roundStorageSize(1013077688320L)) // b/268571529
         assertEquals(1000 * GB, StorageModel.roundStorageSize(512 * gib + 1))
         assertEquals(32 * GB, StorageModel.roundStorageSize(32 * GB - 1))
+        // independent example from the evolution-x review (stock AOSP gives 128 GB for this 64 GB card)
+        assertEquals(64 * GB, StorageModel.roundStorageSize(64087916544L))
+    }
+    @Test fun incompatibleInputsKeepInvariants() {
+        val gib = 1L shl 30
+        val cases = listOf(
+            StorageModel.Input(128 * gib, 135_000_000_000L, 58 * GB, 50 * GB, 30 * GB, 30 * GB, 30 * GB, 40 * GB), // partition > advertised
+            StorageModel.Input(128 * gib, 100 * GB, 300 * GB, 300 * GB, 0, 0, 0, null),                           // free > total
+            StorageModel.Input(128 * gib, 100 * GB, -5, -5, 0, 0, 0, 0),                                          // negative free
+            StorageModel.Input(120 * GB, 100 * GB, 20 * GB, 20 * GB, 10 * GB, 0, 0, 5 * GB),                      // non power of two
+            StorageModel.Input(0, 100 * GB, 20 * GB, 20 * GB, 10 * GB, 0, 0, 5 * GB),                             // unknown capacity
+            StorageModel.Input(50 * GB, 100 * GB, 20 * GB, 20 * GB, 10 * GB, 0, 0, 5 * GB)                        // capacity < partition
+        )
+        for (i in cases) {
+            val r = StorageModel.compute(i)
+            assertTrue(r.used in 0..r.capacity)
+            assertTrue(r.segs.all { it.bytes > 0 })
+            if (!r.overlap) assertEquals(r.used, r.segs.sumOf { it.bytes })
+            assertEquals(StorageModel.DEC_GB, r.unit)
+        }
+        assertEquals(128 * GB, StorageModel.compute(cases[3].let { StorageModel.Input(120 * GB, it.partitionTotal, it.free, it.available, 0, 0, 0, null) }).capacity)
+        assertFalse(StorageModel.compute(cases[4]).capacityFromDevice)
     }
 }
 
