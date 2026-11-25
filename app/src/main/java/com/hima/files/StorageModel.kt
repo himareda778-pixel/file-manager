@@ -25,9 +25,20 @@ object StorageModel {
     const val DEC_GB = 1_000_000_000L
     const val BIN_GB = 1L shl 30
 
-    /** A whole-volume size that is an exact power of two (128 GiB = 137,438,953,472 B) is a binary-sized
-     *  volume: its advertised name is the GiB count, so show every figure in binary GB. Otherwise decimal. */
-    fun unitFor(capacity: Long): Long = if (capacity >= BIN_GB && (capacity and (capacity - 1)) == 0L) BIN_GB else DEC_GB
+    /**
+     * The advertised ("box") size of a volume, in decimal bytes: 128 for a 128 GB phone. Port of the GiB-aware
+     * FileUtils.roundStorageSize (the e/OS fix for AOSP bug b/268571529, https://gitlab.e.foundation/e/os/android_frameworks_base/-/commit/e390ee1960985623cb793fbc1aa63bc979f07f56):
+     * some volumes report their size in GiB (128 GiB = 137,438,953,472 B), and the box says 128 GB, so that size
+     * rounds to 128,000,000,000, not to 256 GB. Stock AOSP rounds it up to the next decimal power and gets 256.
+     */
+    fun roundStorageSize(size: Long): Long {
+        var v = 1L; var kilo = 1L; var kibi = 1L
+        while (v * kibi < size) {
+            v = v shl 1
+            if (v > 512) { v = 1; kibi *= 1024; kilo *= 1000 }
+        }
+        return v * kilo
+    }
 
     class Input(
         val capacity: Long,        // whole volume incl. system; <= 0 or < partitionTotal when unknown
@@ -52,12 +63,13 @@ object StorageModel {
         val barTotal: Long,         // denominator for bar fractions
         val overlap: Boolean,       // classified categories exceeded used (they overlap)
         val appsUnknown: Boolean,
-        val unit: Long = DEC_GB  // bytes per displayed GB: binary when the device reports a power-of-two volume
+        val unit: Long = DEC_GB  // always decimal now; kept for callers
     )
 
     fun compute(i: Input): Result {
         val fromDevice = i.capacity > 0 && i.capacity >= i.partitionTotal
-        val capacity = if (fromDevice) i.capacity else i.partitionTotal
+        // Advertised size in decimal bytes, so used = advertised - free is in the same units as the figures Samsung/Android Settings print.
+        val capacity = if (fromDevice) roundStorageSize(i.capacity) else i.partitionTotal
         val free = i.free.coerceIn(0L, capacity)
         val used = (capacity - free).coerceAtLeast(0L)
         val system = if (fromDevice) (capacity - i.partitionTotal).coerceAtLeast(0L) else 0L
@@ -72,7 +84,7 @@ object StorageModel {
         ).filter { it.bytes > 0 }
         return Result(capacity, used, free, i.available, fromDevice, all,
             maxOf(used, classified, 1L), overlap, i.apps == null,
-            if (fromDevice) unitFor(capacity) else DEC_GB)
+            DEC_GB)
     }
 
     fun fmtDec(b: Long, unit: Long = DEC_GB): String {

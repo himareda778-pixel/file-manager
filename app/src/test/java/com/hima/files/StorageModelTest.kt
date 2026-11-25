@@ -39,18 +39,29 @@ class StorageModelTest {
 }
 
 class StorageUnitTest {
-    @Test fun binaryVolumeReadsAsItsAdvertisedNameNot137() {
-        val cap = 128L shl 30 // 137,438,953,472 bytes: what the handset reported
-        val r = StorageModel.compute(StorageModel.Input(cap, 105L shl 30, 60L shl 30, 58L shl 30, 0, 0, 0, null))
-        assertEquals(StorageModel.BIN_GB, r.unit)
+    private val GB = 1_000_000_000L
+    @Test fun gibSizedVolumeShowsAdvertisedDecimalSizeAndDecimalUsed() {
+        val cap = 128L shl 30 // 137,438,953,472 bytes: what the handset reported (128 GiB)
+        val free = 58_700_000_000L
+        val r = StorageModel.compute(StorageModel.Input(cap, 105L shl 30, free, free, 0, 0, 0, null))
+        assertEquals(128 * GB, r.capacity)
+        assertEquals(128 * GB - free, r.used)
+        assertEquals(StorageModel.DEC_GB, r.unit)
         assertEquals(ar("128") + "\u00A0جيجا", StorageModel.fmtCapacity(r.capacity, r.unit))
-        assertEquals(ar("68.0") + " جيجا", StorageModel.fmtDec(r.used, r.unit))
+        assertEquals(ar("69.3") + " جيجا", StorageModel.fmtDec(r.used, r.unit))
     }
-    @Test fun decimalVolumeStaysDecimal() {
-        assertEquals(StorageModel.DEC_GB, StorageModel.unitFor(128_000_000_000L))
-        assertEquals(StorageModel.DEC_GB, StorageModel.unitFor(119_000_000_000L))
-        assertEquals(StorageModel.BIN_GB, StorageModel.unitFor(64L shl 30))
-        assertEquals(StorageModel.BIN_GB, StorageModel.unitFor(256L shl 30))
+    @Test fun roundStorageSizeIsGibAware() {
+        val gib = 1L shl 30
+        assertEquals(128 * GB, StorageModel.roundStorageSize(128 * gib))
+        assertEquals(256 * GB, StorageModel.roundStorageSize(128 * gib + 1))
+        assertEquals(128 * GB, StorageModel.roundStorageSize(128 * GB))
+        assertEquals(128 * GB, StorageModel.roundStorageSize(119 * GB))
+        assertEquals(64 * GB, StorageModel.roundStorageSize(64 * gib))
+        assertEquals(256 * GB, StorageModel.roundStorageSize(256 * gib))
+        assertEquals(512 * GB, StorageModel.roundStorageSize(256 * gib + 1))
+        assertEquals(1000 * GB, StorageModel.roundStorageSize(1013077688320L)) // b/268571529
+        assertEquals(1000 * GB, StorageModel.roundStorageSize(512 * gib + 1))
+        assertEquals(32 * GB, StorageModel.roundStorageSize(32 * GB - 1))
     }
 }
 
