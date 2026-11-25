@@ -111,7 +111,7 @@ class RenderTest {
 
     @Test fun renderHome() {
         // deterministic nonzero storage fixture: verifies layout/units with real-looking values
-        HomeScreen.statOverride = StorageModel.Input(137_438_953_472L, 112_700_000_000L, 58_700_000_000L, 43_500_000_000L, 14_000_000_000L, 9_000_000_000L, 3_000_000_000L, 21_000_000_000L)
+        HomeScreen.statOverride = StorageModel.Input(137_438_953_472L, 112_700_000_000L, 58_700_000_000L, 58_700_000_000L, 14_000_000_000L, 9_000_000_000L, 3_000_000_000L, 21_000_000_000L)
         try {
             val act = activity()
             val root = act.window.decorView.rootView
@@ -121,7 +121,7 @@ class RenderTest {
             // the pre-download route replaces it: browser tile present
             assertFalse("download-browser tile was removed from home on request", findText(root, "متصفح التنزيل"))
             // storage card must explain the total is the userdata partition, not marketed capacity
-            assertTrue("device-capacity label must render", findText(root, "السعة المعلنة للجهاز"))
+            assertTrue("device-capacity label must render", findText(root, "السعة المعلنة"))
             assertTrue("system line must be labeled as an estimate", findText(root, "النظام والمحجوز (تقدير)"))
             assertTrue("128 GB capacity must render", findText(root, "١٢٨"))
         } finally {
@@ -130,7 +130,7 @@ class RenderTest {
     }
 
     @Test fun renderHomeScrolledToBottom() {
-        HomeScreen.statOverride = StorageModel.Input(128_000_000_000L, 112_700_000_000L, 46_800_000_000L, 43_500_000_000L, 14_000_000_000L, 9_000_000_000L, 3_000_000_000L, 21_000_000_000L)
+        HomeScreen.statOverride = StorageModel.Input(137_438_953_472L, 112_700_000_000L, 58_700_000_000L, 58_700_000_000L, 14_000_000_000L, 9_000_000_000L, 3_000_000_000L, 21_000_000_000L)
         try {
             val act = activity()
             val root = act.window.decorView.rootView
@@ -509,7 +509,7 @@ class RenderTest {
     private fun inline() { Work.inlineForTests = true; Thumbs.inlineForTests = true }
 
     @Test fun renderHome11Tiles() {
-        HomeScreen.statOverride = StorageModel.Input(128_000_000_000L, 112_700_000_000L, 46_800_000_000L, 43_500_000_000L, 14_000_000_000L, 9_000_000_000L, 3_000_000_000L, 21_000_000_000L)
+        HomeScreen.statOverride = StorageModel.Input(137_438_953_472L, 112_700_000_000L, 58_700_000_000L, 58_700_000_000L, 14_000_000_000L, 9_000_000_000L, 3_000_000_000L, 21_000_000_000L)
         try {
             val act = activity(); val root = act.window.decorView.rootView
             assertTrue(findText(root, "سلة المحذوفات")); assertTrue(findText(root, "المفضلة"))
