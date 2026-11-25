@@ -22,6 +22,13 @@ abstract class Screen(ctx: MainActivity) : FrameLayout(ctx) {
 class MainActivity : AppCompatActivity() {
 
     private lateinit var container: FrameLayout
+    private var topBar: View? = null
+    /** Full-screen media: hides Malafaty's top bar and the system bars; visible=true restores them. */
+    fun setChrome(visible: Boolean) {
+        topBar?.visibility = if (visible) View.VISIBLE else View.GONE
+        val c = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        if (visible) c.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) else { c.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; c.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
+    }
     private lateinit var titleView: TextView
     private lateinit var backBtn: TextView
     private lateinit var navBar: LinearLayout
@@ -29,6 +36,8 @@ class MainActivity : AppCompatActivity() {
     private var drawerPanel: LinearLayout? = null
     private val stack = ArrayList<Pair<String, Screen>>()
     var pendingShareUrl: String? = null
+    /** Image/video opened from another app (or from Malafaty through the system chooser): viewer name + uri string. */
+    var pendingMedia: Pair<String, String>? = null
 
     companion object {
         // test-only seam: Robolectric's Environment.isExternalStorageManager() is not
@@ -62,6 +71,7 @@ class MainActivity : AppCompatActivity() {
         val top = row(this).apply {
             setPadding(dpf(16), dpf(12), dpf(16), dpf(12))
         }
+        topBar = top
         backBtn = tv(this, "‹", 28f, C.brand, true).apply {
             visibility = View.GONE
             setOnClickListener { onBackPressed() }
@@ -97,7 +107,10 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(base)
 
-        if (!hasStorageAccess()) {
+        if (pendingMedia != null) {
+            val (n, u) = pendingMedia!!; pendingMedia = null
+            show(n, u, replace = true)
+        } else if (!hasStorageAccess()) {
             showPermissionScreen()
         } else if (pendingShareUrl != null) {
             // shared/opened links go straight into the in-app browser, not the paste box
@@ -348,13 +361,22 @@ class MainActivity : AppCompatActivity() {
                     pendingShareUrl = m?.value ?: text.trim()
                 }
             }
-            Intent.ACTION_VIEW -> i.dataString?.takeIf { it.startsWith("http://") || it.startsWith("https://") }?.let { pendingShareUrl = it }
+            Intent.ACTION_VIEW -> {
+                i.dataString?.takeIf { it.startsWith("http://") || it.startsWith("https://") }?.let { pendingShareUrl = it }
+                val d = i.data
+                if (d != null && (d.scheme == "content" || d.scheme == "file")) {
+                    val mime = i.type ?: contentResolver.getType(d) ?: mimeOf(d.lastPathSegment ?: "")
+                    if (mime.startsWith("image/")) pendingMedia = "viewer_image" to d.toString()
+                    else if (mime.startsWith("video/")) pendingMedia = "viewer_video" to d.toString()
+                }
+            }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleShare(intent)
+        pendingMedia?.let { (n, u) -> pendingMedia = null; show(n, u); return }
         if (pendingShareUrl != null) { switchTab("browser") }
     }
 }

@@ -619,7 +619,7 @@ class RenderTest {
     }
 
     @Test fun renderOpenWithDialog() {
-        val act = activity(); act.openFileSmart(File(Environment.getExternalStorageDirectory(), "Download/صورة.png")); pump()
+        val act = activity(); act.openFileSmart(File(Environment.getExternalStorageDirectory(), "Download/أغنية.mp3")); pump()
         val dlg = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
         capture(dlg.window!!.decorView, "52-open-with", wrapHeight = true)
     }

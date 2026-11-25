@@ -10,7 +10,7 @@ import java.io.File
 /** How to open images / audio / video: ask each time, inside Malafaty, or in an installed app. */
 object OpenPrefs {
     const val ASK = "ask"; const val INTERNAL = "internal"; const val EXTERNAL = "external"
-    val kinds = listOf("images" to "الصور", "audio" to "الصوت", "videos" to "الفيديو")
+    val kinds = listOf("audio" to "الصوت")
     private fun p(c: Context) = c.getSharedPreferences("fm_settings", Context.MODE_PRIVATE)
     fun get(c: Context, kind: String): String = p(c).getString("open_$kind", ASK).let { if (it == INTERNAL || it == EXTERNAL) it!! else ASK }
     fun set(c: Context, kind: String, v: String) { p(c).edit().putString("open_$kind", v).apply() }
@@ -25,6 +25,11 @@ fun guessMimeOf(name: String): String = mimeOf(name)
 fun MainActivity.openFileSmart(f: File) {
     val kind = FileOps.categoryOf(f.name)
     if (kind != "images" && kind != "audio" && kind != "videos") { openExternal(f, chooser = true); return }
+    // Images and video always go through Android's own open-with: Malafaty, Photos, Google Photos... with "Just once / Always".
+    if (kind == "images" || kind == "videos") {
+        if (!openExternal(f, chooser = false)) openInAppViewer(f)
+        return
+    }
     when (OpenPrefs.get(this, kind)) {
         OpenPrefs.INTERNAL -> { openInAppViewer(f); return }
         OpenPrefs.EXTERNAL -> { if (!openExternal(f, chooser = false)) { OpenPrefs.set(this, kind, OpenPrefs.ASK); Toast.makeText(this, "رجّعت اختيار الفتح لـ «اسألني كل مرة»", Toast.LENGTH_LONG).show() }; return }

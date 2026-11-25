@@ -7,15 +7,13 @@ import android.net.Uri
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.MediaController
 import android.widget.SeekBar
-import android.widget.VideoView
 import java.io.File
 
 /** Native in-app viewers: image, audio, video — no external open intents needed for media. */
 
 class ImageViewerScreen(a: MainActivity, path: String?) : Screen(a) {
-    override val title = File(path ?: "").name
+    override val title = (path ?: "").let { if (it.startsWith("content://") || it.startsWith("file://")) (Uri.parse(it).lastPathSegment ?: "").substringAfterLast('/') else File(it).name }
 
     init {
         setBackgroundColor(Color.BLACK)
@@ -25,7 +23,17 @@ class ImageViewerScreen(a: MainActivity, path: String?) : Screen(a) {
             adjustViewBounds = true
         }
         addView(iv, LayoutParams(-1, -1))
-        if (f.exists()) {
+        if (path != null && path.startsWith("content://")) {
+            val uri = Uri.parse(path)
+            try {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                act.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                var sample = 1
+                while (bounds.outWidth / (sample * 2) >= 2048 || bounds.outHeight / (sample * 2) >= 2048) sample *= 2
+                val bmp = act.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
+                if (bmp != null) iv.setImageBitmap(bmp)
+            } catch (e: Exception) { iv.setImageDrawable(null) }
+        } else if (f.exists()) {
             // decode bounds first, then downsample to ~2048px so big photos can't OOM
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(f.absolutePath, bounds)
@@ -157,24 +165,80 @@ class AudioPlayerScreen(a: MainActivity, path: String?) : Screen(a), MediaPlayer
 }
 
 class VideoPlayerScreen(a: MainActivity, path: String?) : Screen(a) {
-    override val title = File(path ?: "").name
-    private val video: VideoView
+    private val isUri = path != null && (path.startsWith("content://") || path.startsWith("file://"))
+    private val file = File(path ?: "")
+    private val uri: Uri = if (isUri) Uri.parse(path) else Uri.fromFile(file)
+    override val title = if (isUri) (uri.lastPathSegment ?: "").substringAfterLast('/') else file.name
+    private var player: androidx.media3.exoplayer.ExoPlayer? = null
+    private var zoomFill = false
 
     init {
         setBackgroundColor(Color.BLACK)
-        val f = File(path ?: "")
-        video = VideoView(act)
-        val mc = MediaController(act)
-        mc.setAnchorView(video)
-        video.setMediaController(mc)
-        addView(video, LayoutParams(-1, -1).apply { gravity = android.view.Gravity.CENTER })
-        video.setVideoURI(Uri.fromFile(f))
-        video.setOnErrorListener { _, _, _ -> true } // stay in-app; never throw at the user
-        video.start()
+        val pv = androidx.media3.ui.PlayerView(act).apply {
+            resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+            setShutterBackgroundColor(Color.BLACK); controllerShowTimeoutMs = 3000
+        }
+        addView(pv, LayoutParams(-1, -1))
+        // Audio focus + normal media volume; a decoder that can't play the file reports instead of showing a silent black frame.
+        val p = androidx.media3.exoplayer.ExoPlayer.Builder(act).build().also { player = it }
+        p.setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(androidx.media3.common.C.USAGE_MEDIA).setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+        p.volume = 1f
+        pv.player = p
+        val err = tv(act, "", 14f, Color.WHITE).apply { visibility = View.GONE; gravity = android.view.Gravity.CENTER; setPadding(act.dpf(24), 0, act.dpf(24), 0) }
+        addView(err, LayoutParams(-1, -2).apply { gravity = android.view.Gravity.CENTER })
+        p.addListener(object : androidx.media3.common.Player.Listener {
+            override fun onPlayerError(e: androidx.media3.common.PlaybackException) {
+                err.text = "مقدرتش أشغّل الفيديو ده (" + (e.errorCodeName) + "). جرّب تفتحه بتطبيق تاني من اختيار الفتح."
+                err.visibility = View.VISIBLE
+            }
+        })
+        p.setMediaItem(androidx.media3.common.MediaItem.fromUri(uri)); p.prepare(); p.playWhenReady = true
+
+        // name: small overlay, top right, inside the video; tap = details
+        val name = tv(act, title, 12f, Color.WHITE).apply {
+            setBackgroundColor(0x88000000.toInt()); setPadding(act.dpf(8), act.dpf(4), act.dpf(8), act.dpf(4))
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE; tag = "video_name"
+            setOnClickListener { showDetails() }
+        }
+        addView(name, LayoutParams(-2, -2).apply { gravity = android.view.Gravity.TOP or android.view.Gravity.END; topMargin = act.dpf(12); marginEnd = act.dpf(12); width = act.dpf(180) })
+        // rotate + fill buttons, bottom right, above the seek bar
+        fun round(label: String, t: String, onClick: () -> Unit) = tv(act, label, 20f, Color.WHITE, true).apply {
+            gravity = android.view.Gravity.CENTER; setBackgroundColor(0x88000000.toInt()); tag = t; setOnClickListener { onClick() }
+        }
+        val col = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(round("⟳", "video_rotate") { rotate() }, LinearLayout.LayoutParams(act.dpf(44), act.dpf(44)).apply { bottomMargin = act.dpf(8) })
+        col.addView(round("⤢", "video_fill") { zoomFill = !zoomFill; pv.resizeMode = if (zoomFill) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT }, LinearLayout.LayoutParams(act.dpf(44), act.dpf(44)))
+        addView(col, LayoutParams(-2, -2).apply { gravity = android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL; marginEnd = act.dpf(12) })
     }
 
+    private fun rotate() {
+        val landscape = act.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        act.requestedOrientation = if (landscape) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    }
+
+    private fun showDetails() {
+        val sb = StringBuilder()
+        sb.append("الاسم: ").append(title).append('\n')
+        if (!isUri && file.exists()) {
+            sb.append("الحجم: ").append(fmtSize(file.length())).append('\n')
+            sb.append("المكان: ").append(file.parent ?: "").append('\n')
+            sb.append("آخر تعديل: ").append(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(file.lastModified()))).append('\n')
+        }
+        player?.let { p ->
+            if (p.duration > 0) { val s = p.duration / 1000; sb.append("المدة: ").append(if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60) else "%d:%02d".format(s / 60, s % 60)).append('\n') }
+            val vs = p.videoSize; if (vs.width > 0) sb.append("الأبعاد: ").append(vs.width).append("×").append(vs.height).append('\n')
+            p.videoFormat?.let { f -> f.sampleMimeType?.let { sb.append("ترميز الفيديو: ").append(it).append('\n') } }
+            p.audioFormat?.let { f -> f.sampleMimeType?.let { sb.append("ترميز الصوت: ").append(it).append('\n') } } ?: sb.append("الصوت: مفيش مسار صوت في الملف\n")
+        }
+        androidx.appcompat.app.AlertDialog.Builder(act).setTitle("تفاصيل الفيديو").setMessage(sb.toString().trim()).setPositiveButton("تمام", null).show()
+    }
+
+    override fun onShow() { act.setChrome(false) }
     override fun onLeave() {
-        try { video.stopPlayback() } catch (e: Exception) {}
+        try { player?.release() } catch (e: Exception) {}
+        player = null
+        act.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        act.setChrome(true)
     }
 }
 

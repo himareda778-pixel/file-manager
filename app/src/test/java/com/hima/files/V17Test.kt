@@ -23,6 +23,7 @@ class V17Test {
         HomeScreen.statOverride = StorageModel.Input(128_000_000_000L, 112_700_000_000L, 58_700_000_000L, 55_000_000_000L, 14_000_000_000L, 9_000_000_000L, 3_000_000_000L, 21_000_000_000L)
         MainActivity.forceStorageAccessForTests = true
         Work.inlineForTests = true; Thumbs.inlineForTests = true
+        try { val f = androidx.core.content.FileProvider::class.java.getDeclaredField("sCache"); f.isAccessible = true; (f.get(null) as MutableMap<*, *>).clear() } catch (e: Exception) {}
         return Robolectric.buildActivity(MainActivity::class.java, Intent(Intent.ACTION_MAIN)).setup().get()
     }
     @After fun cleanup() { HomeScreen.statOverride = null; MediaIndex.testSource = null; CategoriesScreen.fixtureRoot = null; StorageDiagScreen.testRaw = null; Work.inlineForTests = false; Thumbs.inlineForTests = false }
@@ -87,23 +88,38 @@ class V17Test {
         assertEquals(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, sh.nextStartedActivity.action)
     }
 
-    @Test fun openAskThenAlwaysInternalRemembersAndResetRestoresAsking() {
-        val img = mk("Pictures/p.png"); val act = launch()
+    @Test fun imageGoesStraightToTheSystemOpenWithNoPickerOfOurOwn() {
+        val img = mk("Pictures/p.png"); val act = launch(); val sh = Shadows.shadowOf(act)
         act.openFileSmart(img)
-        val dlg = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
-        assertEquals(OpenPrefs.ASK, OpenPrefs.get(act, "images"))
-        dlg.listView.performItemClick(null, 1, 1) // internal, always
-        assertEquals(OpenPrefs.INTERNAL, OpenPrefs.get(act, "images")); assertEquals("viewer_image", top(act))
-        act.onBackPressed()
-        ShadowDialog.reset()
-        act.openFileSmart(img)
-        assertNull("no dialog once always-internal is saved", ShadowDialog.getLatestDialog()); assertEquals("viewer_image", top(act))
-        OpenPrefs.resetAll(act); assertEquals(OpenPrefs.ASK, OpenPrefs.get(act, "images"))
+        assertNull("no in-app picker dialog", ShadowDialog.getLatestDialog())
+        val i = sh.nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, i.action); assertEquals("image/png", i.type)   // plain VIEW: Android shows its own list with Just once / Always
+        assertNotEquals(Intent.ACTION_CHOOSER, i.action)
+        assertEquals("home", top(act))
+    }
+
+    @Test fun malafatyIsListedAsAnImageAndVideoViewerForTheSystem() {
+        val act = launch()
+        for ((mime, name) in listOf("image/png" to "a.png", "image/jpeg" to "a.jpg", "video/mp4" to "a.mp4")) {
+            val i = Intent(Intent.ACTION_VIEW).setDataAndType(android.net.Uri.parse("content://media/external/file/1"), mime)
+            val r = act.packageManager.queryIntentActivities(i, 0)
+            assertTrue("$mime handled by Malafaty", r.any { it.activityInfo.packageName == act.packageName })
+        }
+    }
+
+    @Test fun incomingViewIntentForAnImageOpensTheViewerWithoutNeedingFileAccess() {
+        val f = mk("Pictures/in.png")
+        val i = Intent(Intent.ACTION_VIEW).setDataAndType(android.net.Uri.fromFile(f), "image/png")
+        MainActivity.forceStorageAccessForTests = true
+        val ctl = org.robolectric.Robolectric.buildActivity(MainActivity::class.java, i).setup(); val act = ctl.get()
+        assertEquals("viewer_image", top(act))
+        val j = Intent(Intent.ACTION_VIEW).setDataAndType(android.net.Uri.fromFile(mk("Movies/in.mp4")), "video/mp4")
+        ctl.newIntent(j)
+        assertEquals("viewer_video", top(act))
     }
 
     @Test fun alwaysExternalFiresPlainViewIntentWithoutOurChooserAndOnceUsesChooser() {
         val vid = mk("Movies/v.mp4"); val act = launch(); val sh = Shadows.shadowOf(act)
-        OpenPrefs.set(act, "videos", OpenPrefs.EXTERNAL)
         act.openFileSmart(vid)
         val i = sh.nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, i.action); assertEquals("video/mp4", i.type)
@@ -117,14 +133,15 @@ class V17Test {
         assertEquals(OpenPrefs.ASK, OpenPrefs.get(act, "audio")); assertEquals("viewer_audio", top(act))
     }
 
-    @Test fun settingsLetsYouCycleAndResetOpenChoices() {
+    @Test fun settingsLetsYouCycleAndResetAudioOpenChoice() {
         val act = launch(); act.show("settings")
-        byTag(act, "open_pref_images").first().performClick()
-        assertEquals(OpenPrefs.INTERNAL, OpenPrefs.get(act, "images"))
-        byTag(act, "open_pref_images").first().performClick()
-        assertEquals(OpenPrefs.EXTERNAL, OpenPrefs.get(act, "images"))
+        assertTrue(byTag(act, "open_pref_images").isEmpty() && byTag(act, "open_pref_videos").isEmpty())
+        byTag(act, "open_pref_audio").first().performClick()
+        assertEquals(OpenPrefs.INTERNAL, OpenPrefs.get(act, "audio"))
+        byTag(act, "open_pref_audio").first().performClick()
+        assertEquals(OpenPrefs.EXTERNAL, OpenPrefs.get(act, "audio"))
         byTag(act, "open_pref_reset").first().performClick()
-        assertEquals(OpenPrefs.ASK, OpenPrefs.get(act, "images"))
+        assertEquals(OpenPrefs.ASK, OpenPrefs.get(act, "audio"))
     }
 
     @Test fun storageDiagShowsRawBytesAndPowerOfTwoFlag() {

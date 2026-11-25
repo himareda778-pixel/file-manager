@@ -8,7 +8,6 @@ import android.os.Environment
 import android.os.Process
 import android.view.View
 import android.widget.ImageView
-import android.widget.VideoView
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Before
@@ -22,7 +21,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowMediaPlayer
-import org.robolectric.shadows.ShadowVideoView
 import org.robolectric.shadows.util.DataSource
 
 /**
@@ -140,6 +138,8 @@ class ViewerTest {
         assertNull(pF.get(scr))
     }
 
+    private fun all(v: android.view.View, out: MutableList<android.view.View> = ArrayList()): List<android.view.View> { out.add(v); if (v is android.view.ViewGroup) for (i in 0 until v.childCount) all(v.getChildAt(i), out); return out }
+
     @Test fun videoPlayerRoutingAndLifecycle() {
         val f = File(root, "Download/clip.mp4")
         // source check: ISO BMFF 'ftyp' box near the start
@@ -150,15 +150,39 @@ class ViewerTest {
         assertTrue(act.openInAppViewer(f))
         ShadowLooper.idleMainLooper()
         val scr = currentScreen(act) as VideoPlayerScreen
-        val vF = VideoPlayerScreen::class.java.getDeclaredField("video").apply { isAccessible = true }
-        val vv = vF.get(scr) as VideoView
-        val sh = Shadows.shadowOf(vv)
-        assertEquals(Uri.fromFile(f).toString(), sh.videoURIString)
-        assertEquals("video must start playback", ShadowVideoView.START, sh.currentVideoState)
-        // leaving stops playback (lifecycle)
+        val pF = VideoPlayerScreen::class.java.getDeclaredField("player").apply { isAccessible = true }
+        val player = pF.get(scr) as androidx.media3.exoplayer.ExoPlayer
+        // sound: media volume at full, audio focus handled by the player, plays as soon as ready
+        assertEquals(1f, player.volume, 0f)
+        assertEquals(androidx.media3.common.C.USAGE_MEDIA, player.audioAttributes.usage)
+        assertTrue(player.playWhenReady)
+        assertEquals(Uri.fromFile(f), player.currentMediaItem!!.localConfiguration!!.uri)
+        // layout: chrome hidden for full screen; file name is a small overlay top-right inside the video
+        val names = all(scr).filter { it.tag == "video_name" }
+        assertEquals(1, names.size)
+        val lp = names[0].layoutParams as android.widget.FrameLayout.LayoutParams
+        assertEquals(android.view.Gravity.TOP or android.view.Gravity.END, lp.gravity)
+        assertTrue((names[0] as android.widget.TextView).text.toString().contains("clip.mp4"))
+        assertTrue((names[0] as android.widget.TextView).textSize < 20f * act.resources.displayMetrics.scaledDensity)
+        // tap on the name = details dialog with name and size
+        names[0].performClick()
+        val dlg = org.robolectric.shadows.ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        val msg = dlg.findViewById<android.widget.TextView>(android.R.id.message)!!.text.toString()
+        assertTrue(msg, msg.contains("clip.mp4") && msg.contains("الحجم"))
+        dlg.dismiss()
+        // rotate button flips between portrait and landscape
+        val before = act.requestedOrientation
+        all(scr).first { it.tag == "video_rotate" }.performClick()
+        assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, act.requestedOrientation)
+        // fill/zoom toggle
+        all(scr).first { it.tag == "video_fill" }.performClick()
+        val pv = all(scr).filterIsInstance<androidx.media3.ui.PlayerView>().first()
+        assertEquals(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM, pv.resizeMode)
+        // leaving releases the player and restores orientation
         act.show("home", null, replace = true)
         ShadowLooper.idleMainLooper()
-        assertEquals(ShadowVideoView.STOP, sh.currentVideoState)
+        assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, act.requestedOrientation)
+        assertEquals(androidx.media3.common.Player.STATE_IDLE, player.playbackState)
         // non-media files are NOT routed to viewers
         assertFalse(act.openInAppViewer(File(root, "Download/x.pdf")))
     }

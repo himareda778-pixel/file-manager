@@ -10,7 +10,7 @@ val ksProps = Properties().apply {
 android {
   namespace = "com.hima.files"
   compileSdk = 34
-  defaultConfig { applicationId = "com.hima.files"; minSdk = 26; targetSdk = 34; versionCode = 27; versionName = "1.7.2" }
+  defaultConfig { applicationId = "com.hima.files"; minSdk = 26; targetSdk = 34; versionCode = 28; versionName = "1.7.3" }
   signingConfigs { create("release") {
       storeFile = file("../" + (ksProps.getProperty("storeFile") ?: "keystore/fm-release.jks"))
       storePassword = ksProps.getProperty("storePassword") ?: ""
@@ -40,6 +40,8 @@ dependencies {
   implementation("com.google.android.material:material:1.12.0")
   implementation("androidx.recyclerview:recyclerview:1.3.2")
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+  implementation("androidx.media3:media3-exoplayer:1.3.1")
+  implementation("androidx.media3:media3-ui:1.3.1")
   testImplementation("junit:junit:4.13.2")
   testImplementation("org.robolectric:robolectric:4.14.1")
   testImplementation("org.robolectric:nativeruntime-dist-compat:1.0.16")
