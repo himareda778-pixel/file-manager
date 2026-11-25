@@ -50,6 +50,19 @@ class SettingsScreen(a: MainActivity) : Screen(a) {
         ) { on -> UiPrefs.setReduceMotion(a, on) })
         body.addView(spacer(act, 18))
 
+        // سجل النقل: آخر عمليات النسخ ونتيجتها
+        body.addView(tv(a, "سجل النقل", 17f, C.ink, true))
+        body.addView(spacer(a, 6))
+        val hist = TransferHistory.list(a).reversed()
+        if (hist.isEmpty()) body.addView(tv(a, "مفيش عمليات نسخ لسه.", 13f, C.sub))
+        hist.take(8).forEach { e ->
+            val c = card(act, pad = 10)
+            c.addView(tv(act, (if (e.ok) "✓ " else "✗ ") + e.name, 14f, C.ink, true))
+            c.addView(tv(act, (if (e.ok) fmtSize(e.bytes) else e.note) + " · " + java.text.SimpleDateFormat("d/M HH:mm", java.util.Locale.US).format(java.util.Date(e.t)), 12f, C.sub))
+            body.addView(c); body.addView(spacer(act, 6))
+        }
+        body.addView(spacer(act, 12))
+
         // الوصول: حالة صلاحيات الوصول الخاصة، وفتح شاشتها بالظبط في إعدادات أندرويد
         body.addView(tv(a, "الوصول للبيانات", 17f, C.ink, true))
         body.addView(spacer(a, 4))

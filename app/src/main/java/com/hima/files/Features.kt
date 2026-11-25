@@ -23,7 +23,7 @@ import java.util.Locale
 /** User-selectable ordering for file lists. Saved. Default newest first. */
 object SortMode {
     private const val KEY = "sort_mode"
-    val modes = listOf("new" to "الأحدث", "old" to "الأقدم", "name" to "الاسم", "size" to "الحجم")
+    val modes = listOf("new" to "الأحدث", "old" to "الأقدم", "name" to "الاسم", "size" to "الحجم", "type" to "النوع")
     fun get(ctx: Context): String = ctx.getSharedPreferences("fm_settings", Context.MODE_PRIVATE).getString(KEY, "new").let { v -> if (modes.any { it.first == v }) v!! else "new" }
     fun set(ctx: Context, m: String) { ctx.getSharedPreferences("fm_settings", Context.MODE_PRIVATE).edit().putString(KEY, m).apply() }
     fun label(m: String) = modes.first { it.first == m }.second
@@ -36,6 +36,7 @@ object SortMode {
             "old" -> compareBy<K> { it.m }.thenBy { it.n }
             "name" -> compareBy<K> { it.n }
             "size" -> compareByDescending<K> { it.s }.thenBy { it.n }
+            "type" -> compareBy<K> { if (it.d) "" else it.n.substringAfterLast('.', "") }.thenBy { it.n }
             else -> compareByDescending<K> { it.m }.thenBy { it.n }
         }
         val c2 = if (foldersFirst) compareByDescending<K> { it.d }.then(cmp) else cmp

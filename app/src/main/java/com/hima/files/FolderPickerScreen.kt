@@ -75,16 +75,43 @@ class FolderPickerScreen(a: MainActivity, fileToMove: String?) : Screen(a) {
         if (files.isEmpty()) { act.onBackPressed(); return }
         val dest = File(path)
         val copy = copyMode
-        Work.run(act, {
-            files.map { f -> if (copy) { val (r, e) = FileOps.copy(f, dest); (r != null) to e } else FileOps.move(f, dest) }
-        }) { res ->
+        if (copy) { copyWithProgress(files, dest); return }
+        Work.run(act, { files.map { f -> FileOps.move(f, dest) } }) { res ->
             val okN = res.count { it.first }
             val bad = res.firstOrNull { !it.first }
-            val verb = if (copy) "اتنسخ " else "انتقل "
-            Toast.makeText(act, if (bad == null) verb + ar("$okN") else verb + ar("$okN") + "، وفشل " + ar("${res.size - okN}") + ": " + (bad.second ?: ""), Toast.LENGTH_LONG).show()
+            Toast.makeText(act, if (bad == null) "انتقل " + ar("$okN") else "انتقل " + ar("$okN") + "، وفشل " + ar("${res.size - okN}") + ": " + (bad.second ?: ""), Toast.LENGTH_LONG).show()
             PickerRequest.files = emptyList()
             act.onBackPressed()
         }
+    }
+
+    /** Copy with a progress dialog: percent, speed, time left, cancel. Each file is verified (SHA-256) before it appears under its final name. */
+    private fun copyWithProgress(files: List<File>, dest: File) {
+        val cancel = TransferEngine.Cancel()
+        val bar = android.widget.ProgressBar(act, null, android.R.attr.progressBarStyleHorizontal).apply { max = 1000 }
+        val info = tv(act, "…", 14f, C.ink)
+        val box = col(act, act.dpf(20)); box.addView(info); box.addView(spacer(act, 8)); box.addView(bar)
+        val dlg = android.app.AlertDialog.Builder(act).setTitle("بنسخ الملفات").setView(box).setCancelable(false)
+            .setNegativeButton("إلغاء") { _, _ -> cancel.on = true }.create()
+        dlg.show()
+        fun finish(res: List<TransferEngine.Result>) {
+            TransferHistory.add(act, res.map { TransferHistory.Entry(System.currentTimeMillis(), it.name, it.ok, it.bytes, it.message ?: "") })
+            runCatching { dlg.dismiss() }
+            val okN = res.count { it.ok }; val bad = res.firstOrNull { !it.ok }
+            Toast.makeText(act, "اتنسخ " + ar("$okN") + (if (bad != null) "، وفشل/اتلغى " + ar("${res.size - okN}") + ": " + (bad.message ?: "") else ""), Toast.LENGTH_LONG).show()
+            PickerRequest.files = emptyList()
+            act.onBackPressed()
+        }
+        val work = {
+            TransferEngine.copyAll(files, dest, cancel) { p ->
+                act.runOnUiThread {
+                    bar.progress = if (p.total > 0) (p.done * 1000 / p.total).toInt() else 0
+                    val eta = p.etaSec?.let { " · باقي " + ar(if (it >= 60) "${it / 60} د" else "$it ث") } ?: ""
+                    info.text = p.name + "\n" + fmtSize(p.done) + " / " + fmtSize(p.total) + " · " + fmtSize(p.bytesPerSec.toLong()) + "/ث" + eta
+                }
+            }
+        }
+        if (Work.inlineForTests) finish(work()) else Thread { val r = work(); act.runOnUiThread { finish(r) } }.start()
     }
 
     private fun crumbText(): String {
