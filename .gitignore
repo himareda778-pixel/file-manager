@@ -6,3 +6,4 @@ build/
 .gradle/
 local.properties
 *.apk
+fm-release.p12

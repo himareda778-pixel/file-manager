@@ -45,10 +45,15 @@ object StorageModel {
         val partitionTotal: Long,  // StatFs totalBytes of the data partition
         val free: Long,            // free bytes (incl. system reserved)
         val available: Long,       // free and usable by apps
-        val images: Long,
+        val images: Long,          // MediaStore sums, INTERNAL storage only
         val video: Long,
         val audio: Long,
-        val apps: Long?            // null when usage access is not granted
+        val apps: Long?,           // null when usage access is not granted
+        // Memory card (user, 2026-11-26: the card must not be merged into the phone's figures)
+        val sd: Sd? = null,
+        val imagesSd: Long = 0,
+        val videoSd: Long = 0,
+        val audioSd: Long = 0
     )
 
     class Seg(val name: String, val bytes: Long)
@@ -85,6 +90,23 @@ object StorageModel {
         return Result(capacity, used, free, i.available, fromDevice, all,
             maxOf(used, classified, 1L), overlap, i.apps == null,
             DEC_GB)
+    }
+
+    /** Memory card raw stats (StatFs on the card's mount root). */
+    class Sd(val partitionTotal: Long, val free: Long, val available: Long)
+
+    /** Memory card figures: same advertised-size idea, but no system/apps segments — just media and the rest. */
+    fun computeSd(sd: Sd, images: Long, video: Long, audio: Long): Result {
+        val capacity = roundStorageSize(sd.partitionTotal)
+        val free = sd.free.coerceIn(0L, capacity)
+        val used = (capacity - free).coerceAtLeast(0L)
+        val classified = images + video + audio
+        val overlap = classified > used
+        val rest = if (overlap) 0L else used - classified
+        val segs = listOf(
+            Seg("صور", images), Seg("فيديو", video), Seg("صوت", audio), Seg("ملفات أخرى وغير مصنّف", rest)
+        ).filter { it.bytes > 0 }
+        return Result(capacity, used, free, sd.available, true, segs, maxOf(used, classified, 1L), overlap, false, DEC_GB)
     }
 
     fun fmtDec(b: Long, unit: Long = DEC_GB): String {

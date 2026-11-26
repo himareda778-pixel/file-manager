@@ -128,16 +128,44 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             capacity = ssm.getTotalBytes(android.os.storage.StorageManager.UUID_DEFAULT)
             free = ssm.getFreeBytes(android.os.storage.StorageManager.UUID_DEFAULT)
         } catch (e: Exception) { }
+        // MediaStore merges the memory card into every figure; split each media type by volume (user, 2026-11-26).
+        val sdRoots = Volumes.sdRoots(act)
+        val (imgIn, imgSd) = querySizeSplit(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, sdRoots)
+        val (vidIn, vidSd) = querySizeSplit(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, sdRoots)
+        val (audIn, audSd) = querySizeSplit(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, sdRoots)
+        var sd: StorageModel.Sd? = null
+        for (root in sdRoots) {
+            val s = try { android.os.StatFs(root) } catch (e: Exception) { null } ?: continue
+            if (s.totalBytes <= 0L) continue
+            sd = if (sd == null) StorageModel.Sd(s.totalBytes, s.freeBytes, s.availableBytes)
+            else StorageModel.Sd(sd.partitionTotal + s.totalBytes, sd.free + s.freeBytes, sd.available + s.availableBytes)
+        }
         return StorageModel.Input(capacity, stat.totalBytes, free, stat.availableBytes,
-            querySize(MediaStore.Images.Media.EXTERNAL_CONTENT_URI),
-            querySize(MediaStore.Video.Media.EXTERNAL_CONTENT_URI),
-            querySize(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI), apps)
+            imgIn, vidIn, audIn, apps, sd, imgSd, vidSd, audSd)
+    }
+
+    /** Sum of SIZE over a MediaStore collection, split into (internal storage, memory card) by file path. */
+    private fun querySizeSplit(uri: android.net.Uri, sdRoots: List<String>): Pair<Long, Long> {
+        if (sdRoots.isEmpty()) return querySize(uri) to 0L
+        return try {
+            act.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATA), null, null, null)?.use { cur ->
+                var internal = 0L; var card = 0L
+                while (cur.moveToNext()) {
+                    val size = cur.getLong(0)
+                    val path = cur.getString(1)
+                    if (path != null && Volumes.isSd(path, sdRoots)) card += size else internal += size
+                }
+                internal to card
+            } ?: (0L to 0L)
+        } catch (e: Exception) { querySize(uri) to 0L }
     }
 
     private fun fillStorage(c: android.view.ViewGroup, input: StorageModel.Input) {
         c.removeAllViews()
         val r = StorageModel.compute(input)
         val v = col(act)
+        // When a memory card is present its figures get their own block below; label this one as the phone's.
+        if (input.sd != null) v.addView(tv(act, "الموبايل", 13f, C.sub, true))
         val head = row(act)
         head.addView(tv(act, "المستخدم " + StorageModel.fmtDec(r.used, r.unit) + " من " + StorageModel.fmtCapacity(r.capacity, r.unit), 17f, C.ink, true), lp(0, -2).apply { weight = 1f })
         head.addView(tv(act, StorageModel.fmtDec(r.available, r.unit) + " متاح", 13f, C.sub))
@@ -167,6 +195,39 @@ class HomeScreen(a: MainActivity) : Screen(a) {
         }
         if (r.appsUnknown) v.addView(tv(act, "حجم التطبيقات غير محسوب: فعّل «الوصول لبيانات الاستخدام» من شاشة التطبيقات، وبيدخل في «غير مصنّف» لحد ما تفعّلها", 11f, C.sub))
         if (r.overlap) v.addView(tv(act, "الفئات بتتداخل شوية (ملفات الوسائط جوه بيانات تطبيقات) فمجموعها أكبر من المستخدم", 11f, C.sub))
+        // Memory card gets its own figures so it never merges into the phone's (user, 2026-11-26).
+        val sd = input.sd
+        if (sd != null) {
+            val sr = StorageModel.computeSd(sd, input.imagesSd, input.videoSd, input.audioSd)
+            v.addView(spacer(act, 14))
+            v.addView(tv(act, "كارت الميموري", 13f, C.sub, true))
+            val sh = row(act)
+            sh.addView(tv(act, "المستخدم " + StorageModel.fmtDec(sr.used, sr.unit) + " من " + StorageModel.fmtCapacity(sr.capacity, sr.unit), 17f, C.ink, true), lp(0, -2).apply { weight = 1f })
+            sh.addView(tv(act, StorageModel.fmtDec(sr.available, sr.unit) + " متاح", 13f, C.sub))
+            v.addView(sh)
+            v.addView(spacer(act, 10))
+            val sbar = row(act)
+            val sNames = listOf("صور", "فيديو", "صوت", "ملفات أخرى وغير مصنّف")
+            val sCols = intArrayOf(C.blue, C.green, C.amber, C.purple)
+            for (s in sr.segs) {
+                val w = s.bytes.toFloat() / sr.barTotal
+                if (w <= 0.005f) continue
+                val idx = sNames.indexOf(s.name).coerceAtLeast(0)
+                val seg = View(act).apply { setBackgroundColor(sCols[idx]) }
+                sbar.addView(seg, lp(0, act.dpf(10)).apply { weight = w })
+            }
+            v.addView(sbar, lp(-1, -2))
+            v.addView(spacer(act, 8))
+            for (s in sr.segs) {
+                val lr = row(act)
+                lr.gravity = android.view.Gravity.CENTER_VERTICAL
+                val idx = sNames.indexOf(s.name).coerceAtLeast(0)
+                lr.addView(View(act).apply { setBackgroundColor(sCols[idx]) }, lp(act.dpf(10), act.dpf(10)).apply { marginEnd = act.dpf(8) })
+                lr.addView(tv(act, s.name + " " + StorageModel.fmtDec(s.bytes, sr.unit), 11f, C.sub))
+                v.addView(lr, lp(-1, -2))
+            }
+            if (sr.overlap) v.addView(tv(act, "الفئات بتتداخل شوية فمجموعها أكبر من المستخدم", 11f, C.sub))
+        }
         c.addView(v)
         if (!UiPrefs.reduceMotion) {
             c.post {

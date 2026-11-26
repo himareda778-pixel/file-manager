@@ -39,6 +39,11 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
     private var category: String = if (startCategory in categories.keys) startCategory!! else "images"
     private var shown = 300
     private var lastScan: FileOps.CategoryScan? = null
+    private var sortedFiles: List<File> = emptyList()
+    private var sortedMode: String = ""
+    /** Memory-card filter for media categories: "all" | "phone" | "sd" (user, 2026-11-26: card must not merge with the phone). */
+    private var volFilter = "all"
+    private var sdRoots: List<String> = emptyList()
     private val body = col(act, act.dpf(16))
     private val scroll = ScrollView(act)
     private val chipsRow = row(act)
@@ -91,7 +96,7 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
 
     private fun refreshToolbar() {
         toolbarHolder.removeAllViews()
-        toolbarHolder.addView(fileToolbar(act, sel, null) { showResults(category) })
+        toolbarHolder.addView(fileToolbar(act, sel, null) { resortAsync(category) })
         bar.update()
     }
 
@@ -106,15 +111,43 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         shown = 300
         if (fixtureRoot != null) {
             // deterministic path for tests: scan on the calling thread
+            sdRoots = Volumes.sdRoots(act)
             lastScan = scanFor(root, cat)
+            val mode = SortMode.get(act)
+            sortedFiles = if (mediaState == "index" && mode == "new") lastScan!!.files else SortMode.apply(lastScan!!.files, mode)
+            sortedMode = mode
             showResults(cat)
             return
         }
         thread {
+            sdRoots = Volumes.sdRoots(act)
             val scan = scanFor(root, cat)
+            // Sorting a huge library (tens of thousands of files) stats every file; it must NOT run on the UI
+            // thread — it froze the app until the system killed it when opening big photo/video tabs.
+            val mode = SortMode.get(act)
+            val sorted = if (mediaState == "index" && mode == "new") scan.files else SortMode.apply(scan.files, mode)
             act.runOnUiThread {
                 if (category == cat) {
                     lastScan = scan
+                    sortedFiles = sorted
+                    sortedMode = mode
+                    showResults(cat)
+                }
+            }
+        }
+    }
+
+    /** Re-sort off the UI thread (sort chip changes the mode; scans keep their own sort). */
+    private fun resortAsync(cat: String) {
+        val scan = lastScan ?: return showResults(cat)
+        val mode = SortMode.get(act)
+        if (mode == sortedMode) return showResults(cat)
+        thread {
+            val sorted = SortMode.apply(scan.files, mode)
+            act.runOnUiThread {
+                if (category == cat) {
+                    sortedFiles = sorted
+                    sortedMode = mode
                     showResults(cat)
                 }
             }
@@ -161,11 +194,16 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         val root = fixtureRoot ?: storageRoot()
         refreshToolbar()
         val scan = lastScan ?: return
-        val total = scan.files.size
-        val shownFiles = SortMode.apply(scan.files, SortMode.get(act)).take(shown)
+        val baseFiles = if (sortedMode == SortMode.get(act)) sortedFiles else scan.files
+        val filtered = if (MediaIndex.supports(cat) && sdRoots.isNotEmpty() && volFilter != "all")
+            baseFiles.filter { Volumes.isSd(it.absolutePath, sdRoots) == (volFilter == "sd") }
+        else baseFiles
+        val total = filtered.size
+        val shownFiles = filtered.take(shown)
         listCol.removeAllViews()
         refreshToolbar()
         mediaNotice(cat)?.let { listCol.addView(it); listCol.addView(spacer(act, 8)) }
+        volumeChips(cat)?.let { listCol.addView(it); listCol.addView(spacer(act, 6)) }
         countView.text = "عرض " + ar("${shownFiles.size}") + " من " + ar("$total") + " · " + (categories[cat]?.name ?: "") + (if (MediaIndex.supports(cat)) (if (mediaState == "index") " · من مكتبة الوسائط" else if (mediaState == "walk") " · من فحص الفولدرات" else "") else "")
         if (scan.truncated) {
             val note = card(act, bgColor = C.amberSoft)
@@ -208,6 +246,28 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         }
     }
 
+    /** «الكل / الموبايل / كارت الميموري» filter for media categories when a memory card exists. */
+    private fun volumeChips(cat: String): View? {
+        if (!MediaIndex.supports(cat) || sdRoots.isEmpty()) return null
+        val r = row(act)
+        val opts = listOf("all" to "الكل", "phone" to "الموبايل", "sd" to "كارت الميموري")
+        for ((key, label) in opts) {
+            val ch = chip(act, label, if (volFilter == key) C.brand else C.sub, if (volFilter == key) C.card else C.card)
+            ch.tag = "vol_" + key
+            ch.setOnClickListener {
+                if (volFilter != key) {
+                    volFilter = key
+                    shown = 300
+                    showResults(category)
+                }
+            }
+            r.addView(ch, lpm(-2, -2, 0, 0, act.dpf(8), 0))
+        }
+        val hsv = HorizontalScrollView(act).apply { isHorizontalScrollBarEnabled = false }
+        hsv.addView(r)
+        return hsv
+    }
+
     private fun fileRow(f: File, root: File): View {
         val meta = categories[category] ?: CatMeta("", C.blue, C.blueSoft, R.drawable.ic_file)
         val c = card(act, pad = 12)
@@ -222,7 +282,8 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         texts.addView(tv(act, (if (sel.has(f)) "✓ " else "") + f.name, 15f, C.ink))
         val parentRel = f.parentFile?.absolutePath?.removePrefix(root.absolutePath)?.trim('/')?.ifEmpty { "التخزين" } ?: ""
         val date = SimpleDateFormat("d MMM", Locale("ar")).format(Date(f.lastModified()))
-        texts.addView(tv(act, fmtSize(f.length()) + " · " + date, 12f, C.sub))
+        val where = if (Volumes.isSd(f.absolutePath, sdRoots)) " · كارت الميموري" else ""
+        texts.addView(tv(act, fmtSize(f.length()) + " · " + date + where, 12f, C.sub))
         texts.addView(tv(act, parentRel, 11f, C.sub))
         r.addView(texts, lp(0, -2).apply { weight = 1f; marginStart = act.dpf(12) })
         c.addView(r)
