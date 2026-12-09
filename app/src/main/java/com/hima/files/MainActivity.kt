@@ -17,6 +17,8 @@ abstract class Screen(ctx: MainActivity) : FrameLayout(ctx) {
     abstract val title: String
     open fun onShow() {}
     open fun onLeave() {}
+    /** Dropped for good (popped, replaced or the tab stack cleared): release anything native here. */
+    open fun onDispose() {}
 }
 
 class MainActivity : AppCompatActivity() {
@@ -31,7 +33,6 @@ class MainActivity : AppCompatActivity() {
     }
     private lateinit var titleView: TextView
     private lateinit var backBtn: TextView
-    private lateinit var navBar: LinearLayout
     private var drawerLayer: FrameLayout? = null
     private var drawerPanel: LinearLayout? = null
     private val stack = ArrayList<Pair<String, Screen>>()
@@ -102,7 +103,8 @@ class MainActivity : AppCompatActivity() {
         root.addView(container, lp(-1, 0).apply { weight = 1f })
 
         // bottom tab bar removed (user, 2026-11-24): home has center buttons, a storage card and a search bar
-        navBar = row(this)
+        // the trash follows the file onto the memory card, so it needs the card roots
+        Trash.extraVolumes = try { Volumes.sdRoots(this).map { java.io.File(it) } } catch (e: Exception) { emptyList() }
         base.addView(root, FrameLayout.LayoutParams(-1, -1))
 
         setContentView(base)
@@ -194,30 +196,9 @@ class MainActivity : AppCompatActivity() {
 
     fun isDrawerOpen() = drawerLayer != null
 
-    private fun addNavTab(bar: LinearLayout, label: String, id: String) {
-        val t = tv(this, label, 11.5f, C.sub).apply {
-            gravity = android.view.Gravity.CENTER
-            textAlignment = View.TEXT_ALIGNMENT_CENTER
-            maxLines = 1
-            setPadding(0, dpf(6), 0, dpf(6))
-            setOnClickListener { switchTab(id) }
-        }
-        bar.addView(t, lp(0, -2).apply { weight = 1f })
-        t.tag = id
-    }
-
-    private fun highlightTab(id: String) {
-        for (i in 0 until navBar.childCount) {
-            val c = navBar.getChildAt(i) as TextView
-            val active = c.tag == id
-            c.setTextColor(if (active) C.brand else C.sub)
-            c.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
-        }
-    }
-
     private fun switchTab(id: String) {
         // home is always the root; other destinations sit on top of it so Back returns home
-        stack.forEach { it.second.onLeave() }
+        stack.forEach { it.second.onLeave(); it.second.onDispose() }
         stack.clear()
         container.removeAllViews()
         show("home", replace = true)
@@ -327,7 +308,6 @@ class MainActivity : AppCompatActivity() {
         }
         titleView.text = s.title
         backBtn.visibility = if (stack.size > 1) View.VISIBLE else View.GONE
-        if (stack.size == 1) highlightTab(name)
         s.onShow()
     }
 
@@ -340,12 +320,12 @@ class MainActivity : AppCompatActivity() {
         if (stack.size > 1) {
             val old = stack.removeAt(stack.size - 1)
             old.second.onLeave()
+            old.second.onDispose()
             container.removeAllViews()
             val top = stack.last()
             container.addView(top.second, FrameLayout.LayoutParams(-1, -1))
             titleView.text = top.second.title
             backBtn.visibility = if (stack.size > 1) View.VISIBLE else View.GONE
-            if (stack.size == 1) highlightTab(top.first)
             top.second.onShow()
         } else {
             super.onBackPressed()
@@ -357,8 +337,13 @@ class MainActivity : AppCompatActivity() {
             Intent.ACTION_SEND -> {
                 val text = i.getStringExtra(Intent.EXTRA_TEXT)
                 if (!text.isNullOrBlank()) {
+                    // only a real link (or a bare domain) opens the browser: a shared sentence used to become
+                    // "https://<the whole sentence>" and landed on a nonsense page
                     val m = Regex("https?://\\S+").find(text)
-                    pendingShareUrl = m?.value ?: text.trim()
+                    val bare = Regex("^[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)+(:\\d+)?(/\\S*)?$").find(text.trim())
+                    val url = m?.value ?: bare?.value?.let { "https://$it" }
+                    if (url != null) pendingShareUrl = url
+                    else android.widget.Toast.makeText(this, "النص اللي اتشارك مش رابط، فمفيش صفحة تتفتح", android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
             Intent.ACTION_VIEW -> {

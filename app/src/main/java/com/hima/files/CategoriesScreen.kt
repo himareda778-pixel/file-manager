@@ -252,7 +252,7 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         val r = row(act)
         val opts = listOf("all" to "الكل", "phone" to "الموبايل", "sd" to "كارت الميموري")
         for ((key, label) in opts) {
-            val ch = chip(act, label, if (volFilter == key) C.brand else C.sub, if (volFilter == key) C.card else C.card)
+            val ch = chip(act, label, if (volFilter == key) C.brand else C.sub, if (volFilter == key) C.brandSoft else C.card)
             ch.tag = "vol_" + key
             ch.setOnClickListener {
                 if (volFilter != key) {
@@ -304,24 +304,6 @@ class CategoriesScreen(a: MainActivity, startCategory: String?) : Screen(a) {
         act.openFileSmart(f)
     }
 
-    private fun guessMime(name: String): String {
-        val ext = name.substringAfterLast('.', "").lowercase()
-        return when (ext) {
-            "pdf" -> "application/pdf"
-            "jpg", "jpeg" -> "image/jpeg"
-            "png" -> "image/png"
-            "gif" -> "image/gif"
-            "webp" -> "image/webp"
-            "mp4" -> "video/mp4"
-            "mkv" -> "video/x-matroska"
-            "mp3" -> "audio/mpeg"
-            "wav" -> "audio/wav"
-            "txt" -> "text/plain"
-            "zip" -> "application/zip"
-            "apk" -> "application/vnd.android.package-archive"
-            else -> "*/*"
-        }
-    }
 }
 
 private const val AMBER_INK_CAT = 0xFF3B2A00.toInt()

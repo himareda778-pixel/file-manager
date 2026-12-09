@@ -84,7 +84,9 @@ class HomeScreen(a: MainActivity) : Screen(a) {
             if (base != null && hasUsageAccess()) {
                 val apps = try { appsBytes() } catch (e: Exception) { null }
                 if (apps != null && alive(gen)) {
-                    val full = StorageModel.Input(base.capacity, base.partitionTotal, base.free, base.available, base.images, base.video, base.audio, apps)
+                    // every field must be carried over: rebuilding with 8 of 12 dropped the memory-card figures
+                    val full = StorageModel.Input(base.capacity, base.partitionTotal, base.free, base.available,
+                        base.images, base.video, base.audio, apps, base.sd, base.imagesSd, base.videoSd, base.audioSd)
                     act.runOnUiThread { if (alive(gen)) done(full) }
                 }
             }
@@ -147,13 +149,24 @@ class HomeScreen(a: MainActivity) : Screen(a) {
     /** Sum of SIZE over a MediaStore collection, split into (internal storage, memory card) by file path. */
     private fun querySizeSplit(uri: android.net.Uri, sdRoots: List<String>): Pair<Long, Long> {
         if (sdRoots.isEmpty()) return querySize(uri) to 0L
+        // DATA is deprecated and comes back null for some rows on Android 10+; VOLUME_NAME still says which
+        // volume the row lives on, so a null path no longer counts card bytes as internal.
+        val cols = if (android.os.Build.VERSION.SDK_INT >= 29)
+            arrayOf(MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATA, MediaStore.MediaColumns.VOLUME_NAME)
+        else arrayOf(MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATA)
         return try {
-            act.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATA), null, null, null)?.use { cur ->
+            act.contentResolver.query(uri, cols, null, null, null)?.use { cur ->
                 var internal = 0L; var card = 0L
                 while (cur.moveToNext()) {
                     val size = cur.getLong(0)
                     val path = cur.getString(1)
-                    if (path != null && Volumes.isSd(path, sdRoots)) card += size else internal += size
+                    val volume = if (cols.size > 2) cur.getString(2) else null
+                    val onCard = when {
+                        path != null -> Volumes.isSd(path, sdRoots)
+                        volume != null -> volume != "external_primary"
+                        else -> false
+                    }
+                    if (onCard) card += size else internal += size
                 }
                 internal to card
             } ?: (0L to 0L)

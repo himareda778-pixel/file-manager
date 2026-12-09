@@ -109,7 +109,15 @@ object TransferEngine {
             FileInputStream(part).use { i -> val b = ByteArray(BUF); while (true) { val n = i.read(b); if (n < 0) break; back.update(b, 0, n) } }
             if (!MessageDigest.isEqual(want, back.digest())) throw VerifyFailed()
             part.setLastModified(src.lastModified())
-            Files.move(part.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            // Some card filesystems cannot rename atomically: fall back instead of reporting a failed copy
+            // for a file that is actually correct.
+            try {
+                Files.move(part.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            } catch (e: java.nio.file.AtomicMoveNotSupportedException) {
+                Files.move(part.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            } catch (e: java.io.IOException) {
+                Files.move(part.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
         } finally { if (part.exists()) part.delete() }
     }
 }

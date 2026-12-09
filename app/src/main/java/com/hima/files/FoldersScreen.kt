@@ -45,7 +45,6 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
     private fun reload() {
         body.removeAllViews()
         crumbs.text = crumbText()
-        (crumbs.parent as? android.view.ViewGroup)?.removeView(crumbs)
         body.addView(crumbs)
         body.addView(spacer(act, 6))
         body.addView(fileToolbar(act, sel, path) { reload() })
@@ -194,21 +193,6 @@ class FoldersScreen(a: MainActivity, startPath: String?) : Screen(a) {
         act.openFileSmart(f)
     }
 
-    private fun guessMime(name: String): String {
-        val ext = name.substringAfterLast('.', "").lowercase()
-        return when (ext) {
-            "pdf" -> "application/pdf"
-            "jpg", "jpeg" -> "image/jpeg"
-            "png" -> "image/png"
-            "mp4" -> "video/mp4"
-            "mp3" -> "audio/mpeg"
-            "txt" -> "text/plain"
-            "zip" -> "application/zip"
-            "apk" -> "application/vnd.android.package-archive"
-            "doc", "docx" -> "application/msword"
-            else -> "*/*"
-        }
-    }
 
     override fun onShow() {
         reload()

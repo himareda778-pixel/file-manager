@@ -92,7 +92,16 @@ class FolderPickerScreen(a: MainActivity, fileToMove: String?) : Screen(a) {
         val info = tv(act, "…", 14f, C.ink)
         val box = col(act, act.dpf(20)); box.addView(info); box.addView(spacer(act, 8)); box.addView(bar)
         val dlg = android.app.AlertDialog.Builder(act).setTitle("بنسخ الملفات").setView(box).setCancelable(false)
-            .setNegativeButton("إلغاء") { _, _ -> cancel.on = true }.create()
+            .setNegativeButton("إلغاء", null).create()
+        // the default button dismisses the dialog at once, so the copy kept running with nothing on screen:
+        // keep it up, disable the button and say what is happening until finish() closes it
+        dlg.setOnShowListener {
+            dlg.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).setOnClickListener { b ->
+                cancel.on = true
+                b.isEnabled = false
+                info.text = "بنلغي… هيقف بعد الجزء الحالي"
+            }
+        }
         dlg.show()
         fun finish(res: List<TransferEngine.Result>) {
             TransferHistory.add(act, res.map { TransferHistory.Entry(System.currentTimeMillis(), it.name, it.ok, it.bytes, it.message ?: "") })

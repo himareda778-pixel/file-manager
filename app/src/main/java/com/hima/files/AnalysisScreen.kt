@@ -8,6 +8,8 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -15,6 +17,10 @@ import java.io.FileInputStream
 import java.security.MessageDigest
 
 class AnalysisScreen(a: MainActivity, private val mode: String?) : Screen(a) {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    override fun onLeave() { scope.cancel() }
 
     override val title = "التحليل"
     private val body = col(act, act.dpf(16))
@@ -58,7 +64,7 @@ class AnalysisScreen(a: MainActivity, private val mode: String?) : Screen(a) {
         selected.clear()
         body.removeAllViews()
         body.addView(tv(act, "بيفحص الملفات…", 14f, C.sub))
-        CoroutineScope(Dispatchers.Main).launch {
+        scope.launch {
             val files = withContext(Dispatchers.IO) { scanLarge() }
             body.removeAllViews()
             if (files.isEmpty()) { body.addView(tv(act, "مفيش ملفات كبيرة فوق ٥ ميجا.", 14f, C.sub)); return@launch }
@@ -104,11 +110,16 @@ class AnalysisScreen(a: MainActivity, private val mode: String?) : Screen(a) {
             .setTitle("تأكيد الحذف")
             .setMessage(ar("${selected.size}") + " ملف هيتنقلوا لسلة المحذوفات. تقدر ترجّعهم منها، ومفيش مسح تلقائي.")
             .setPositiveButton("انقل للسلة") { _, _ ->
-                var ok = 0
-                for (p in selected) if (Trash.moveToTrash(File(p)).first) ok++
-                Toast.makeText(act, "اتنقل " + ar("$ok") + " ملف للسلة", Toast.LENGTH_SHORT).show()
-                selected.clear()
-                showLarge()
+                // an item on the memory card is copied into the card's trash: gigabytes of work that froze the
+                // app on the UI thread. Do it on a worker and show what is happening.
+                val paths = ArrayList(selected)
+                body.removeAllViews()
+                body.addView(tv(act, "بننقل " + ar("${paths.size}") + " ملف للسلة…", 14f, C.sub))
+                Work.run(act, { paths.count { Trash.moveToTrash(File(it)).first } }) { ok ->
+                    Toast.makeText(act, "اتنقل " + ar("$ok") + " ملف للسلة", Toast.LENGTH_SHORT).show()
+                    selected.clear()
+                    showLarge()
+                }
             }
             .setNegativeButton("إلغاء", null)
             .show()
@@ -117,7 +128,7 @@ class AnalysisScreen(a: MainActivity, private val mode: String?) : Screen(a) {
     private fun showDupes() {
         body.removeAllViews()
         body.addView(tv(act, "بدور على النسخ المكررة…", 14f, C.sub))
-        CoroutineScope(Dispatchers.Main).launch {
+        scope.launch {
             val groups = withContext(Dispatchers.IO) { scanDupes() }
             body.removeAllViews()
             if (groups.isEmpty()) { body.addView(tv(act, "مفيش ملفات مكررة فوق ١ ميجا.", 14f, C.sub)); return@launch }

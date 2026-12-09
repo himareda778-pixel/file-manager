@@ -14,7 +14,7 @@ import java.security.MessageDigest
 object FileOps {
     /** Name search under [root]: case-insensitive substring on file and folder names. Skips hidden
      *  entries and Android/data, Android/obb (Android blocks them for apps anyway). Stops at [limit]
-     *  or when [cancelled]. Folders sort first, then by name. */
+     *  or when [cancelled]. Folders sort first, then newest first, then by name. */
     fun searchByName(root: File, query: String, limit: Int = 300, cancelled: () -> Boolean = { false }): List<File> {
         val q = query.trim().lowercase()
         if (q.isEmpty()) return emptyList()
@@ -212,13 +212,12 @@ object FileOps {
                 Files.copy(src.toPath(), target.toPath(), java.nio.file.StandardCopyOption.COPY_ATTRIBUTES)
                 if (target.length() != src.length()) throw java.io.IOException("size")
             } else {
-                var bytes = 0L
                 src.walkTopDown().onEnter { !Files.isSymbolicLink(it.toPath()) }.forEach { f ->
                     if (Files.isSymbolicLink(f.toPath())) return@forEach
                     val rel = f.relativeTo(src).path
                     val t = if (rel.isEmpty()) target else File(target, rel)
                     if (f.isDirectory) { if (!t.mkdirs() && !t.isDirectory) throw java.io.IOException("mkdir") }
-                    else { Files.copy(f.toPath(), t.toPath(), java.nio.file.StandardCopyOption.COPY_ATTRIBUTES); bytes += f.length(); if (t.length() != f.length()) throw java.io.IOException("size") }
+                    else { Files.copy(f.toPath(), t.toPath(), java.nio.file.StandardCopyOption.COPY_ATTRIBUTES); if (t.length() != f.length()) throw java.io.IOException("size") }
                 }
             }
             target to null
@@ -251,9 +250,16 @@ object FileOps {
      * first so group[0] is the copy kept by [deleteDuplicateCopies].
      */
     fun scanDupes(root: File, minBytes: Long, maxGroups: Int = 30, exclude: (File) -> Boolean = { false }): List<List<File>> {
+        // walkTopDown follows directory symlinks; without a canonical-path guard a symlink loop under storage
+        // makes the scan run forever. safeWalk has the same guard.
+        val seen = HashSet<String>()
         val all = try {
             root.walkTopDown()
-                .onEnter { d -> !exclude(d) }
+                .onEnter { d ->
+                    if (exclude(d)) return@onEnter false
+                    val canon = try { d.canonicalPath } catch (e: Exception) { d.absolutePath }
+                    seen.add(canon)
+                }
                 .filter { it.isFile && !Files.isSymbolicLink(it.toPath()) && it.length() >= minBytes && !exclude(it) }
                 .toList()
         } catch (e: Exception) { return emptyList() }
@@ -430,6 +436,9 @@ object FileOps {
             }
             val total = conn!!.contentLengthLong
             val name = downloadNameFor(conn.getHeaderField("Content-Disposition"), java.net.URL(current).path ?: "")
+            // A killed download leaves a hidden .dl-*.part behind and the browser hides dot-files, so the user
+            // could never see or delete it. The prefix is ours only, so sweep them before starting.
+            try { destDir.listFiles()?.forEach { if (it.isFile && it.name.startsWith(".dl-") && it.name.endsWith(".part")) it.delete() } } catch (_: Exception) {}
             temp = File.createTempFile(".dl-", ".part", destDir)
             var done = 0L
             conn.inputStream.use { inp ->

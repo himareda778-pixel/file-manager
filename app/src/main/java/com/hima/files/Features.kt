@@ -67,9 +67,18 @@ fun lazyCount(act: MainActivity, dir: File, into: android.widget.TextView) {
 
 object Work {
     @Volatile var inlineForTests = false
+    /** A small fixed pool. One raw Thread per row started up to 150 threads on a full folder page, which can
+     *  end in "unable to create native thread" on a low-end phone. Daemon threads: they never hold the app. */
+    private val pool: java.util.concurrent.ExecutorService by lazy {
+        java.util.concurrent.Executors.newFixedThreadPool(4) { r ->
+            Thread(r, "fm-work").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
+        }
+    }
     fun <T> run(act: MainActivity, work: () -> T, done: (T) -> Unit) {
         if (inlineForTests) { done(work()); return }
-        Thread { val r = work(); act.runOnUiThread { done(r) } }.start()
+        pool.execute {
+            try { val r = work(); act.runOnUiThread { done(r) } } catch (e: Exception) { }
+        }
     }
 }
 

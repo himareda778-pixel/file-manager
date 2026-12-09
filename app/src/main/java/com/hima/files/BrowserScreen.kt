@@ -14,6 +14,8 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -59,7 +61,7 @@ class BrowserScreen(a: MainActivity) : Screen(a) {
     init {
         val root = col(act, act.dpf(12))
 
-        root.addView(tv(act, "افتح الموقع هنا واضغط على رابط التنزيل — هيسألك عن المجلد قبل ما يبدأ. زرار «رجوع» بيطلعك من أي صفحة إعلانات، وضغطة مطوّلة عليه بترجعك لأول صفحة فتحتها. تسجيل دخولك في Chrome مش بينتقل هنا؛ سجّل من جوه المتصفح ده لو الموقع محتاج.", 12f, C.sub))
+        root.addView(tv(act, "افتح الموقع هنا واضغط على رابط التنزيل — بينزل على طول في فولدر Download. زرار «رجوع» بيطلعك من أي صفحة إعلانات، وضغطة مطوّلة عليه بترجعك لأول صفحة فتحتها. تسجيل دخولك في Chrome مش بينتقل هنا؛ سجّل من جوه المتصفح ده لو الموقع محتاج.", 12f, C.sub))
         root.addView(spacer(act, 8))
 
         // Navigation row: on-screen back/forward/reload. The browser is a root
@@ -203,8 +205,19 @@ class BrowserScreen(a: MainActivity) : Screen(a) {
         }
     }
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
     override fun onLeave() {
         if (::web.isInitialized) web.onPause()
+        // a running download must finish; everything else on this screen is dropped with it
+        if (!downloading) scope.cancel()
+    }
+
+    /** Dropped for good (popped, replaced, or the tab stack cleared): free the WebView's native page. */
+    override fun onDispose() {
+        if (::web.isInitialized) {
+            try { web.stopLoading(); web.loadUrl("about:blank"); web.destroy() } catch (e: Exception) { }
+        }
     }
 
     override fun onShow() {
@@ -242,7 +255,6 @@ class BrowserScreen(a: MainActivity) : Screen(a) {
             Toast.makeText(act, "نوع الرابط ده مش مدعوم للتنزيل", Toast.LENGTH_SHORT).show()
             return
         }
-        val name = FileOps.downloadNameFor(contentDisposition, android.net.Uri.parse(url).path ?: "")
         // no save-folder question (user, 2026-11-24): downloads go straight to the Download folder
         val dest = File(storageRoot(), "Download")
         if (!dest.exists() && !dest.mkdirs()) {
@@ -277,12 +289,12 @@ class BrowserScreen(a: MainActivity) : Screen(a) {
         val cookie = try { CookieManager.getInstance().getCookie(url) } catch (e: Exception) { null }
         val cookieForOrigin = if (origin != null && !cookie.isNullOrBlank()) origin to cookie else null
 
-        CoroutineScope(Dispatchers.Main).launch {
+        scope.launch {
             val result = withContext(Dispatchers.IO) {
                 FileOps.download(url, dest, userAgent = userAgent, cookieForOrigin = cookieForOrigin, progress = { done, total ->
                     if (total > 0) {
                         val pct = (done * 100 / total).toInt()
-                        CoroutineScope(Dispatchers.Main).launch { bar.progress = pct; label.text = "بينزّل… " + ar("$pct") + "٪" }
+                        scope.launch { bar.progress = pct; label.text = "بينزّل… " + ar("$pct") + "٪" }
                     }
                 }, isCancelled = { cancelRequested })
             }

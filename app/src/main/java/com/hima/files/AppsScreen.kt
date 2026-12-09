@@ -14,6 +14,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -43,28 +45,37 @@ class AppsScreen(a: MainActivity) : Screen(a) {
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    override fun onLeave() { scope.cancel() }
+
+    /** The permission card, kept apart from the list so the async rebuild cannot wipe it. */
+    private fun permissionCard(): View {
+        val c = card(act, bgColor = C.amberSoft)
+        val v = col(act)
+        v.addView(tv(act, "صلاحية «الوصول لبيانات الاستخدام»", 16f, C.ink, true))
+        v.addView(spacer(act, 8))
+        v.addView(tv(act, "عشان أعرض مساحة كل تطبيق بدقة (تطبيق + بيانات + كاش)، أندرويد بيشترط الصلاحية دي من الإعدادات. من غيرها أقدر أعرض أسماء التطبيقات بس.", 14f, C.sub))
+        v.addView(spacer(act, 12))
+        val b = btn(act, "افتح الإعدادات", true, C.amber)
+        b.setOnClickListener { act.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+        v.addView(b, lp(-1, -2))
+        c.addView(v)
+        return c
+    }
+
     private fun load() {
         body.removeAllViews()
-        if (!hasUsageAccess()) {
-            val c = card(act, bgColor = C.amberSoft)
-            val v = col(act)
-            v.addView(tv(act, "صلاحية «الوصول لبيانات الاستخدام»", 16f, C.ink, true))
-            v.addView(spacer(act, 8))
-            v.addView(tv(act, "عشان أعرض مساحة كل تطبيق بدقة (تطبيق + بيانات + كاش)، أندرويد بيشترط الصلاحية دي من الإعدادات. من غيرها أقدر أعرض أسماء التطبيقات بس.", 14f, C.sub))
-            v.addView(spacer(act, 12))
-            val b = btn(act, "افتح الإعدادات", true, C.amber)
-            b.setOnClickListener { act.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
-            v.addView(b, lp(-1, -2))
-            c.addView(v)
-            body.addView(c)
-            body.addView(spacer(act, 14))
-        }
-        body.addView(tv(act, "بيتم التحميل…", 14f, C.sub))
-        CoroutineScope(Dispatchers.Main).launch {
+        // the card used to be added here and then deleted by removeAllViews() when the list arrived
+        if (!hasUsageAccess()) { body.addView(permissionCard()); body.addView(spacer(act, 14)) }
+        val listHolder = col(act)
+        listHolder.addView(tv(act, "بيتم التحميل…", 14f, C.sub))
+        body.addView(listHolder)
+        scope.launch {
             val apps = withContext(Dispatchers.IO) { loadApps() }
-            body.removeAllViews()
+            listHolder.removeAllViews()
             if (apps.isEmpty()) {
-                body.addView(tv(act, "مفيش تطبيقات اتلقت.", 14f, C.sub))
+                listHolder.addView(tv(act, "مفيش تطبيقات اتلقت.", 14f, C.sub))
                 return@launch
             }
             val withSizes = apps.any { it.total > 0 }
@@ -185,6 +196,7 @@ class AppDetailScreen(a: MainActivity, private val pkg: String) : Screen(a) {
         v.addView(head)
         v.addView(spacer(a, 14))
 
+        // this sheet is its own screen: it cannot borrow AppsScreen's scope
         CoroutineScope(Dispatchers.Main).launch {
             val e = withContext(Dispatchers.IO) { loadSizes() }
             if (e != null) {

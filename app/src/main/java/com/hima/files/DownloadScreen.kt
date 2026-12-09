@@ -8,6 +8,8 @@ import android.widget.ScrollView
 import android.widget.Toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -24,6 +26,10 @@ class DownloadScreen(a: MainActivity) : Screen(a) {
     private lateinit var folderList: LinearLayout
     private lateinit var statusArea: LinearLayout
     private var downloading = false
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** A download already running must finish (the user asked for it); anything else dies with the screen. */
+    override fun onLeave() { if (!downloading) scope.cancel() }
 
     init {
         val scroll = ScrollView(act)
@@ -138,7 +144,7 @@ class DownloadScreen(a: MainActivity) : Screen(a) {
         pv.addView(cancelBtn, lp(-2, -2))
         statusArea.addView(pCard)
 
-        CoroutineScope(Dispatchers.Main).launch {
+        scope.launch {
             val result = withContext(Dispatchers.IO) { doDownload(url, bar, label) }
             downloading = false
             statusArea.removeAllViews()
@@ -171,7 +177,7 @@ class DownloadScreen(a: MainActivity) : Screen(a) {
         val r = FileOps.download(url, selectedDir, progress = { done, total ->
             if (total > 0) {
                 val pct = (done * 100 / total).toInt()
-                CoroutineScope(Dispatchers.Main).launch { bar.progress = pct; label.text = "بينزّل… " + ar("$pct") + "٪" }
+                scope.launch { bar.progress = pct; label.text = "بينزّل… " + ar("$pct") + "٪" }
             }
         }, isCancelled = { cancelRequested })
         return if (r.ok) true to (r.file!!.name + " · " + fmtSize(r.file.length()))
