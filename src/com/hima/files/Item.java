@@ -16,6 +16,9 @@ public interface Item {
     /** MediaStore uri when the item came from the gallery, otherwise null. */
     default String storeUri() { return null; }
 
+    /** False when the listing already found the entry unreadable. */
+    default boolean readable() { return true; }
+
     static Item of(Fs.Entry e) {
         return new FromEntry(e);
     }
@@ -45,6 +48,7 @@ public interface Item {
         @Override public long size() { return e.size; }
         @Override public long date() { return e.modified; }
         @Override public String mime() { return e.mime; }
+        @Override public boolean readable() { return e.readable; }
     }
 
     final class FromMedia implements Item {

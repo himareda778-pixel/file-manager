@@ -30,6 +30,7 @@ public final class Trash {
         public String name;
         public long size;
         public long deletedAt;
+        public boolean dir;
     }
 
     private Trash() {}
@@ -76,6 +77,7 @@ public final class Trash {
                 it.name = o.getString("name");
                 it.size = o.optLong("size");
                 it.deletedAt = o.optLong("at");
+                it.dir = o.optBoolean("dir", false);
                 if (new File(it.trashPath).exists()) out.add(it);
             }
         } catch (Throwable t) {
@@ -95,6 +97,7 @@ public final class Trash {
                 o.put("name", it.name);
                 o.put("size", it.size);
                 o.put("at", it.deletedAt);
+                o.put("dir", it.dir);
                 arr.put(o);
             }
             writeAll(index(c), arr.toString());
@@ -134,7 +137,10 @@ public final class Trash {
         it.originalPath = path;
         it.trashPath = dst.getAbsolutePath();
         it.name = src.getName();
-        it.size = src.isDirectory() ? Fs.treeSize(src, new int[]{20000}) : src.length();
+        // A folder's total size is not computed here: walking a big tree on the UI thread is exactly
+        // the kind of stall this rebuild removes. The trash row says "فولدر" instead of a number.
+        it.dir = src.isDirectory();
+        it.size = it.dir ? 0 : src.length();
         it.deletedAt = System.currentTimeMillis();
         items.add(0, it);
         save(c, items);

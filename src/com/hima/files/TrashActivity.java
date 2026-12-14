@@ -47,7 +47,7 @@ public final class TrashActivity extends BaseActivity {
         for (final Trash.Item it : items) {
             LinearLayout c = Ui.card(this);
             c.addView(Ui.text(this, it.name, 14.5f, Themes.p.text, true));
-            c.addView(Ui.note(this, ArabicNum.size(it.size) + " · اتحذف " + f.format(new Date(it.deletedAt))));
+            c.addView(Ui.note(this, (it.dir ? "فولدر" : ArabicNum.size(it.size)) + " · اتحذف " + f.format(new Date(it.deletedAt))));
             c.addView(Ui.note(this, "الأصل: " + Fs.displayPath(it.originalPath)));
             LinearLayout row = Ui.row(this);
             row.setPadding(0, Ui.dp(this, 8), 0, 0);

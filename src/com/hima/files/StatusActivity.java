@@ -123,9 +123,29 @@ public final class StatusActivity extends BaseActivity {
         return row;
     }
 
-    /** Real calls against the platform, each with its own pass/fail line. */
+    /**
+     * Real calls against the platform, each with its own pass/fail line. They run off the main
+     * thread because they touch MediaStore and the filesystem; the result is posted back.
+     */
     private void runSelfTest() {
         testResults.removeAllViews();
+        testResults.addView(Ui.note(this, "بيشتغل…"));
+        final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+        final java.util.concurrent.ExecutorService io = java.util.concurrent.Executors.newSingleThreadExecutor();
+        io.execute(new Runnable() {
+            @Override public void run() {
+                final List<String[]> rows = collectChecks();
+                ui.post(new Runnable() {
+                    @Override public void run() {
+                        renderChecks(rows);
+                        io.shutdown();
+                    }
+                });
+            }
+        });
+    }
+
+    private List<String[]> collectChecks() {
         List<String[]> rows = new ArrayList<>();
         rows.add(check("صلاحية كل الملفات", Access.allFiles(this),
                 Access.allFiles(this) ? "ممنوحة" : "مرفوضة — الفولدرات هتظهر «مش متاح»"));
@@ -152,7 +172,11 @@ public final class StatusActivity extends BaseActivity {
         rows.add(check("مزوّد الملفات مسجّل", provider, provider ? "content://" + MfProvider.AUTHORITY : "مش موجود"));
         boolean player = resolvePlayer();
         rows.add(check("مشغل الفيديو مسجّل", player, player ? "PlayerActivity" : "مفيش intent filter"));
+        return rows;
+    }
 
+    private void renderChecks(List<String[]> rows) {
+        testResults.removeAllViews();
         for (String[] r : rows) {
             LinearLayout row = Ui.row(this);
             int p = Ui.dp(this, 10);

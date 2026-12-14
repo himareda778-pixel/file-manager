@@ -105,7 +105,7 @@ public final class EntryAdapter extends BaseAdapter {
         row.addView(texts, tlp);
 
         if (favourites.contains(it.path())) row.addView(Ui.icon(ctx, R.drawable.ic_star, 16, Themes.p.accent));
-        if (!it.dir() && !it.path().isEmpty() && !new File(it.path()).canRead() && new File(it.path()).exists()) {
+        if (!it.dir() && !it.readable()) {
             TextView warn = Ui.text(ctx, "مش مقروء", 11f, Ui.RED, true);
             warn.setPadding(Ui.dp(ctx, 6), 0, Ui.dp(ctx, 6), 0);
             row.addView(warn);
