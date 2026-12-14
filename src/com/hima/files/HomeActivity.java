@@ -215,6 +215,20 @@ public final class HomeActivity extends BaseActivity {
         return row;
     }
 
+    /**
+     * The scroll content reserves exactly the height of the bottom bar (plus a small gap) as padding,
+     * measured after layout. Without it the last row of tiles can end up under the search bar when the
+     * text size is large, which is a real overlap on a phone and was visible in the layout preview.
+     */
+    private void reserveSpaceForBottomBar() {
+        if (content == null || bottom == null) return;
+        final int h = bottom.getHeight();
+        if (h <= 0) return;
+        content.setPadding(content.getPaddingLeft(), content.getPaddingTop(), content.getPaddingRight(),
+                h + Ui.dp(this, 20));
+        content.requestLayout();
+    }
+
     private void buildSearchBar() {
         bottom.removeAllViews();
         LinearLayout bar = Ui.row(this);
@@ -243,6 +257,9 @@ public final class HomeActivity extends BaseActivity {
         });
         bar.addView(go);
         bottom.addView(bar);
+        bottom.post(new Runnable() {
+            @Override public void run() { reserveSpaceForBottomBar(); }
+        });
     }
 
     @Override protected void onResume() {
@@ -251,5 +268,8 @@ public final class HomeActivity extends BaseActivity {
         Themes.load(this);
         fill();
         Ui.refit(root);
+        bottom.post(new Runnable() {
+            @Override public void run() { reserveSpaceForBottomBar(); }
+        });
     }
 }

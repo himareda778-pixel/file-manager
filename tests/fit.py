@@ -83,6 +83,9 @@ else:
     print("  every measured label fits at every text-size setting")
 
 # ---- preview image ----
+# Two-pass layout: measure the content, paint it into its own layer, then paste only the part that
+# fits above the bottom bar - exactly what the ScrollView does on the phone. The content reserves the
+# bar's height as bottom padding, so the last row can never sit under the bar.
 def wrap(text, f, max_dp):
     words = text.split(" ")
     lines, cur = [], ""
@@ -98,8 +101,8 @@ def wrap(text, f, max_dp):
     return lines
 
 class Pass:
-    def __init__(self, d, scale, inner_w):
-        self.d, self.scale, self.inner_w, self.y = d, scale, inner_w, 0
+    def __init__(self, d, scale, inner_w, y=0):
+        self.d, self.scale, self.inner_w, self.y = d, scale, inner_w, y
 
     def note(self, text, color=DIM, sp=11.5):
         f = font(sp, False, self.scale)
@@ -141,17 +144,13 @@ class Pass:
             self.d.text((px(12) + px(14), self.y), left, font=f, fill=DIM, direction="rtl", anchor="la")
         self.y += f.size * 1.5
 
-def preview(scale, path):
-    img = Image.new("RGB", (int(px(W_DP)), int(px(H_DP))), BG_TOP)
-    d = ImageDraw.Draw(img)
-    for y in range(int(px(H_DP))):
-        t = y / px(H_DP)
-        c = tuple(int(int(BG_TOP[i:i+2], 16) * (1 - t) + int(BG_BOTTOM[i:i+2], 16) * t) for i in (1, 3, 5))
-        d.line([(0, y), (px(W_DP), y)], fill=c)
+def content(d, scale, top=0):
+    """Draws the home content into d (or measures when d is None). Returns (height_px, last_row_bottom_px)."""
     inner_w = W_DP - 24 - 28
-    y = px(8)
-    d.rounded_rectangle([px(W_DP) - px(10) - px(40), y, px(W_DP) - px(10), y + px(40)], radius=px(12), fill="#1b3a47")
-    d.text((px(W_DP) - px(10) - px(48), y + px(20)), "ملفاتي", font=font(18, True, scale), fill=TEXT, direction="rtl", anchor="rm")
+    y = top + px(8)
+    if d:
+        d.rounded_rectangle([px(W_DP) - px(10) - px(40), y, px(W_DP) - px(10), y + px(40)], radius=px(12), fill="#1b3a47")
+        d.text((px(W_DP) - px(10) - px(48), y + px(20)), "ملفاتي", font=font(18, True, scale), fill=TEXT, direction="rtl", anchor="rm")
     y += px(56)
 
     def card_block(painter, fill, outline, top_pad=14):
@@ -159,10 +158,10 @@ def preview(scale, path):
         m = Pass(None, scale, inner_w)
         painter(m)
         height = m.y + top_pad
-        d.rounded_rectangle([px(12), y, px(W_DP) - px(12), y + height], radius=px(18), fill=fill, outline=outline)
-        p = Pass(d, scale, inner_w)
-        p.y = y + top_pad
-        painter(p)
+        if d:
+            d.rounded_rectangle([px(12), y, px(W_DP) - px(12), y + height], radius=px(18), fill=fill, outline=outline)
+            p = Pass(d, scale, inner_w, y + top_pad)
+            painter(p)
         y += height + px(10)
 
     def perm(p):
@@ -181,39 +180,72 @@ def preview(scale, path):
 
     card_block(perm, "#3a1114", RED)
     f = font(13, True, scale)
-    d.text((px(W_DP) - px(12), y), "المساحة", font=f, fill=DIM, direction="rtl", anchor="ra")
+    if d:
+        d.text((px(W_DP) - px(12), y), "المساحة", font=f, fill=DIM, direction="rtl", anchor="ra")
     y += f.size * 1.7
     card_block(storage, CARD, "#22414f")
 
     y += px(6)
-    d.text((px(W_DP) - px(12), y), "الأقسام", font=f, fill=DIM, direction="rtl", anchor="ra")
+    if d:
+        d.text((px(W_DP) - px(12), y), "الأقسام", font=f, fill=DIM, direction="rtl", anchor="ra")
     y += f.size * 1.7
     tw = px(tile_inner)
     gap = px(4)
+    last_bottom = y
     for i, (label, color) in enumerate(TILE_COLORS.items()):
         col, row = i % 3, i // 3
         x1 = px(W_DP) - px(12) - (col + 1) * tw - col * gap * 2
         y1 = y + row * (tw + gap * 2)
-        d.rounded_rectangle([x1, y1, x1 + tw, y1 + tw], radius=px(20), fill=color)
-        d.text((x1 + tw / 2, y1 + tw * 0.72), label, font=font(13, True, scale), fill="#FFFFFF", direction="rtl", anchor="mm")
-        d.ellipse([x1 + tw / 2 - px(9), y1 + tw * 0.34 - px(9), x1 + tw / 2 + px(9), y1 + tw * 0.34 + px(9)], fill="#ffffff30")
-    content_end = (y + 3 * tw + 4 * gap) / DENSITY
+        if d:
+            d.rounded_rectangle([x1, y1, x1 + tw, y1 + tw], radius=px(20), fill=color)
+            d.text((x1 + tw / 2, y1 + tw * 0.72), label, font=font(13, True, scale), fill="#FFFFFF", direction="rtl", anchor="mm")
+            # icon placeholder: the real app draws its own vector icon here
+            d.rounded_rectangle([x1 + tw / 2 - px(10), y1 + tw * 0.34 - px(10), x1 + tw / 2 + px(10), y1 + tw * 0.34 + px(10)],
+                                radius=px(5), outline="#ffffff66", width=int(px(1.6)))
+        last_bottom = y1 + tw
+    return last_bottom, last_bottom
 
-    fh = px(24) + font(15, False, scale).size
-    yb = px(H_DP) - fh - px(20)
+def preview(scale, path):
+    bar_h = px(24) + font(15, True, scale).size + px(20)   # bar content + its vertical padding
+    bar_top = px(H_DP) - bar_h
+    last_bottom, _ = content(None, scale)
+    reserved = bar_h + px(20)                              # the padding the app reserves
+    content_h = last_bottom + reserved
+    layer = Image.new("RGBA", (int(px(W_DP)), int(max(content_h, bar_top))), (0, 0, 0, 0))
+    content(ImageDraw.Draw(layer), scale)
+    # Show the state where the last row has just cleared the bar: no scroll when everything fits.
+    scroll = max(0, last_bottom - bar_top + px(20))
+
+    img = Image.new("RGB", (int(px(W_DP)), int(px(H_DP))), BG_TOP)
+    d = ImageDraw.Draw(img)
+    for y in range(int(px(H_DP))):
+        t = y / px(H_DP)
+        c = tuple(int(int(BG_TOP[i:i+2], 16) * (1 - t) + int(BG_BOTTOM[i:i+2], 16) * t) for i in (1, 3, 5))
+        d.line([(0, y), (px(W_DP), y)], fill=c)
+    visible = layer.crop((0, int(scroll), int(px(W_DP)), int(scroll + bar_top)))
+    img.paste(visible, (0, 0), visible)
+
+    fh = bar_h - px(20)
     fb = font(15, True, scale)
     bw = fb.getlength("دوّر") + px(36)
-    d.rounded_rectangle([px(W_DP) - px(12) - bw, yb, px(W_DP) - px(12), yb + fh], radius=px(14), fill=ACCENT)
-    d.text((px(W_DP) - px(12) - bw / 2, yb + fh / 2), "دوّر", font=fb, fill="#04222b", direction="rtl", anchor="mm")
+    d.rounded_rectangle([px(W_DP) - px(12) - bw, bar_top + px(10), px(W_DP) - px(12), bar_top + px(10) + fh], radius=px(14), fill=ACCENT)
+    d.text((px(W_DP) - px(12) - bw / 2, bar_top + px(10) + fh / 2), "دوّر", font=fb, fill="#04222b", direction="rtl", anchor="mm")
     field_right = px(W_DP) - px(12) - bw - px(8)
-    d.rounded_rectangle([px(12), yb, field_right, yb + fh], radius=px(16), fill=CARD, outline="#22414f")
-    d.text((field_right - px(12), yb + fh / 2), "ابحث عن ملف أو فولدر", font=font(15, False, scale), fill=DIM, direction="rtl", anchor="rm")
+    d.rounded_rectangle([px(12), bar_top + px(10), field_right, bar_top + px(10) + fh], radius=px(16), fill=CARD, outline="#22414f")
+    d.text((field_right - px(12), bar_top + px(10) + fh / 2), "ابحث عن ملف أو فولدر", font=font(15, False, scale), fill=DIM, direction="rtl", anchor="rm")
     img.save(path)
-    return path, content_end, yb / DENSITY
 
+    last_row_in_view = last_bottom - scroll
+    clear = last_row_in_view <= bar_top
+    print(f"preview x{scale}: content {content_h/DENSITY:.0f}dp, bar top {bar_top/DENSITY:.0f}dp, "
+          f"scrolled {scroll/DENSITY:.0f}dp, last tile row ends at {last_row_in_view/DENSITY:.0f}dp -> "
+          f"{'clear of the bar' if clear else 'STILL UNDER THE BAR'}")
+    return path, clear
+
+ok = True
 for sc in (1.0, 1.5):
-    out, content_bottom, bar_top = preview(sc, f"{ROOT}/build/preview-home-{sc}x.png")
-    print(f"\npreview x{sc}: content ends at {content_bottom:.0f}dp, search bar starts at {bar_top:.0f}dp")
-    if content_bottom > bar_top:
-        print("  note: content is taller than the screen, so the home screen scrolls (by design)")
+    _, clear = preview(sc, os.path.join(ROOT, "build", f"preview-home-{sc}x.png"))
+    ok = ok and clear
+if not ok:
+    problems.append("the last tile row sits under the bottom bar")
 sys.exit(1 if problems else 0)
