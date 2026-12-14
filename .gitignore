@@ -7,3 +7,7 @@ build/
 local.properties
 *.apk
 fm-release.p12
+
+# signing material never lives in the repo
+keys/
+*.pem
