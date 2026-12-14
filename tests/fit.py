@@ -212,7 +212,7 @@ def preview(scale, path):
     return path, content_end, yb / DENSITY
 
 for sc in (1.0, 1.5):
-    out, content_bottom, bar_top = preview(sc, f"/tmp/mf2/build/preview-home-{sc}x.png")
+    out, content_bottom, bar_top = preview(sc, f"{ROOT}/build/preview-home-{sc}x.png")
     print(f"\npreview x{sc}: content ends at {content_bottom:.0f}dp, search bar starts at {bar_top:.0f}dp")
     if content_bottom > bar_top:
         print("  note: content is taller than the screen, so the home screen scrolls (by design)")
