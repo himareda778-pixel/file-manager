@@ -48,7 +48,7 @@ public final class BrowseActivity extends BaseActivity implements EntryAdapter.H
     private final Handler ui = new Handler(Looper.getMainLooper());
     private boolean showHidden;
 
-    @Override protected String screenTitle() { return "الفولدرات"; }
+    @Override protected String screenTitle() { return "المجلدات"; }
     @Override protected boolean wantsBack() { return true; }
 
     @Override protected void onCreate(Bundle b) {
@@ -72,7 +72,7 @@ public final class BrowseActivity extends BaseActivity implements EntryAdapter.H
             @Override public void onClick(View v) { chooseSort(); }
         }));
         actions.addView(Ui.hgap(this, 6));
-        actions.addView(Ui.chip(this, "فولدر جديد", false, new View.OnClickListener() {
+        actions.addView(Ui.chip(this, "مجلد جديد", false, new View.OnClickListener() {
             @Override public void onClick(View v) { newFolder(); }
         }));
         actions.addView(Ui.hgap(this, 6));
@@ -133,10 +133,10 @@ public final class BrowseActivity extends BaseActivity implements EntryAdapter.H
     }
 
     private void newFolder() {
-        Sheet.input(this, "فولدر جديد", "اسم الفولدر", "", new Sheet.OnText() {
+        Sheet.input(this, "مجلد جديد", "اسم المجلد", "", new Sheet.OnText() {
             @Override public void onText(String value) {
                 String safe = PathGuard.safeName(value);
-                if (safe == null) { Ui.toast(BrowseActivity.this, "الاسم مش صالح"); return; }
+                if (safe == null) { Ui.toast(BrowseActivity.this, "الاسم غير صالح"); return; }
                 File target = new File(dir, safe);
                 boolean ok;
                 try {
@@ -146,7 +146,7 @@ public final class BrowseActivity extends BaseActivity implements EntryAdapter.H
                     ok = false;
                 }
                 if (!ok) {
-                    Ui.toast(BrowseActivity.this, target.exists() ? "فيه فولدر بنفس الاسم" : "مش قادر أعمل الفولدر");
+                    Ui.toast(BrowseActivity.this, target.exists() ? "يوجد مجلد بالاسم نفسه" : "تعذّر إنشاء المجلد");
                     return;
                 }
                 reload();
@@ -156,7 +156,7 @@ public final class BrowseActivity extends BaseActivity implements EntryAdapter.H
 
     private void toggleSelectMode() {
         if (selected.isEmpty()) {
-            Ui.toast(this, "دوس مطول على أي عنصر عشان تختار");
+            Ui.toast(this, "اضغط مطولًا على أي عنصر للتحديد");
             return;
         }
         selected.clear();
@@ -167,7 +167,7 @@ public final class BrowseActivity extends BaseActivity implements EntryAdapter.H
     private void reload() {
         final String target = dir;
         setTitleText(titleFor(target));
-        statusLine.setText("بيقرا…");
+        statusLine.setText("جارٍ القراءة…");
         io.execute(new Runnable() {
             @Override public void run() {
                 final Fs.Listing l = Fs.list(BrowseActivity.this, target, showHidden);
@@ -182,7 +182,7 @@ public final class BrowseActivity extends BaseActivity implements EntryAdapter.H
     }
 
     private String titleFor(String path) {
-        if (path == null) return "الفولدرات";
+        if (path == null) return "المجلدات";
         Volumes.V v = Volumes.byPath(this, path);
         if (v != null && path.equals(v.path)) return v.title();
         String name = new File(path).getName();
@@ -197,14 +197,14 @@ public final class BrowseActivity extends BaseActivity implements EntryAdapter.H
         if (!listing.accessible) {
             LinearLayout c = Ui.card(this);
             c.setBackground(Ui.round(this, Themes.soft(Ui.RED), 18f, Ui.RED, 1f));
-            c.addView(Ui.text(this, "الفولدر مش متاح", 15f, Ui.RED, true));
-            c.addView(Ui.note(this, listing.reason == null ? "مش معروف السبب" : listing.reason));
+            c.addView(Ui.text(this, "هذا المجلد غير متاح", 15f, Ui.RED, true));
+            c.addView(Ui.note(this, listing.reason == null ? "السبب غير معروف" : listing.reason));
             c.addView(Ui.gap(this, 8));
             c.addView(Ui.button(this, "افتح إعدادات الصلاحية", false, new View.OnClickListener() {
                 @Override public void onClick(View v) { startActivity(Access.allFilesIntent(BrowseActivity.this)); }
             }));
             host.addView(c);
-            statusLine.setText("الحالة: مش متاح · " + Fs.displayPath(dir));
+            statusLine.setText("الحالة: غير متاح · " + Fs.displayPath(dir));
             return;
         }
         adapter = new EntryAdapter(this, this, viewMode);
@@ -244,13 +244,13 @@ public final class BrowseActivity extends BaseActivity implements EntryAdapter.H
 
         if (listing.entries.isEmpty()) {
             LinearLayout c = Ui.card(this);
-            c.addView(Ui.text(this, "الفولدر فاضي", 14f, Themes.p.text, true));
+            c.addView(Ui.text(this, "المجلد فارغ", 14f, Themes.p.text, true));
             c.addView(Ui.note(this, listing.hidden > 0
-                    ? "فيه " + ArabicNum.digits(Integer.toString(listing.hidden)) + " عنصر مخفي مش ظاهر"
-                    : "مفيش أي عنصر جوه الفولدر ده، وهو متاح للقراءة."));
+                    ? "فيه " + ArabicNum.digits(Integer.toString(listing.hidden)) + " عنصر مخفي غير ظاهر"
+                    : "لا توجد عناصر داخل هذا المجلد، وهو متاح للقراءة."));
             host.addView(c);
         }
-        String status = "الحالة: متاح · " + ArabicNum.digits(Integer.toString(listing.entries.size())) + " عنصر";
+        String status = "الحالة: متاحة · " + ArabicNum.digits(Integer.toString(listing.entries.size())) + " عنصر";
         if (listing.hidden > 0) status += " · مخفي " + ArabicNum.digits(Integer.toString(listing.hidden));
         statusLine.setText(status + " · " + Fs.displayPath(dir));
         renderSelectionBar();
@@ -264,7 +264,7 @@ public final class BrowseActivity extends BaseActivity implements EntryAdapter.H
             return;
         }
         if (!OpenWith.open(this, it.path())) {
-            Ui.toast(this, "مفيش تطبيق يفتح النوع ده");
+            Ui.toast(this, "لا يوجد تطبيق يفتح هذا النوع");
         }
     }
 
@@ -277,7 +277,7 @@ public final class BrowseActivity extends BaseActivity implements EntryAdapter.H
     private void renderSelectionBar() {
         bottom.removeAllViews();
         if (selected.isEmpty()) { selectChip.setText("تحديد"); return; }
-        selectChip.setText("محدد " + ArabicNum.digits(Integer.toString(selected.size())));
+        selectChip.setText("المحدد: " + ArabicNum.digits(Integer.toString(selected.size())));
         LinearLayout bar = Ui.row(this);
         bar.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 10));
         bar.setBackground(Ui.round(this, Themes.p.card, 18f, Themes.line, 1f));
@@ -285,7 +285,7 @@ public final class BrowseActivity extends BaseActivity implements EntryAdapter.H
         bar.addView(action("نقل", new Runnable() { @Override public void run() { copyMove(true); } }));
         bar.addView(action("حذف", new Runnable() { @Override public void run() { deleteSelected(); } }));
         bar.addView(action("مشاركة", new Runnable() { @Override public void run() { shareSelected(); } }));
-        bar.addView(action("نجمة", new Runnable() { @Override public void run() { starSelected(); } }));
+        bar.addView(action("تمييز", new Runnable() { @Override public void run() { starSelected(); } }));
         bar.addView(action("إلغاء", new Runnable() {
             @Override public void run() { selected.clear(); renderSelectionBar(); render(); }
         }));
@@ -315,8 +315,8 @@ public final class BrowseActivity extends BaseActivity implements EntryAdapter.H
 
     private void deleteSelected() {
         final List<String> paths = new ArrayList<>(selected);
-        Sheet.confirm(this, "حذف", "هيتنقل " + ArabicNum.digits(Integer.toString(paths.size()))
-                + " عنصر للمهملات، وتقدر ترجّعه من هناك.", "انقل للمهملات", new Runnable() {
+        Sheet.confirm(this, "حذف", "سيُنقل " + ArabicNum.digits(Integer.toString(paths.size()))
+                + " عنصر إلى سلة المهملات، ويمكنك استعادته من هناك.", "انقل للمهملات", new Runnable() {
             @Override public void run() {
                 int failed = 0;
                 String firstProblem = null;
@@ -326,7 +326,7 @@ public final class BrowseActivity extends BaseActivity implements EntryAdapter.H
                 }
                 selected.clear();
                 if (failed > 0) Ui.toast(BrowseActivity.this, "فشل " + ArabicNum.digits(Integer.toString(failed)) + ": " + firstProblem);
-                else Ui.toast(BrowseActivity.this, "اتنقل للمهملات");
+                else Ui.toast(BrowseActivity.this, "تم النقل إلى سلة المهملات");
                 reload();
             }
         });
@@ -334,12 +334,12 @@ public final class BrowseActivity extends BaseActivity implements EntryAdapter.H
 
     private void shareSelected() {
         List<String> paths = new ArrayList<>(selected);
-        if (!OpenWith.share(this, paths)) Ui.toast(this, "مفيش تطبيق للمشاركة");
+        if (!OpenWith.share(this, paths)) Ui.toast(this, "لا يوجد تطبيق للمشاركة");
     }
 
     private void starSelected() {
         for (String p : selected) Prefs.toggleFavourite(this, p);
-        Ui.toast(this, "اتحدّثت المفضلة");
+        Ui.toast(this, "تم تحديث المفضلة");
         selected.clear();
         render();
     }
@@ -353,7 +353,7 @@ public final class BrowseActivity extends BaseActivity implements EntryAdapter.H
         selected.clear();
         renderSelectionBar();
         final boolean move = req == REQ_MOVE;
-        TransferDialog d = TransferDialog.show(this, move ? "بنقل…" : "بنقل نسخة…", new Runnable() {
+        TransferDialog d = TransferDialog.show(this, move ? "جارٍ النقل…" : "جارٍ النسخ…", new Runnable() {
             @Override public void run() { reload(); }
         });
         Transfer.Cancel c = Transfer.start(this, paths, target, move, d);

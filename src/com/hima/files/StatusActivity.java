@@ -70,7 +70,7 @@ public final class StatusActivity extends BaseActivity {
 
         col.addView(Ui.section(this, "آخر خطأ"));
         String last = AppLog.lastError(this);
-        col.addView(Ui.note(this, last == null ? "مفيش أخطاء مسجلة" : last));
+        col.addView(Ui.note(this, last == null ? "لا توجد أخطاء مسجلة" : last));
 
         col.addView(Ui.section(this, "النظام"));
         col.addView(Ui.note(this, Access.androidVersion() + " · " + Access.device()));
@@ -129,7 +129,7 @@ public final class StatusActivity extends BaseActivity {
      */
     private void runSelfTest() {
         testResults.removeAllViews();
-        testResults.addView(Ui.note(this, "بيشتغل…"));
+        testResults.addView(Ui.note(this, "جارٍ التنفيذ…"));
         final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
         final java.util.concurrent.ExecutorService io = java.util.concurrent.Executors.newSingleThreadExecutor();
         io.execute(new Runnable() {
@@ -148,17 +148,17 @@ public final class StatusActivity extends BaseActivity {
     private List<String[]> collectChecks() {
         List<String[]> rows = new ArrayList<>();
         rows.add(check("صلاحية كل الملفات", Access.allFiles(this),
-                Access.allFiles(this) ? "ممنوحة" : "مرفوضة — الفولدرات هتظهر «مش متاح»"));
+                Access.allFiles(this) ? "ممنوحة" : "مرفوضة — ستظهر المجلدات بحالة «غير متاح»"));
         Volumes.V primary = Volumes.primary(this);
         rows.add(check("قراءة مساحة الهاتف", primary != null && primary.measurable,
                 primary != null && primary.measurable
                         ? ArabicNum.capacity(primary.advertisedBytes()) + " / مستخدم " + ArabicNum.capacity(primary.usedBytes())
                         : "StatFs رجّع صفر"));
         Volumes.V card = Volumes.card(this);
-        rows.add(check("بطاقة الذاكرة", true, card == null ? "مفيش بطاقة متوصلة (مش خطأ)" : card.path));
+        rows.add(check("بطاقة الذاكرة", true, card == null ? "لا توجد بطاقة متصلة (ليس خطأ)" : card.path));
         rows.add(check("الكتابة في المهملات", trashWritable(), "اختبار كتابة وحذف ملف مؤقت"));
         rows.add(check("حفظ الإعدادات", prefsRoundTrip(), "كتابة وقراءة قيمة تجريبية"));
-        rows.add(check("الثيم مطبّق", Themes.p != null && Themes.p.accent != 0, Themes.p == null ? "مفيش ثيم" : Themes.p.nameAr));
+        rows.add(check("الثيم مطبّق", Themes.p != null && Themes.p.accent != 0, Themes.p == null ? "لا يوجد ثيم" : Themes.p.nameAr));
         float base = 15f;
         float plain = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, base,
                 getResources().getDisplayMetrics());
@@ -169,9 +169,9 @@ public final class StatusActivity extends BaseActivity {
         rows.add(check("قراءة مكتبة الصور", media.error == null,
                 media.error == null ? ArabicNum.digits(Integer.toString(media.items.size())) + " صورة" : media.error));
         boolean provider = getPackageManager().resolveContentProvider(MfProvider.AUTHORITY, 0) != null;
-        rows.add(check("مزوّد الملفات مسجّل", provider, provider ? "content://" + MfProvider.AUTHORITY : "مش موجود"));
+        rows.add(check("مزوّد الملفات مسجّل", provider, provider ? "content://" + MfProvider.AUTHORITY : "غير موجود"));
         boolean player = resolvePlayer();
-        rows.add(check("مشغل الفيديو مسجّل", player, player ? "PlayerActivity" : "مفيش intent filter"));
+        rows.add(check("مشغل الفيديو مسجّل", player, player ? "PlayerActivity" : "لا يوجد intent filter"));
         return rows;
     }
 

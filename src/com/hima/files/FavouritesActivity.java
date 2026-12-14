@@ -63,7 +63,7 @@ public final class FavouritesActivity extends BaseActivity implements EntryAdapt
     @Override public void onLongClick(Item it, int position) {
         Prefs.toggleFavourite(this, it.path());
         load();
-        Ui.toast(this, "اتشالت من المفضلة");
+        Ui.toast(this, "أُزيل من المفضلة");
     }
     @Override public boolean isSelected(String path) { return false; }
 }

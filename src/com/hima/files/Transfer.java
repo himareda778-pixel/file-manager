@@ -77,7 +77,7 @@ public final class Transfer {
                     File target = new File(targetDir);
                     if (!target.exists() && !target.mkdirs()) {
                         report.failed++;
-                        report.problems.add("مش قادر أعمل الفولدر الهدف");
+                        report.problems.add("تعذّر إنشاء المجلد الهدف");
                         finish(ui, listener, report);
                         return;
                     }
@@ -110,7 +110,7 @@ public final class Transfer {
                             report.bytes += j.size;
                             if (move) {
                                 boolean deleted = j.src.delete();
-                                if (!deleted) report.problems.add("اتنسخ بس مش اتحذف: " + j.src.getName());
+                                if (!deleted) report.problems.add("تم النسخ لكن لم يُحذف: " + j.src.getName());
                             }
                         } else {
                             report.failed++;
@@ -155,12 +155,12 @@ public final class Transfer {
             File dir = new File(target, name);
             if (!dir.exists() && !dir.mkdirs()) {
                 report.failed++;
-                report.problems.add("مش قادر أعمل فولدر: " + name);
+                report.problems.add("تعذّر إنشاء مجلد: " + name);
                 return;
             }
             File[] kids = src.listFiles();
             if (kids == null) {
-                report.problems.add("فولدر مش مقروء: " + src.getName());
+                report.problems.add("مجلد غير مقروء: " + src.getName());
                 return;
             }
             Set<String> inner = new HashSet<>();
@@ -172,7 +172,7 @@ public final class Transfer {
             existing.add(name.toLowerCase(Locale.ROOT));
             jobs.add(new Job(src, new File(target, name), src.length()));
         } else {
-            report.problems.add("مش موجود: " + src.getName());
+            report.problems.add("غير موجود: " + src.getName());
         }
     }
 
@@ -219,12 +219,12 @@ public final class Transfer {
             long b = j.dst.length();
             if (a != b) {
                 report.verifyFailed++;
-                report.problems.add("الحجم مش مطابق بعد النسخ: " + j.src.getName());
+                report.problems.add("الحجم غير مطابق بعد النسخ: " + j.src.getName());
                 return false;
             }
             boolean same = j.size <= 32L * 1024 * 1024 ? sameHash(j.src, j.dst) : sameEdges(j.src, j.dst);
             if (same) report.verified++;
-            else { report.verifyFailed++; report.problems.add("المحتوى مش مطابق: " + j.src.getName()); return false; }
+            else { report.verifyFailed++; report.problems.add("المحتوى غير مطابق: " + j.src.getName()); return false; }
             return true;
         } catch (Throwable e) {
             AppLog.fail(ctx, "verify " + j.src.getName(), e);

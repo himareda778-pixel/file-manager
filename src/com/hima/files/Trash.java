@@ -109,7 +109,7 @@ public final class Trash {
     /** Move one path (file or folder) into the trash. Returns null on success, else the reason. */
     public static String moveToTrash(Context c, String path) {
         File src = new File(path);
-        if (!src.exists()) return "مش موجود";
+        if (!src.exists()) return "غير موجود";
         File dir = trashDir(c, path);
         String id = UUID.randomUUID().toString().substring(0, 8);
         File dst = new File(dir, id + "-" + src.getName());
@@ -128,7 +128,7 @@ public final class Trash {
                 moved = true;
             } catch (Throwable t) {
                 AppLog.fail(c, "Trash copy fallback", t);
-                return "مش قادر أنقل الملف للمهملات: " + t.getClass().getSimpleName();
+                return "تعذّر نقل الملف إلى سلة المهملات: " + t.getClass().getSimpleName();
             }
         }
         List<Item> items = list(c);
@@ -138,7 +138,7 @@ public final class Trash {
         it.trashPath = dst.getAbsolutePath();
         it.name = src.getName();
         // A folder's total size is not computed here: walking a big tree on the UI thread is exactly
-        // the kind of stall this rebuild removes. The trash row says "فولدر" instead of a number.
+        // the kind of stall this rebuild removes. The trash row says "مجلد" instead of a number.
         it.dir = src.isDirectory();
         it.size = it.dir ? 0 : src.length();
         it.deletedAt = System.currentTimeMillis();
@@ -166,7 +166,7 @@ public final class Trash {
                 ok = true;
             } catch (Throwable t) {
                 AppLog.fail(c, "Trash restore copy", t);
-                return "مش قادر أرجّع الملف: " + t.getClass().getSimpleName();
+                return "تعذّر استعادة الملف: " + t.getClass().getSimpleName();
             }
         }
         List<Item> items = list(c);

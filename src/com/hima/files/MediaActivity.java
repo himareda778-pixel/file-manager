@@ -82,15 +82,15 @@ public final class MediaActivity extends BaseActivity implements EntryAdapter.Ho
     }
 
     private void load() {
-        statusLine.setText("بيقرا من مكتبة أندرويد…");
+        statusLine.setText("جارٍ القراءة من مكتبة أندرويد…");
         final Volumes.V card = Volumes.card(this);
         if ("card".equals(filter) && card == null) {
             host.removeAllViews();
             LinearLayout c = Ui.card(this);
-            c.addView(Ui.text(this, "مفيش بطاقة ذاكرة", 14f, Themes.p.text, true));
-            c.addView(Ui.note(this, "أندرويد مش شايف بطاقة ذاكرة متوصلة دلوقتي."));
+            c.addView(Ui.text(this, "لا توجد بطاقة ذاكرة", 14f, Themes.p.text, true));
+            c.addView(Ui.note(this, "لا يرى أندرويد بطاقة ذاكرة متصلة الآن."));
             host.addView(c);
-            statusLine.setText("الحالة: مفيش بطاقة");
+            statusLine.setText("الحالة: لا توجد بطاقة");
             return;
         }
         io.execute(new Runnable() {
@@ -111,10 +111,10 @@ public final class MediaActivity extends BaseActivity implements EntryAdapter.Ho
         if (result == null) return;
         if (result.error != null) {
             LinearLayout c = Ui.card(this);
-            c.addView(Ui.text(this, "المكتبة مش متاحة", 14f, Ui.RED, true));
+            c.addView(Ui.text(this, "المكتبة غير متاحة", 14f, Ui.RED, true));
             c.addView(Ui.note(this, result.error));
             host.addView(c);
-            statusLine.setText("الحالة: مش متاحة");
+            statusLine.setText("الحالة: غير متاحة");
             return;
         }
         Volumes.V primary = Volumes.primary(this);
@@ -153,17 +153,17 @@ public final class MediaActivity extends BaseActivity implements EntryAdapter.Ho
         }
         if (items.isEmpty()) {
             LinearLayout c = Ui.card(this);
-            c.addView(Ui.text(this, "مفيش عناصر هنا", 14f, Themes.p.text, true));
-            c.addView(Ui.note(this, "المكتبة متاحة، بس مفيش عناصر من النوع ده على الفلتر الحالي."));
+            c.addView(Ui.text(this, "لا توجد عناصر هنا", 14f, Themes.p.text, true));
+            c.addView(Ui.note(this, "المكتبة متاحة، لكن لا توجد عناصر من هذا النوع في التصفية الحالية."));
             host.addView(c);
         }
-        String status = "الحالة: متاح · " + ArabicNum.digits(Integer.toString(items.size())) + " عنصر";
-        if (result.truncated) status += " · المكتبة أكبر من كده، بنعرض أول " + ArabicNum.digits(Integer.toString(MediaIndex.CAP));
+        String status = "الحالة: متاحة · " + ArabicNum.digits(Integer.toString(items.size())) + " عنصر";
+        if (result.truncated) status += " · المكتبة أكبر من ذلك، ويُعرض أول " + ArabicNum.digits(Integer.toString(MediaIndex.CAP));
         statusLine.setText(status + " · المصدر: مكتبة أندرويد (MediaStore)");
     }
 
     private void open(Item it) {
-        if (!OpenWith.open(this, it.path())) Ui.toast(this, "مفيش تطبيق يفتح النوع ده");
+        if (!OpenWith.open(this, it.path())) Ui.toast(this, "لا يوجد تطبيق يفتح هذا النوع");
     }
 
     @Override protected void onDestroy() {

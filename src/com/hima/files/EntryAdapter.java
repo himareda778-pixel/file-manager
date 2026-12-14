@@ -96,7 +96,7 @@ public final class EntryAdapter extends BaseAdapter {
         name.setSingleLine(true);
         name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         texts.addView(name);
-        String sub = it.dir() ? "فولدر" : ArabicNum.size(it.size());
+        String sub = it.dir() ? "مجلد" : ArabicNum.size(it.size());
         TextView subTv = Ui.text(ctx, sub + "  ·  " + dateFmt.format(new Date(it.date() > 0 ? it.date() : System.currentTimeMillis())),
                 11.5f, Themes.p.dim, false);
         subTv.setSingleLine(true);
@@ -106,7 +106,7 @@ public final class EntryAdapter extends BaseAdapter {
 
         if (favourites.contains(it.path())) row.addView(Ui.icon(ctx, R.drawable.ic_star, 16, Themes.p.accent));
         if (!it.dir() && !it.readable()) {
-            TextView warn = Ui.text(ctx, "مش مقروء", 11f, Ui.RED, true);
+            TextView warn = Ui.text(ctx, "غير مقروء", 11f, Ui.RED, true);
             warn.setPadding(Ui.dp(ctx, 6), 0, Ui.dp(ctx, 6), 0);
             row.addView(warn);
         }

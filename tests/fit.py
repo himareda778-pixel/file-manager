@@ -7,7 +7,7 @@ numbers and the theme palette to (a) measure every user-visible label against th
 gets at each text-size setting, and (b) draw a preview image so the geometry can be looked at.
 Arabic shaping and right-to-left order come from Raqm, the same shaping engine family Android uses.
 """
-import os, sys
+import os, re, sys
 from PIL import Image, ImageDraw, ImageFont, features
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,10 +17,12 @@ DENSITY = 3.0           # 1080 px wide screen
 W_DP, H_DP = 360, 800
 SCALES = [1.0, 1.18, 1.35, 1.5]
 
-# sea (dark) theme from Themes.java
-BG_TOP, BG_BOTTOM = "#031722", "#1AA6A9"
-CARD, ACCENT, ACCENT2 = "#0B2C3A", "#2BD4D0", "#9DF5E4"
-TEXT, DIM = "#EAFBFA", "#9ED6D6"
+# sea (dark) theme from Themes.java; render_theme() can swap in any other family
+PALETTE = {"bgTop": "#031722", "bgBottom": "#1AA6A9", "card": "#0B2C3A",
+           "accent": "#2BD4D0", "accent2": "#9DF5E4", "text": "#EAFBFA", "dim": "#9ED6D6"}
+BG_TOP, BG_BOTTOM = PALETTE["bgTop"], PALETTE["bgBottom"]
+CARD, ACCENT, ACCENT2 = PALETTE["card"], PALETTE["accent"], PALETTE["accent2"]
+TEXT, DIM = PALETTE["text"], PALETTE["dim"]
 RED = "#DC2626"
 TILE_COLORS = {"الصور": "#7C3AED", "الفيديو": "#DC2626", "الصوتيات": "#0E7A6D",
                "المستندات": "#2563EB", "التنزيلات": "#B45309", "التطبيقات": "#0F766E",
@@ -63,7 +65,7 @@ for s in SCALES:
 # full-width buttons
 btn_avail = W_DP - 24 - 28
 for s in SCALES:
-    for label in ("افتح إعدادات الصلاحية", "افتح الفولدرات", "تحديث الأرقام", "احتفظ بالأول واحذف الباقي"):
+    for label in ("افتح إعدادات الصلاحية", "افتح المجلدات", "تحديث الأرقام", "احتفظ بالأول واحذف الباقي"):
         check("button", label, 15, True, s, btn_avail)
 
 # toolbar title
@@ -150,7 +152,8 @@ def content(d, scale, top=0):
     y = top + px(8)
     if d:
         d.rounded_rectangle([px(W_DP) - px(10) - px(40), y, px(W_DP) - px(10), y + px(40)], radius=px(12), fill="#1b3a47")
-        d.text((px(W_DP) - px(10) - px(48), y + px(20)), "ملفاتي", font=font(18, True, scale), fill=TEXT, direction="rtl", anchor="rm")
+        d.text((px(W_DP) - px(10) - px(48), y + px(12)), "ملفاتي", font=font(18, True, scale), fill=TEXT, direction="rtl", anchor="rm")
+        d.text((px(W_DP) - px(10) - px(48), y + px(34)), "Ibrahim Reda", font=font(11.5, False, scale), fill=DIM, direction="rtl", anchor="rm")
     y += px(56)
 
     def card_block(painter, fill, outline, top_pad=14):
@@ -165,8 +168,8 @@ def content(d, scale, top=0):
         y += height + px(10)
 
     def perm(p):
-        p.title(left="محتاج صلاحية «كل الملفات»", color="#FF6B6B")
-        p.note("من غير الصلاحية دي التطبيق مش هيقدر يقرا فولدراتك. الحالة: مرفوض")
+        p.title(left="تحتاج إلى صلاحية «كل الملفات»", color="#FF6B6B")
+        p.note("بدون هذه الصلاحية لا يستطيع التطبيق قراءة مجلداتك. الحالة: مرفوض")
         p.y += px(4)
         p.button("افتح إعدادات الصلاحية")
 
@@ -174,9 +177,9 @@ def content(d, scale, top=0):
         p.title(left="ذاكرة الهاتف", right="١٢٨ جيجا")
         p.progress()
         p.row("المستخدم ٦٩ جيجا", "الفاضي ٥٩ جيجا")
-        p.note("المصدر: StatFs بتاع أندرويد — السعة المعلنة ١٢٨ جيجا والمستخدم = المعلنة − الفاضي، زي شاشة النظام.")
+        p.note("المصدر: StatFs في أندرويد — السعة المعلنة ١٢٨ جيجا والمستخدم = المعلنة − الفاضي، كما في شاشة النظام.")
         p.y += px(4)
-        p.button("افتح الفولدرات", primary=False)
+        p.button("افتح المجلدات", primary=False)
 
     card_block(perm, "#3a1114", RED)
     f = font(13, True, scale)
@@ -227,12 +230,12 @@ def preview(scale, path):
 
     fh = bar_h - px(20)
     fb = font(15, True, scale)
-    bw = fb.getlength("دوّر") + px(36)
+    bw = fb.getlength("بحث") + px(36)
     d.rounded_rectangle([px(W_DP) - px(12) - bw, bar_top + px(10), px(W_DP) - px(12), bar_top + px(10) + fh], radius=px(14), fill=ACCENT)
-    d.text((px(W_DP) - px(12) - bw / 2, bar_top + px(10) + fh / 2), "دوّر", font=fb, fill="#04222b", direction="rtl", anchor="mm")
+    d.text((px(W_DP) - px(12) - bw / 2, bar_top + px(10) + fh / 2), "بحث", font=fb, fill="#04222b", direction="rtl", anchor="mm")
     field_right = px(W_DP) - px(12) - bw - px(8)
     d.rounded_rectangle([px(12), bar_top + px(10), field_right, bar_top + px(10) + fh], radius=px(16), fill=CARD, outline="#22414f")
-    d.text((field_right - px(12), bar_top + px(10) + fh / 2), "ابحث عن ملف أو فولدر", font=font(15, False, scale), fill=DIM, direction="rtl", anchor="rm")
+    d.text((field_right - px(12), bar_top + px(10) + fh / 2), "ابحث عن ملف أو مجلد", font=font(15, False, scale), fill=DIM, direction="rtl", anchor="rm")
     img.save(path)
 
     last_row_in_view = last_bottom - scroll
@@ -248,4 +251,40 @@ for sc in (1.0, 1.5):
     ok = ok and clear
 if not ok:
     problems.append("the last tile row sits under the bottom bar")
+# ---- one image per theme family ----
+def parse_themes():
+    src = open(os.path.join(ROOT, "src/com/hima/files/Themes.java"), encoding="utf-8").read()
+    out = []
+    pat = re.compile(r'new P\("(\w+)",\s*"([^"]+)",\s*"(\w+)",\s*(true|false),\s*(true|false),\s*'
+                     r'c\("(#[0-9A-Fa-f]{6})"\),\s*c\("(#[0-9A-Fa-f]{6})"\),\s*c\("(#[0-9A-Fa-f]{6})"\),\s*'
+                     r'c\("(#[0-9A-Fa-f]{6})"\),\s*c\("(#[0-9A-Fa-f]{6})"\),\s*c\("(#[0-9A-Fa-f]{6})"\),\s*'
+                     r'c\("(#[0-9A-Fa-f]{6})"\)\)')
+    for m in pat.finditer(src):
+        out.append({"id": m.group(1), "name": m.group(2), "family": m.group(3), "dark": m.group(4) == "true",
+                    "bgTop": m.group(6), "bgBottom": m.group(7), "card": m.group(8), "accent": m.group(9),
+                    "accent2": m.group(10), "text": m.group(11), "dim": m.group(12)})
+    return out
+
+if "--themes" in sys.argv:
+    import glob as _glob
+    themes = parse_themes()
+    print(f"parsed {len(themes)} theme variants")
+    outdir = os.path.join(ROOT, "build", "themes")
+    os.makedirs(outdir, exist_ok=True)
+    seen = set()
+    for t in themes:
+        if not t["dark"] or t["family"] in seen:
+            continue
+        seen.add(t["family"])
+        for k in ("bgTop", "bgBottom", "card", "accent", "accent2", "text", "dim"):
+            PALETTE[k] = t[k]
+        globals().update({"BG_TOP": t["bgTop"], "BG_BOTTOM": t["bgBottom"], "CARD": t["card"],
+                          "ACCENT": t["accent"], "ACCENT2": t["accent2"], "TEXT": t["text"], "DIM": t["dim"]})
+        path = os.path.join(outdir, f"theme-{t['family']}.png")
+        preview(1.0, path)
+        print(f"  {t['family']} ({t['name']}) -> {path}")
+    sys.exit(0)
+
 sys.exit(1 if problems else 0)
+
+

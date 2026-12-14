@@ -36,7 +36,7 @@ public final class DuplicatesActivity extends BaseActivity {
         col.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
         list = Ui.column(this);
         col.addView(list);
-        statusLine = Ui.note(this, "بيدوّر…");
+        statusLine = Ui.note(this, "جارٍ البحث…");
         col.addView(statusLine);
         scan();
         return scroller(col);
@@ -74,8 +74,8 @@ public final class DuplicatesActivity extends BaseActivity {
         list.removeAllViews();
         if (r.groups.isEmpty()) {
             LinearLayout c = Ui.card(this);
-            c.addView(Ui.text(this, "مفيش ملفات مكررة", 15f, Themes.p.text, true));
-            c.addView(Ui.note(this, "اتفحص " + ArabicNum.digits(Integer.toString(r.files)) + " ملف."));
+            c.addView(Ui.text(this, "لا توجد ملفات مكررة", 15f, Themes.p.text, true));
+            c.addView(Ui.note(this, "تم فحص " + ArabicNum.digits(Integer.toString(r.files)) + " ملف."));
             list.addView(c);
         }
         for (final List<String> group : r.groups) {
@@ -88,14 +88,14 @@ public final class DuplicatesActivity extends BaseActivity {
             c.addView(Ui.button(this, "احتفظ بالأول واحذف الباقي", false, new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     Sheet.confirm(DuplicatesActivity.this, "حذف المكرر",
-                            "هيتنقل " + ArabicNum.digits(Integer.toString(group.size() - 1)) + " ملف للمهملات.",
+                            "سيُنقل " + ArabicNum.digits(Integer.toString(group.size() - 1)) + " ملف إلى سلة المهملات.",
                             "انقل للمهملات", new Runnable() {
                                 @Override public void run() {
                                     int moved = 0;
                                     for (int i = 1; i < group.size(); i++) {
                                         if (Trash.moveToTrash(DuplicatesActivity.this, group.get(i)) == null) moved++;
                                     }
-                                    Ui.toast(DuplicatesActivity.this, "اتنقل " + ArabicNum.digits(Integer.toString(moved)));
+                                    Ui.toast(DuplicatesActivity.this, "تم نقل " + ArabicNum.digits(Integer.toString(moved)));
                                     scan();
                                 }
                             });
@@ -107,8 +107,8 @@ public final class DuplicatesActivity extends BaseActivity {
         }
         String s = "الحالة: " + ArabicNum.digits(Integer.toString(r.groups.size())) + " مجموعة · "
                 + ArabicNum.digits(Integer.toString(r.files)) + " ملف";
-        if (r.truncated) s += " · وصلنا لحد أقصى، النتيجة جزئية";
-        if (r.timedOut) s += " · خلص الوقت المسموح، النتيجة جزئية";
+        if (r.truncated) s += " · تم الوصول إلى الحد الأقصى، والنتيجة جزئية";
+        if (r.timedOut) s += " · انتهى الوقت المسموح، والنتيجة جزئية";
         statusLine.setText(s);
     }
 

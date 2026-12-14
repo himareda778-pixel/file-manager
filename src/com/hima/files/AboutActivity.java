@@ -16,6 +16,8 @@ import android.widget.TextView;
  */
 public final class AboutActivity extends BaseActivity {
 
+    public static final String RELEASE_URL = "https://github.com/himareda778-pixel/file-manager/releases/tag/v1.0.0";
+
     @Override protected String screenTitle() { return "عن التطبيق"; }
     @Override protected boolean wantsBack() { return true; }
 
@@ -34,7 +36,7 @@ public final class AboutActivity extends BaseActivity {
         col.addView(logo);
         col.addView(Ui.gap(this, 10));
         col.addView(Ui.text(this, "ملفاتي", 22f, Themes.p.text, true));
-        col.addView(Ui.note(this, "مدير ملفات بسيط بيشتغل على نظام الملفات الحقيقي بتاع الموبايل."));
+        col.addView(Ui.note(this, "مدير ملفات بسيط يعمل على نظام الملفات الحقيقي للهاتف."));
         col.addView(Ui.gap(this, 16));
         col.addView(Ui.text(this, "Ibrahim Reda", 20f, Themes.p.accent, true));
         col.addView(Ui.gap(this, 10));
@@ -47,6 +49,17 @@ public final class AboutActivity extends BaseActivity {
         social.addView(socialItem(R.drawable.ic_social_whatsapp, "WhatsApp", "https://wa.me/201010522958"));
         col.addView(social);
         col.addView(Ui.gap(this, 18));
+        LinearLayout release = Ui.card(this);
+        release.addView(Ui.text(this, "رابط الإصدار", 14f, Themes.p.text, true));
+        release.addView(Ui.note(this, RELEASE_URL));
+        release.addView(Ui.gap(this, 6));
+        release.addView(Ui.button(this, "افتح الرابط", false, new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!OpenWith.openUrl(AboutActivity.this, RELEASE_URL)) Ui.toast(AboutActivity.this, "لا يوجد تطبيق يفتح الرابط");
+            }
+        }));
+        col.addView(release);
+        col.addView(Ui.gap(this, 12));
         col.addView(Ui.note(this, "الإصدار " + versionName()));
         return scroller(col);
     }
@@ -69,7 +82,7 @@ public final class AboutActivity extends BaseActivity {
         item.addView(t);
         item.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (!OpenWith.openUrl(AboutActivity.this, url)) Ui.toast(AboutActivity.this, "مفيش تطبيق يفتح الرابط");
+                if (!OpenWith.openUrl(AboutActivity.this, url)) Ui.toast(AboutActivity.this, "لا يوجد تطبيق يفتح الرابط");
             }
         });
         item.setClickable(true);

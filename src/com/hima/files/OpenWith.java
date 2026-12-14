@@ -24,7 +24,7 @@ public final class OpenWith {
         Intent view = new Intent(Intent.ACTION_VIEW);
         view.setDataAndType(uri, mime);
         view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        Intent chooser = Intent.createChooser(view, "افتح بـ");
+        Intent chooser = Intent.createChooser(view, "افتح بواسطة");
         chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             c.startActivity(chooser);

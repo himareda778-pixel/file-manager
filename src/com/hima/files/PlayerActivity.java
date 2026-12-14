@@ -173,7 +173,7 @@ public final class PlayerActivity extends Activity implements SurfaceHolder.Call
             player.prepareAsync();
         } catch (Throwable t) {
             AppLog.fail(this, "MediaPlayer.open", t);
-            Ui.toast(this, "مش قادر أشغّل الفيديو");
+            Ui.toast(this, "تعذّر تشغيل الفيديو");
             finish();
         }
     }
@@ -210,7 +210,7 @@ public final class PlayerActivity extends Activity implements SurfaceHolder.Call
 
     @Override public boolean onError(MediaPlayer mp, int what, int extra) {
         AppLog.fail(this, "MediaPlayer error", "what=" + what + " extra=" + extra);
-        Ui.toast(this, "الفيديو مش قابل للتشغيل");
+        Ui.toast(this, "الفيديو غير قابل للتشغيل");
         return true;
     }
 

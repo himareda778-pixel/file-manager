@@ -37,7 +37,7 @@ public final class ThemesActivity extends BaseActivity {
             @Override public void onClick(View v) { dark = false; rebuild(); }
         }));
         col.addView(chips);
-        col.addView(Ui.note(this, "نفس ثيمات COLTON بالظبط، زي ما طلبت."));
+        col.addView(Ui.note(this, "ثيمات مطابقة لـCOLTON كما طلبت."));
         grid = Ui.column(this);
         col.addView(grid);
         fillGrid();

@@ -35,6 +35,9 @@ public abstract class BaseActivity extends Activity {
 
     protected abstract String screenTitle();
 
+    /** Small line under the app name; the home screen puts his name here. */
+    protected String screenSubtitle() { return null; }
+
     /** Build the screen content. Called once the chrome exists. */
     protected abstract View buildBody();
 
@@ -82,6 +85,7 @@ public abstract class BaseActivity extends Activity {
         if (content != null) body.addView(content, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         Ui.refit(root);
+        Anim.enter(this, content);
     }
 
     private void applyInsets() {
@@ -120,12 +124,20 @@ public abstract class BaseActivity extends Activity {
             row.addView(m);
             row.addView(Ui.hgap(this, 8));
         }
+        LinearLayout titles = Ui.column(this);
         titleView = Ui.text(this, screenTitle(), 18f, Themes.p.text, true);
         titleView.setSingleLine(true);
         titleView.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        titles.addView(titleView);
+        String sub = screenSubtitle();
+        if (sub != null && !sub.isEmpty()) {
+            TextView st = Ui.text(this, sub, 11.5f, Themes.p.dim, false);
+            st.setSingleLine(true);
+            titles.addView(st);
+        }
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        titleView.setLayoutParams(tlp);
-        row.addView(titleView);
+        titles.setLayoutParams(tlp);
+        row.addView(titles);
         if (showBack) {
             TextView back = Ui.text(this, "\u2190", 20f, Themes.p.text, false);
             back.setGravity(Gravity.CENTER);
@@ -162,7 +174,7 @@ public abstract class BaseActivity extends Activity {
         panel.setPadding(pad, pad, pad, pad);
         TextView head = Ui.text(this, "ملفاتي", 20f, Themes.p.text, true);
         panel.addView(head);
-        panel.addView(Ui.note(this, "اختر الشكل أو الإعدادات"));
+        panel.addView(Ui.note(this, "اختر الثيم أو الإعدادات"));
         panel.addView(Ui.gap(this, 12));
         panel.addView(drawerItem(R.drawable.ic_launcher_fg, "الثيمات", new Runnable() {
             @Override public void run() { startActivity(new Intent(BaseActivity.this, ThemesActivity.class)); }

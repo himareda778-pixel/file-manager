@@ -42,7 +42,7 @@ public final class TransferDialog extends Dialog implements Transfer.Listener {
         box.setPadding(p, p, p, p);
         box.addView(Ui.text(a, title, 16f, Themes.p.text, true));
         box.addView(Ui.gap(a, 10));
-        line1 = Ui.text(a, "بيبدأ…", 13f, Themes.p.dim, false);
+        line1 = Ui.text(a, "جارٍ البدء…", 13f, Themes.p.dim, false);
         box.addView(line1);
         box.addView(Ui.gap(a, 8));
         bar = Ui.progress(a, Themes.p.accent);
@@ -57,7 +57,7 @@ public final class TransferDialog extends Dialog implements Transfer.Listener {
             @Override public void onClick(View v) {
                 if (token != null) token.cancel();
                 cancel.setEnabled(false);
-                line3.setText("بيتم الإلغاء…");
+                line3.setText("جارٍ الإلغاء…");
             }
         });
         box.addView(cancel);
@@ -86,8 +86,8 @@ public final class TransferDialog extends Dialog implements Transfer.Listener {
         StringBuilder sb = new StringBuilder();
         sb.append("تم: ").append(ArabicNum.digits(Integer.toString(r.ok)));
         if (r.failed > 0) sb.append(" · فشل: ").append(ArabicNum.digits(Integer.toString(r.failed)));
-        if (r.cancelled) sb.append(" · اتلغى");
-        if (r.verified > 0) sb.append(" · اتأكد ").append(ArabicNum.digits(Integer.toString(r.verified)));
+        if (r.cancelled) sb.append(" · أُلغي");
+        if (r.verified > 0) sb.append(" · تم التحقق من ").append(ArabicNum.digits(Integer.toString(r.verified)));
         if (!r.problems.isEmpty()) sb.append("\n").append(r.problems.get(0));
         Ui.toast(activity, sb.toString());
         if (onDone != null) onDone.run();

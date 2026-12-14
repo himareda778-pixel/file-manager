@@ -44,7 +44,7 @@ public final class SearchActivity extends BaseActivity implements EntryAdapter.H
         LinearLayout bar = Ui.row(this);
         bar.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
         field = new EditText(this);
-        field.setHint("اسم ملف أو فولدر");
+        field.setHint("اسم ملف أو مجلد");
         field.setSingleLine(true);
         field.setTextColor(Themes.p.text);
         field.setHintTextColor(Themes.p.dim);
@@ -70,7 +70,7 @@ public final class SearchActivity extends BaseActivity implements EntryAdapter.H
             @Override public void onItemClick(AdapterView<?> parent, View v, int pos, long id) { open(adapter.items().get(pos)); }
         });
         col.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        statusLine = Ui.note(this, "اكتب الاسم ودوس ابحث");
+        statusLine = Ui.note(this, "اكتب الاسم ثم اضغط «بحث»");
         col.addView(statusLine);
         if (q0 != null && !q0.trim().isEmpty()) {
             field.post(new Runnable() { @Override public void run() { search(field.getText().toString()); } });
@@ -90,9 +90,9 @@ public final class SearchActivity extends BaseActivity implements EntryAdapter.H
 
     private void search(String query) {
         final String q = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
-        if (q.isEmpty()) { statusLine.setText("اكتب اسم الأول"); return; }
+        if (q.isEmpty()) { statusLine.setText("اكتب الاسم أولًا"); return; }
         if (running.getAndSet(true)) return;
-        statusLine.setText("بيدوّر…");
+        statusLine.setText("جارٍ البحث…");
         final Volumes.V primary = Volumes.primary(this);
         io.execute(new Runnable() {
             @Override public void run() {
@@ -104,8 +104,8 @@ public final class SearchActivity extends BaseActivity implements EntryAdapter.H
                         running.set(false);
                         adapter.setItems(Item.ofEntries(found));
                         statusLine.setText("نتيجة: " + ArabicNum.digits(Integer.toString(found.size()))
-                                + (found.size() >= MAX_RESULTS ? " (حد أقصى، ضيّق البحث)" : "")
-                                + " · اتفحص " + ArabicNum.digits(Integer.toString(dirs[0])) + " فولدر");
+                                + (found.size() >= MAX_RESULTS ? " (حد أقصى، ضيّق نطاق البحث)" : "")
+                                + " · تم فحص " + ArabicNum.digits(Integer.toString(dirs[0])) + " مجلد");
                     }
                 });
             }

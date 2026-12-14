@@ -50,7 +50,7 @@ public final class SettingsActivity extends BaseActivity {
             sizes.addView(chip);
         }
         col.addView(sizes);
-        col.addView(Ui.note(this, "الحالي: " + ArabicNum.percent((current - 1f) / 0.5f) + " زيادة فوق مقاس النظام. بيتطبق على كل حاجة، حتى الأزرار والشرائح."));
+        col.addView(Ui.note(this, "الحالي: " + ArabicNum.percent((current - 1f) / 0.5f) + " زيادة فوق مقاس النظام. يُطبَّق على كل العناصر، حتى الأزرار والشرائح."));
 
         col.addView(Ui.section(this, "الحركة"));
         col.addView(toggle("تقليل الحركة", Prefs.reduceMotion(this), new Runnable() {
@@ -59,7 +59,7 @@ public final class SettingsActivity extends BaseActivity {
                 recreate();
             }
         }));
-        col.addView(Ui.note(this, "لما يكون مفتوح، خلفية الموجات بتقف ومفيش أنيميشن للقائمة."));
+        col.addView(Ui.note(this, "عند تشغيله تتوقف خلفية الموجات ولا توجد حركة للقائمة."));
 
         col.addView(Ui.section(this, "طريقة العرض الافتراضية"));
         LinearLayout modes = Ui.row(this);
@@ -93,7 +93,7 @@ public final class SettingsActivity extends BaseActivity {
             @Override public void run() { startActivity(new Intent(SettingsActivity.this, AboutActivity.class)); }
         }));
         col.addView(Ui.gap(this, 12));
-        col.addView(Ui.note(this, "المحفوظ الآن: " + Prefs.human(this)));
+        col.addView(Ui.note(this, "المحفوظ حاليًا: " + Prefs.human(this)));
     }
 
     private View toggle(String label, boolean on, final Runnable flip) {

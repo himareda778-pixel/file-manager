@@ -34,8 +34,8 @@ public final class AppsActivity extends BaseActivity {
         if (!Access.usageAccess(this)) {
             LinearLayout c = Ui.card(this);
             c.setBackground(Ui.round(this, Themes.soft(Ui.AMBER), 18f, Ui.AMBER, 1f));
-            c.addView(Ui.text(this, "أحجام التطبيقات مش متاحة", 14.5f, Ui.AMBER, true));
-            c.addView(Ui.note(this, "أندرويد بيحتاج صلاحية «الوصول للاستخدام» عشان يديني حجم كل تطبيق. الحالة: مرفوض"));
+            c.addView(Ui.text(this, "أحجام التطبيقات غير متاحة", 14.5f, Ui.AMBER, true));
+            c.addView(Ui.note(this, "يحتاج أندرويد إلى صلاحية «الوصول إلى الاستخدام» لعرض حجم كل تطبيق. الحالة: مرفوض"));
             c.addView(Ui.gap(this, 8));
             c.addView(Ui.button(this, "افتح إعدادات الصلاحية", true, new View.OnClickListener() {
                 @Override public void onClick(View v) {
@@ -49,7 +49,7 @@ public final class AppsActivity extends BaseActivity {
         }
         host = Ui.column(this);
         col.addView(host, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        statusLine = Ui.note(this, "بيقرا التطبيقات…");
+        statusLine = Ui.note(this, "جارٍ قراءة التطبيقات…");
         col.addView(statusLine);
         load();
         return col;

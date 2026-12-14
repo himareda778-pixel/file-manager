@@ -37,8 +37,8 @@ public final class TrashActivity extends BaseActivity {
         List<Trash.Item> items = Trash.list(this);
         if (items.isEmpty()) {
             LinearLayout c = Ui.card(this);
-            c.addView(Ui.text(this, "المهملات فاضية", 15f, Themes.p.text, true));
-            c.addView(Ui.note(this, "أي حاجة تحذفها هتتنقل هنا، وتقدر ترجّعها."));
+            c.addView(Ui.text(this, "سلة المهملات فارغة", 15f, Themes.p.text, true));
+            c.addView(Ui.note(this, "أي عنصر تحذفه سيُنقل إلى هنا، ويمكنك استعادته."));
             list.addView(c);
             statusLine.setText("الحالة: ٠ عنصر");
             return;
@@ -47,22 +47,22 @@ public final class TrashActivity extends BaseActivity {
         for (final Trash.Item it : items) {
             LinearLayout c = Ui.card(this);
             c.addView(Ui.text(this, it.name, 14.5f, Themes.p.text, true));
-            c.addView(Ui.note(this, (it.dir ? "فولدر" : ArabicNum.size(it.size)) + " · اتحذف " + f.format(new Date(it.deletedAt))));
+            c.addView(Ui.note(this, (it.dir ? "مجلد" : ArabicNum.size(it.size)) + " · حُذف " + f.format(new Date(it.deletedAt))));
             c.addView(Ui.note(this, "الأصل: " + Fs.displayPath(it.originalPath)));
             LinearLayout row = Ui.row(this);
             row.setPadding(0, Ui.dp(this, 8), 0, 0);
-            row.addView(Ui.button(this, "رجّع", true, new View.OnClickListener() {
+            row.addView(Ui.button(this, "استعادة", true, new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     String err = Trash.restore(TrashActivity.this, it);
                     if (err != null) Ui.toast(TrashActivity.this, err);
-                    else Ui.toast(TrashActivity.this, "اترجّع");
+                    else Ui.toast(TrashActivity.this, "تمت الاستعادة");
                     render();
                 }
             }));
             row.addView(Ui.hgap(this, 8));
             row.addView(Ui.button(this, "احذف نهائي", false, new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    Sheet.confirm(TrashActivity.this, "حذف نهائي", "الملف مش هيرجع تاني.", "احذف", new Runnable() {
+                    Sheet.confirm(TrashActivity.this, "حذف نهائي", "لن يعود الملف مرة أخرى.", "احذف", new Runnable() {
                         @Override public void run() {
                             Trash.purge(TrashActivity.this, it);
                             render();
@@ -76,9 +76,9 @@ public final class TrashActivity extends BaseActivity {
             c.setLayoutParams(lp);
             list.addView(c);
         }
-        list.addView(Ui.button(this, "فضّي المهملات", false, new View.OnClickListener() {
+        list.addView(Ui.button(this, "إفراغ سلة المهملات", false, new View.OnClickListener() {
             @Override public void onClick(View v) {
-                Sheet.confirm(TrashActivity.this, "فضّي المهملات", "كل اللي جوه المهملات هيتحذف نهائي.", "فضّي", new Runnable() {
+                Sheet.confirm(TrashActivity.this, "إفراغ سلة المهملات", "كل ما داخل سلة المهملات سيُحذف نهائيًا.", "إفراغ", new Runnable() {
                     @Override public void run() {
                         Trash.emptyAll(TrashActivity.this);
                         render();

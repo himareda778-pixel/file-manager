@@ -56,22 +56,22 @@ public final class Fs {
 
     public static Listing list(Context c, String dirPath, boolean showHidden) {
         Listing out = new Listing(dirPath);
-        if (dirPath == null) { out.reason = "المسار مش معروف"; return out; }
+        if (dirPath == null) { out.reason = "المسار غير معروف"; return out; }
         File dir = new File(dirPath);
-        if (!dir.exists()) { out.reason = "المكان ده مش موجود"; return out; }
-        if (!dir.isDirectory()) { out.reason = "ده ملف مش فولدر"; return out; }
+        if (!dir.exists()) { out.reason = "هذا الموقع غير موجود"; return out; }
+        if (!dir.isDirectory()) { out.reason = "هذا ملف وليس مجلدًا"; return out; }
         // Android 11+ blocks every app, with or without all-files access, from another app's private
         // directory under Android/data and Android/obb. There is no route that would make these
         // folders non-empty, so the only true state is "not accessible", with the reason shown.
         String canon = com.hima.files.core.PathGuard.canonical(dirPath);
         if (canon != null && (canon.contains("/Android/data") || canon.contains("/Android/obb"))) {
-            out.reason = "أندرويد بيمنع الوصول لفولدر تطبيق تاني جوه Android/data و Android/obb — حتى بصلاحية «كل الملفات». الفولدر مش فاضي، بس مش مسموح ليّا أقراه.";
+            out.reason = "يمنع أندرويد الوصول إلى مجلد تطبيق آخر داخل Android/data و Android/obb — حتى بصلاحية «كل الملفات». المجلد ليس فارغًا، لكن غير مسموح بقراءته.";
             return out;
         }
         if (!dir.canRead()) {
             out.reason = Access.allFiles(c)
-                    ? "أندرويد رافض يقرا الفولدر ده"
-                    : "محتاج صلاحية «كل الملفات» عشان تقرا الفولدر ده";
+                    ? "يرفض أندرويد قراءة هذا المجلد"
+                    : "تحتاج إلى صلاحية «كل الملفات» لقراءة هذا المجلد";
             return out;
         }
         File[] kids;
@@ -83,7 +83,7 @@ public final class Fs {
         }
         if (kids == null) {
             out.reason = Access.allFiles(c)
-                    ? "أندرويد رجّع قائمة فاضية بدل ما يقرا الفولدر (مش مسموح)"
+                    ? "أعاد أندرويد قائمة فارغة بدلًا من قراءة المجلد (غير مسموح)"
                     : "محتاج صلاحية «كل الملفات»";
             return out;
         }

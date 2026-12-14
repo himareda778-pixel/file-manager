@@ -27,6 +27,9 @@ public final class HomeActivity extends BaseActivity {
 
     @Override protected String screenTitle() { return "ملفاتي"; }
 
+    /** The app naming area carries his name, so the program itself credits him. */
+    @Override protected String screenSubtitle() { return "Ibrahim Reda"; }
+
     @Override protected boolean wantsBack() { return false; }
 
     @Override protected View buildBody() {
@@ -45,8 +48,8 @@ public final class HomeActivity extends BaseActivity {
         for (Volumes.V v : vols) content.addView(storageCard(v));
         if (vols.isEmpty()) {
             LinearLayout c = Ui.card(this);
-            c.addView(Ui.text(this, "مش قادر أقرا المساحة", 15f, Ui.RED, true));
-            c.addView(Ui.note(this, "أندرويد مش راجع أي مساحة قابلة للقراءة."));
+            c.addView(Ui.text(this, "تعذّرت قراءة المساحة", 15f, Ui.RED, true));
+            c.addView(Ui.note(this, "لا يعرض أندرويد أي مساحة قابلة للقراءة."));
             content.addView(c);
         }
         content.addView(Ui.section(this, "الأقسام"));
@@ -60,7 +63,7 @@ public final class HomeActivity extends BaseActivity {
         LinearLayout c = Ui.card(this);
         c.setBackground(Ui.round(this, Themes.soft(Ui.RED), 18f, Ui.RED, 1f));
         c.addView(Ui.text(this, "محتاج صلاحية «كل الملفات»", 15f, Ui.RED, true));
-        c.addView(Ui.note(this, "من غير الصلاحية دي التطبيق مش هيقدر يقرا فولدراتك. الحالة: "
+        c.addView(Ui.note(this, "بدون هذه الصلاحية لا يستطيع التطبيق قراءة مجلداتك. الحالة: "
                 + Access.state(Access.allFiles(this))));
         c.addView(Ui.gap(this, 8));
         c.addView(Ui.button(this, "افتح إعدادات الصلاحية", true, new View.OnClickListener() {
@@ -69,7 +72,7 @@ public final class HomeActivity extends BaseActivity {
                     startActivity(Access.allFilesIntent(HomeActivity.this));
                 } catch (Throwable t) {
                     AppLog.fail(HomeActivity.this, "open all-files settings", t);
-                    Ui.toast(HomeActivity.this, "مش قادر أفتح الإعدادات");
+                    Ui.toast(HomeActivity.this, "تعذّر فتح الإعدادات");
                 }
             }
         }));
@@ -96,13 +99,13 @@ public final class HomeActivity extends BaseActivity {
             long free = Math.max(0, v.availableBytes());
             row.addView(Ui.text(this, "الفاضي " + ArabicNum.capacity(free), 12.5f, Themes.p.dim, false));
             c.addView(row);
-            c.addView(Ui.note(this, "المصدر: StatFs بتاع أندرويد — السعة المعلنة " + ArabicNum.capacity(v.advertisedBytes())
-                    + " والمستخدم = المعلنة − الفاضي، زي شاشة النظام."));
+            c.addView(Ui.note(this, "المصدر: StatFs في أندرويد — السعة المعلنة " + ArabicNum.capacity(v.advertisedBytes())
+                    + " والمستخدم = المعلنة − الفاضي، كما في شاشة النظام."));
         } else {
-            c.addView(Ui.note(this, "أندرويد مش راجع أرقام للوحدة دي، فبنقول غير متاح بدل صفر."));
+            c.addView(Ui.note(this, "لا يعرض أندرويد أرقامًا لهذه الوحدة، لذلك نعرض «غير متاح» بدلًا من صفر."));
         }
         c.addView(Ui.gap(this, 8));
-        c.addView(Ui.button(this, "افتح الفولدرات", false, new View.OnClickListener() {
+        c.addView(Ui.button(this, "افتح المجلدات", false, new View.OnClickListener() {
             @Override public void onClick(View view) {
                 Intent i = new Intent(HomeActivity.this, BrowseActivity.class);
                 i.putExtra(BrowseActivity.EXTRA_PATH, v.path);
@@ -130,6 +133,7 @@ public final class HomeActivity extends BaseActivity {
                 {"المكرر", "duplicates", "9"},
         };
         LinearLayout row = null;
+        java.util.List<View> tileViews = new java.util.ArrayList<>();
         for (int i = 0; i < tiles.length; i++) {
             if (i % 3 == 0) {
                 row = Ui.row(this);
@@ -141,7 +145,9 @@ public final class HomeActivity extends BaseActivity {
             lp.setMargins(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
             t.setLayoutParams(lp);
             row.addView(t);
+            tileViews.add(t);
         }
+        Anim.stagger(this, tileViews);
         return wrapper;
     }
 
@@ -163,6 +169,7 @@ public final class HomeActivity extends BaseActivity {
             @Override public void onClick(View v) { openTile(kind); }
         });
         box.setClickable(true);
+        Anim.press(this, box);
         return box;
     }
 
@@ -234,7 +241,7 @@ public final class HomeActivity extends BaseActivity {
         LinearLayout bar = Ui.row(this);
         bar.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 12));
         final EditText q = new EditText(this);
-        q.setHint("ابحث عن ملف أو فولدر");
+        q.setHint("ابحث عن ملف أو مجلد");
         q.setHintTextColor(Themes.p.dim);
         q.setTextColor(Themes.p.text);
         q.setSingleLine(true);
@@ -246,10 +253,10 @@ public final class HomeActivity extends BaseActivity {
         q.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         bar.addView(q);
         bar.addView(Ui.hgap(this, 8));
-        TextView go = Ui.button(this, "دوّر", true, new View.OnClickListener() {
+        TextView go = Ui.button(this, "بحث", true, new View.OnClickListener() {
             @Override public void onClick(View v) {
                 String text = q.getText().toString().trim();
-                if (text.isEmpty()) { Ui.toast(HomeActivity.this, "اكتب اسم ملف أو فولدر"); return; }
+                if (text.isEmpty()) { Ui.toast(HomeActivity.this, "اكتب اسم ملف أو مجلد"); return; }
                 Intent i = new Intent(HomeActivity.this, SearchActivity.class);
                 i.putExtra(SearchActivity.EXTRA_QUERY, text);
                 startActivity(i);

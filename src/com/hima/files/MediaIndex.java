@@ -77,7 +77,7 @@ public final class MediaIndex {
         try {
             cur = cr.query(base, proj, sel, args, MediaStore.MediaColumns.DATE_MODIFIED + " DESC");
             if (cur == null) {
-                r.error = "أندرويد رجّع نتيجة فاضية للمكتبة";
+                r.error = "أعاد أندرويد نتيجة فارغة للمكتبة";
                 AppLog.fail(c, "MediaStore.query(" + kind + ")", "cursor == null");
                 return r;
             }
@@ -104,7 +104,7 @@ public final class MediaIndex {
                         kind));
             }
         } catch (Throwable t) {
-            r.error = "المكتبة مش متاحة: " + t.getClass().getSimpleName();
+            r.error = "المكتبة غير متاحة: " + t.getClass().getSimpleName();
             AppLog.fail(c, "MediaStore.query(" + kind + ")", t);
         } finally {
             if (cur != null) try { cur.close(); } catch (Throwable ignored) { }

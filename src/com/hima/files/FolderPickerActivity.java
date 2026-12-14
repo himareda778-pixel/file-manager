@@ -21,7 +21,7 @@ public final class FolderPickerActivity extends BaseActivity {
     private String dir;
     private LinearLayout list;
 
-    @Override protected String screenTitle() { return "اختار الفولدر"; }
+    @Override protected String screenTitle() { return "اختر المجلد"; }
     @Override protected boolean wantsBack() { return true; }
 
     @Override protected void onCreate(Bundle b) {
@@ -45,7 +45,7 @@ public final class FolderPickerActivity extends BaseActivity {
         LinearLayout here = Ui.row(this);
         here.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10));
         here.setBackground(Ui.round(this, Themes.p.accent, 14f));
-        TextView t = Ui.text(this, "انسخ هنا", 15f, Ui.bestOn(Themes.p.accent), true);
+        TextView t = Ui.text(this, "نسخ إلى هنا", 15f, Ui.bestOn(Themes.p.accent), true);
         here.addView(t);
         here.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -60,13 +60,13 @@ public final class FolderPickerActivity extends BaseActivity {
 
         String up = Fs.parent(dir);
         if (up != null) {
-            list.addView(folderRow(".. (فوق)", up));
+            list.addView(folderRow(".. (أعلى)", up));
         }
         Fs.Listing listing = Fs.list(this, dir, false);
         if (!listing.accessible) {
             LinearLayout c = Ui.card(this);
-            c.addView(Ui.text(this, "الفولدر ده مش متاح", 14f, Ui.RED, true));
-            c.addView(Ui.note(this, listing.reason == null ? "مش معروف السبب" : listing.reason));
+            c.addView(Ui.text(this, "هذا المجلد غير متاح", 14f, Ui.RED, true));
+            c.addView(Ui.note(this, listing.reason == null ? "السبب غير معروف" : listing.reason));
             list.addView(c);
             return;
         }
