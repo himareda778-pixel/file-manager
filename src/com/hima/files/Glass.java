@@ -16,6 +16,13 @@ import android.graphics.drawable.LayerDrawable;
  */
 public final class Glass {
 
+    /**
+     * One knob for how heavy the glass feels. 1.0 is the current look; a single edit here makes every
+     * surface lighter or heavier together (0.8 softer, 1.2 heavier), and the preview renderer follows
+     * because it reads these numbers from this file.
+     */
+    public static final float WEIGHT = 1.0f;
+
     /** Card fill opacity, sheen strength at the top edge, border strength. */
     public static final float CARD_ALPHA = 0.66f;
     public static final float CARD_SHEEN = 0.12f;
@@ -29,6 +36,10 @@ public final class Glass {
     private Glass() {}
 
     public static Drawable surface(Context c, int base, float radiusDp, float fillAlpha, float sheen, float border) {
+        // WEIGHT tilts the whole treatment at once: fills move away from 1, gloss and border scale.
+        fillAlpha = 1f - (1f - fillAlpha) / WEIGHT;
+        sheen *= WEIGHT;
+        border *= WEIGHT;
         GradientDrawable fill = new GradientDrawable();
         fill.setColor(Themes.withAlpha(base, Math.round(255 * fillAlpha)));
         fill.setCornerRadius(Ui.dp(c, radiusDp));

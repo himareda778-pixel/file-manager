@@ -91,7 +91,7 @@ else:
 def app_constants():
     src = open(os.path.join(ROOT, "src/com/hima/files/Glass.java"), encoding="utf-8").read()
     out = {}
-    for name in ("CARD_ALPHA", "CARD_SHEEN", "CARD_BORDER", "TILE_ALPHA", "TILE_SHEEN", "TILE_BORDER"):
+    for name in ("WEIGHT", "CARD_ALPHA", "CARD_SHEEN", "CARD_BORDER", "TILE_ALPHA", "TILE_SHEEN", "TILE_BORDER"):
         m = re.search(name + r'\s*=\s*([0-9.]+)f', src)
         out[name] = float(m.group(1)) if m else 0.0
     bsrc = open(os.path.join(ROOT, "src/com/hima/files/Backdrop.java"), encoding="utf-8").read()
@@ -105,6 +105,12 @@ def app_constants():
     for row in re.findall(r'\{([^}]*)\}', m.group(1)):
         bands.append([float(x.strip().rstrip("f")) for x in row.split(",")])
     out["BANDS"] = bands
+    # the app applies WEIGHT inside Glass.surface; mirror it here so an image never lies
+    w = out.get("WEIGHT", 1.0)
+    for key in ("CARD_ALPHA", "TILE_ALPHA"):
+        out[key] = 1.0 - (1.0 - out[key]) / w
+    for key in ("CARD_SHEEN", "CARD_BORDER", "TILE_SHEEN", "TILE_BORDER"):
+        out[key] = out[key] * w
     return out
 
 C = app_constants()
