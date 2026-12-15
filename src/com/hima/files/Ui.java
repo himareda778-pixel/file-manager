@@ -99,7 +99,7 @@ public final class Ui {
     public static LinearLayout card(Context c) {
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(round(c, Themes.p.card, 18f, Themes.stroke, 1f));
+        box.setBackground(Glass.card(c));
         int pad = dp(c, 14);
         box.setPadding(pad, pad, pad, pad);
         return box;

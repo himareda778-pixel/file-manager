@@ -71,12 +71,7 @@ public final class ThemesActivity extends BaseActivity {
     private View tile(final String family, String nameAr) {
         final Themes.P t = Themes.variant(family, dark);
         SquareFrame box = new SquareFrame(this);
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{t.bgTop, t.bgBottom});
-        bg.setCornerRadius(Ui.dp(this, 20));
-        box.setBackground(bg);
-        box.addView(new ShineView(this, 20f), new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        box.setBackground(Glass.surface(this, t.bgBottom, 20f, 0.55f, Glass.TILE_SHEEN, Glass.TILE_BORDER));
         LinearLayout inner = Ui.column(this);
         inner.setGravity(Gravity.CENTER);
         TextView label = Ui.text(this, nameAr, 12.5f, t.text, true);

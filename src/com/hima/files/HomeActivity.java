@@ -154,9 +154,7 @@ public final class HomeActivity extends BaseActivity {
     private View tile(String label, final String kind) {
         SquareFrame box = new SquareFrame(this);
         int color = colorFor(kind);
-        box.setBackground(Ui.round(this, color, 20f));
-        box.addView(new ShineView(this, 20f), new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        box.setBackground(Glass.tile(this, color));
         LinearLayout inner = Ui.column(this);
         inner.setGravity(Gravity.CENTER);
         inner.addView(Ui.icon(this, iconFor(kind), 30, Color.WHITE));

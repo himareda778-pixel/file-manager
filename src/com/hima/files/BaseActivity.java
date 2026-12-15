@@ -2,7 +2,6 @@ package com.hima.files;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -56,10 +55,8 @@ public abstract class BaseActivity extends Activity {
         }
         root = new FrameLayout(this);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Themes.p.bgTop, Themes.p.bgBottom});
-        root.setBackground(bg);
-        root.addView(new Waves(this, !Prefs.reduceMotion(this)),
+        root.setBackgroundColor(Themes.p.bgTop);
+        root.addView(new Backdrop(this, !Prefs.reduceMotion(this)),
                 new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         shell = new LinearLayout(this);
