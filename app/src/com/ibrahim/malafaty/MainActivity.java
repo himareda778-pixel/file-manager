@@ -176,13 +176,8 @@ public class MainActivity extends Activity {
         page.addView(trashCard());
         page.addView(gap(10));
         page.addView(partsCard());
-
-        // search capsule floating near the bottom, above the empty space
-        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-1, Ui.dp(this, 44), Gravity.BOTTOM);
-        cp.leftMargin = pad;
-        cp.rightMargin = pad;
-        cp.bottomMargin = Ui.navBarHeight(this) + Ui.dp(this, 18);
-        root.addView(searchCapsule(), cp);
+        page.addView(gap(22));
+        page.addView(searchCapsule());
 
         setContentView(root);
         root.setLayoutDirection(Ui.dir());
@@ -283,11 +278,15 @@ public class MainActivity extends Activity {
         SquareTile t = new SquareTile(this);
         t.setOrientation(LinearLayout.VERTICAL);
         t.setGravity(Gravity.CENTER);
-        t.setBackground(Ui.gradient(this, th.tileTop, th.tileBottom, 20));
+        t.setBackground(Ui.glass(this, th, th.tileTop, th.tileBottom, th.cardStroke, 20));
+        t.setElevation(Ui.dp(this, 6));
         Ui.addRipple(this, t, th, 20);
 
-        LineIcon icon = new LineIcon(this).kind(TILE_ICON[idx]).color(0xFFFFFFFF);
-        t.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+        FrameLayout badge = new FrameLayout(this);
+        badge.setBackground(Ui.round(this, th.badge, 12));
+        badge.addView(new LineIcon(this).kind(TILE_ICON[idx]).color(0xFFFFFFFF),
+                new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
+        t.addView(badge, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
 
         t.setOnClickListener(v -> openTile(idx));
         return t;

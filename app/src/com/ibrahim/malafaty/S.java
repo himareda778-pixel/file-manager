@@ -30,6 +30,13 @@ public class S {
         }
     }
 
+    /** Every key in the table, so tests can prove each one has both languages. */
+    static java.util.Set<String> keys() { return ar.keySet(); }
+
+    static String arText(String k) { return ar.get(k); }
+
+    static String enText(String k) { return en.get(k); }
+
     private static void p(String key, String a, String e) {
         ar.put(key, a);
         en.put(key, e);

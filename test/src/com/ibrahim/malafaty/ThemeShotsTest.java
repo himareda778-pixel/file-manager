@@ -40,6 +40,7 @@ public class ThemeShotsTest {
         String first = Prefs.themeId(c);
         for (Theme t : Theme.all()) {
             Prefs.setThemeId(c, t.id);
+            Prefs.setNightMode(c, t.dark ? "dark" : "light");
             Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
             shot(a, "palette_" + t.id);
             a.finish();

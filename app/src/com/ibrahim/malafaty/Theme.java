@@ -52,14 +52,14 @@ public class Theme {
         this.borderToken = border;
 
         this.bg1 = bg;
-        this.bg2 = mix(bg, primary, dark ? 0.14f : 0.08f);
-        this.blob1 = alpha(primary, 0.18f);
-        this.blob2 = alpha(secondary, 0.12f);
+        this.bg2 = mix(bg, primary, dark ? 0.06f : 0.04f);
+        this.blob1 = alpha(primary, 0.10f);
+        this.blob2 = alpha(secondary, 0.07f);
 
         this.card = card;
         this.cardStroke = border;
         this.tile = card;
-        this.badge = 0x33FFFFFF;
+
         this.text = textColor;
         this.sub = mix(textColor, bg, 0.36f);
         this.accent = primary;
@@ -67,10 +67,13 @@ public class Theme {
         this.line = border;
         this.track = mix(card, border, 0.6f);
 
-        int top = readable(primary, 6.5);
-        int bottom = readable(secondary, 6.5);
-        this.tileTop = top;
-        this.tileBottom = mix(top, bottom, 0.45f);
+        // tiles are the theme colour sunk into the card colour, never a colour of their own:
+        // a lit top edge fading into a deeper bottom, the way the approved design shows them
+        this.tileTop = lighten(mix(primary, card, 0.18f), dark ? 0.22f : 0.30f);
+        this.tileBottom = darken(mix(primary, card, 0.55f), dark ? 0.05f : 0.12f);
+        // the square that holds the icon: a touch lighter than the tile, but never so light
+        // that the white icon disappears into it
+        this.badge = readableFor(lighten(this.tileTop, 0.10f), 3.2);
 
         this.shades = new int[]{
                 primary,
@@ -227,6 +230,9 @@ public class Theme {
         double hi = Math.max(la, lb), lo = Math.min(la, lb);
         return (hi + 0.05) / (lo + 0.05);
     }
+
+    /** Darkens a fill until white content on it reaches the wanted contrast. */
+    static int readableFor(int color, double target) { return readable(color, target); }
 
     /** Darkens a fill until white text sits on it comfortably (used for the coloured tiles). */
     private static int readable(int color, double target) {

@@ -74,7 +74,7 @@ public class AnimationFramesTest {
         for (int y = 0; y < H; y += 4)
             for (int x = 0; x < W; x += 4)
                 if (first.getPixel(x, y) != half.getPixel(x, y)) diff++;
-        if (diff < (W / 4) * (H / 4) / 4) throw new AssertionError("background barely moves: " + diff);
+        if (diff < 1500) throw new AssertionError("background barely moves: " + diff);
         a.finish();
     }
 

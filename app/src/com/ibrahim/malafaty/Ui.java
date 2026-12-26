@@ -107,8 +107,8 @@ public class Ui {
 
     /** Glass body: gradient, light top edge, soft bottom shadow, hairline border. */
     public static GlassDrawable glass(Context c, Theme th, int top, int bottom, int border, float radiusDp) {
-        int hi = th.dark ? 0x40FFFFFF : 0x66FFFFFF;
-        int lo = th.dark ? 0x33000000 : 0x1A000000;
+        int hi = th.dark ? 0x73FFFFFF : 0xA6FFFFFF;
+        int lo = th.dark ? 0x4D000000 : 0x24000000;
         return new GlassDrawable(dp(c, radiusDp), top, bottom, border, hi, lo);
     }
 
@@ -116,7 +116,7 @@ public class Ui {
     public static LinearLayout card(Context c, Theme th, float radiusDp, boolean clickable) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        int top = Theme.mix(th.card, 0xFFFFFFFF, th.dark ? 0.08f : 0.35f);
+        int top = Theme.mix(th.card, 0xFFFFFFFF, th.dark ? 0.16f : 0.55f);
         l.setBackground(glass(c, th, top, th.card, th.cardStroke, radiusDp));
         l.setElevation(dp(c, 5));
         if (clickable) addRipple(c, l, th, radiusDp);

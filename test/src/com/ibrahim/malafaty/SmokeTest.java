@@ -72,12 +72,14 @@ public class SmokeTest {
         for (Theme t : all) {
             assertTrue("duplicate id " + t.id, ids.add(t.id));
             if (t.dark) dark++; else light++;
+            // the screen background and the cards use the palette tokens themselves
+            assertEquals(t.id + " bg is the token", t.bgToken, t.bg1);
+            assertEquals(t.id + " card is the token", t.cardToken, t.card);
             // body text on both surfaces must stay readable
             assertTrue(t.id + " text on bg", Theme.contrast(t.text, t.bg1) >= 7.0);
             assertTrue(t.id + " text on card", Theme.contrast(t.text, t.card) >= 7.0);
-            // the coloured tiles carry white labels
-            assertTrue(t.id + " white on tile", Theme.contrast(0xFFFFFFFF, t.tileTop) >= 4.5);
-            assertTrue(t.id + " white on tile bottom", Theme.contrast(0xFFFFFFFF, t.tileBottom) >= 4.5);
+            // the tiles carry a white line icon inside their lighter square
+            assertTrue(t.id + " white icon on badge", Theme.contrast(0xFFFFFFFF, t.badge) >= 3.0);
             // secondary text still legible
             assertTrue(t.id + " sub on bg", Theme.contrast(t.sub, t.bg1) >= 4.0);
         }
