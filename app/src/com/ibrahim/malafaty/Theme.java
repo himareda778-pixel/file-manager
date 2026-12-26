@@ -84,9 +84,10 @@ public class Theme {
     /** Reads the palettes from assets/themes.json. Safe to call more than once. */
     public static synchronized void init(Context c) {
         if (c != null) appContext = c.getApplicationContext();
-        if (all != null || appContext == null) return;
+        if (all != null) return;
         List<Theme> list = new ArrayList<>();
         try {
+            if (appContext == null) throw new java.io.IOException("no context");
             InputStream in = null;
             try {
                 in = appContext.getAssets().open("themes.json");
