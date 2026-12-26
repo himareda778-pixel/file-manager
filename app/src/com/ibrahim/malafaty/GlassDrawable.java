@@ -21,12 +21,17 @@ public class GlassDrawable extends Drawable {
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint shade = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final Path clip = new Path();
     private final float radius;
-    private final int top, bottom, borderColor, highlight, lowlight;
+    private final int top, bottom, borderColor, highlight, lowlight, gloss;
+    private final boolean glossy;
 
-    public GlassDrawable(float radiusPx, int top, int bottom, int borderColor, int highlight, int lowlight) {
+    public GlassDrawable(float radiusPx, int top, int bottom, int borderColor, int highlight,
+                         int lowlight, int gloss, boolean glossy) {
+        this.gloss = gloss;
+        this.glossy = glossy;
         this.radius = radiusPx;
         this.top = top;
         this.bottom = bottom;
@@ -54,6 +59,12 @@ public class GlassDrawable extends Drawable {
         c.drawRoundRect(rect, radius, radius, body);
         c.save();
         c.clipPath(clip);
+        if (glossy) {
+            // the sheen sits on the top half only, the way light falls on a raised surface
+            sheen.setColor(gloss);
+            sheen.setStyle(Paint.Style.FILL);
+            c.drawRect(rect.left, rect.top, rect.right, rect.top + rect.height() * 0.5f, sheen);
+        }
         // light catching the top edge
         edge.setColor(highlight);
         c.drawLine(rect.left + radius * 0.6f, rect.top + edge.getStrokeWidth() / 2f,

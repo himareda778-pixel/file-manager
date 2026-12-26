@@ -67,13 +67,12 @@ public class Theme {
         this.line = border;
         this.track = mix(card, border, 0.6f);
 
-        // tiles are the theme colour sunk into the card colour, never a colour of their own:
-        // a lit top edge fading into a deeper bottom, the way the approved design shows them
-        this.tileTop = lighten(mix(primary, card, 0.18f), dark ? 0.22f : 0.30f);
-        this.tileBottom = darken(mix(primary, card, 0.55f), dark ? 0.05f : 0.12f);
-        // the square that holds the icon: a touch lighter than the tile, but never so light
-        // that the white icon disappears into it
-        this.badge = readableFor(lighten(this.tileTop, 0.10f), 3.2);
+        // A tile is the card colour, lit by six percent at the top and shaded by six percent at
+        // the bottom. Primary and secondary never fill a tile; they stay in the icons and the bars.
+        this.tileTop = mix(card, 0xFFFFFFFF, 0.04f);
+        this.tileBottom = mix(card, 0xFF000000, 0.04f);
+        // the square that holds the icon: the card colour lifted by ten percent
+        this.badge = mix(card, 0xFFFFFFFF, 0.10f);
 
         this.shades = new int[]{
                 primary,

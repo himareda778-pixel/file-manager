@@ -278,13 +278,13 @@ public class MainActivity extends Activity {
         SquareTile t = new SquareTile(this);
         t.setOrientation(LinearLayout.VERTICAL);
         t.setGravity(Gravity.CENTER);
-        t.setBackground(Ui.glass(this, th, th.tileTop, th.tileBottom, th.cardStroke, 20));
+        t.setBackground(Ui.glass(this, th, th.tileTop, th.tileBottom, th.cardStroke, 20, true));
         t.setElevation(Ui.dp(this, 6));
         Ui.addRipple(this, t, th, 20);
 
         FrameLayout badge = new FrameLayout(this);
         badge.setBackground(Ui.round(this, th.badge, 12));
-        badge.addView(new LineIcon(this).kind(TILE_ICON[idx]).color(0xFFFFFFFF),
+        badge.addView(new LineIcon(this).kind(TILE_ICON[idx]).color(Ui.alpha(th.text, 0.92f)),
                 new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
         t.addView(badge, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
 
@@ -308,7 +308,7 @@ public class MainActivity extends Activity {
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
-        card.addView(Ui.iconBadge(this, LineIcon.TRASH, 42, th.tileTop, 0xFFFFFFFF, 12),
+        card.addView(Ui.iconBadge(this, LineIcon.TRASH, 42, th.badge, Ui.alpha(th.text, 0.92f), 12),
                 new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42)));
         card.addView(Ui.space(this, Ui.dp(this, 12), 1));
         LinearLayout col = Ui.column(this);

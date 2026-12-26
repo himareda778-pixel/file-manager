@@ -107,17 +107,28 @@ public class Ui {
 
     /** Glass body: gradient, light top edge, soft bottom shadow, hairline border. */
     public static GlassDrawable glass(Context c, Theme th, int top, int bottom, int border, float radiusDp) {
-        int hi = th.dark ? 0x73FFFFFF : 0xA6FFFFFF;
-        int lo = th.dark ? 0x4D000000 : 0x24000000;
-        return new GlassDrawable(dp(c, radiusDp), top, bottom, border, hi, lo);
+        return glass(c, th, top, bottom, border, radiusDp, false);
+    }
+
+    /**
+     * Glass body. {@code glossy} adds the brighter sheen the tiles wear: a white wash over the
+     * top half at eight percent and a one-pixel lit edge at fifteen percent.
+     */
+    public static GlassDrawable glass(Context c, Theme th, int top, int bottom, int border,
+                                      float radiusDp, boolean glossy) {
+        int edge = glossy ? 0x26FFFFFF : 0x1FFFFFFF;   // 15% lit edge
+        int gloss = glossy ? 0x14FFFFFF : 0x0DFFFFFF;  // 8% / 5% sheen
+        int lo = th.dark ? 0x40000000 : 0x33000000;    // 25% / 20% soft bottom shadow
+        return new GlassDrawable(dp(c, radiusDp), top, bottom, border, edge, lo, gloss, glossy);
     }
 
     /** Card container with the glass body and ripple feedback. */
     public static LinearLayout card(Context c, Theme th, float radiusDp, boolean clickable) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        int top = Theme.mix(th.card, 0xFFFFFFFF, th.dark ? 0.16f : 0.55f);
-        l.setBackground(glass(c, th, top, th.card, th.cardStroke, radiusDp));
+        int top = Theme.mix(th.card, 0xFFFFFFFF, 0.04f);
+        int bottom = Theme.mix(th.card, 0xFF000000, 0.04f);
+        l.setBackground(glass(c, th, top, bottom, th.cardStroke, radiusDp));
         l.setElevation(dp(c, 5));
         if (clickable) addRipple(c, l, th, radiusDp);
         return l;
