@@ -187,6 +187,7 @@ public class ProofShotsTest {
         Activity a = Robolectric.buildActivity(AboutActivity.class).setup().get();
         idle();
         View decor = a.getWindow().getDecorView();
+        hideBars(decor);
         java.util.List<String> texts = new java.util.ArrayList<>();
         collectText(decor, texts);
         String v = Ui.versionName(c);

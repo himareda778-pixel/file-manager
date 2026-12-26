@@ -21,6 +21,15 @@ for f in $APP/src/com/ibrahim/malafaty/*Activity.java; do
     exit 1
   fi
 done
+mkdir -p $OUT/gen/com/ibrahim/malafaty
+cat > $OUT/gen/com/ibrahim/malafaty/BuildInfo.java <<EOF
+package com.ibrahim.malafaty;
+/** Written by build.sh: the version this package was built as. */
+public final class BuildInfo {
+    public static final String VERSION = "${VNAME:-1.0.0}";
+    public static final int CODE = ${VCODE:-1};
+}
+EOF
 $BT/aapt2 compile --dir $APP/res -o $OUT/res.zip
 $BT/aapt2 link -o $OUT/base.apk -I $PLAT --manifest $APP/AndroidManifest.xml $OUT/res.zip -A $APP/assets \
   --java $OUT/gen --min-sdk-version 26 --target-sdk-version 34 \

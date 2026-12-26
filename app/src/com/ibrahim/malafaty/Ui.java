@@ -258,8 +258,8 @@ public class Ui {
     public static String versionName(android.content.Context c) {
         try {
             android.content.pm.PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
-            if (pi.versionName != null && !pi.versionName.isEmpty()) return pi.versionName;
-            return String.valueOf(pi.versionCode);
+            if (pi.versionName != null && !pi.versionName.isEmpty() && !"0".equals(pi.versionName)) return pi.versionName;
+            return BuildInfo.VERSION;
         } catch (Exception e) {
             return "?";
         }
