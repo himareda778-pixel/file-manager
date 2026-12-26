@@ -1,0 +1,477 @@
+package com.ibrahim.malafaty;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.Settings;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+/** Home: storage card, six square sections, trash, device parts and the search capsule. */
+public class MainActivity extends Activity {
+
+    private Theme th;
+    private Scan scan;
+    private boolean hasFull = false;
+    private String themeKey = "";
+    private BackgroundView bg;
+
+    private TextView storageLine, storageLine2, storagePercent, trashSub;
+    private RingView storageRing;
+    private SegBar storageBar, partsBar;
+    private LinearLayout partsRow;
+    private final TextView[] tileSizes = new TextView[6];
+
+    private static final int[] TILE_ICON = {LineIcon.IMAGE, LineIcon.VIDEO, LineIcon.DOC, LineIcon.AUDIO, LineIcon.APPS, LineIcon.DOWNLOAD};
+    private static final int[] TILE_CAT = {StorageUtils.CAT_IMAGES, StorageUtils.CAT_VIDEO, StorageUtils.CAT_DOCS, StorageUtils.CAT_AUDIO, StorageUtils.CAT_APPS, StorageUtils.CAT_DOWNLOADS};
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(App.arabic(base));
+    }
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        th = Theme.current(this);
+        themeKey = Prefs.themeId(this) + "|" + th.dark;
+        Ui.edgeToEdge(this, th);
+        build();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!themeKey.equals(Prefs.themeId(this) + "|" + Prefs.isDark(this))) {
+            recreate();
+            return;
+        }
+        if (bg != null) bg.resume();
+        refresh();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (bg == null) return;
+        if (hasFocus) bg.resume(); else bg.pause();
+    }
+
+    @Override
+    protected void onPause() {
+        if (bg != null) bg.pause();
+        super.onPause();
+    }
+
+    private void build() {
+        FrameLayout root = new FrameLayout(this);
+        bg = new BackgroundView(this);
+        bg.setColors(th.bg1, th.bg2, th.blob1, th.blob2);
+        root.addView(bg, new FrameLayout.LayoutParams(-1, -1));
+
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setClipToPadding(false);
+        LinearLayout page = Ui.column(this);
+        int pad = Ui.dp(this, 16);
+        page.setPadding(pad, Ui.statusBarHeight(this) + Ui.dp(this, 10), pad, Ui.navBarHeight(this) + Ui.dp(this, 90));
+        sv.addView(page, new ScrollView.LayoutParams(-1, -2));
+        root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+
+        page.addView(header());
+        page.addView(gap(14));
+        page.addView(permissionStrip());
+        page.addView(gap(8));
+        page.addView(storageCard());
+        page.addView(gap(12));
+        page.addView(tileGrid());
+        page.addView(gap(12));
+        page.addView(trashCard());
+        page.addView(gap(10));
+        page.addView(partsCard());
+
+        // search capsule floating near the bottom, above the empty space
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-1, Ui.dp(this, 44), Gravity.BOTTOM);
+        cp.leftMargin = pad;
+        cp.rightMargin = pad;
+        cp.bottomMargin = Ui.navBarHeight(this) + Ui.dp(this, 18);
+        root.addView(searchCapsule(), cp);
+
+        setContentView(root);
+        root.setLayoutDirection(Ui.dir());
+    }
+
+    private View gap(int dp) { return Ui.space(this, 1, Ui.dp(this, dp)); }
+
+    private LinearLayout permStrip;
+
+    private View permissionStrip() {
+        permStrip = new LinearLayout(this);
+        permStrip.setOrientation(LinearLayout.HORIZONTAL);
+        permStrip.setGravity(Gravity.CENTER_VERTICAL);
+        permStrip.setLayoutDirection(Ui.dir());
+        permStrip.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+        permStrip.setBackground(Ui.roundStroke(this, Theme.alpha(th.accent, 0.12f), Theme.alpha(th.accent, 0.35f), 14, 1));
+        permStrip.setVisibility(View.GONE);
+        return permStrip;
+    }
+
+    private View header() {
+        LinearLayout r = Ui.row(this);
+        r.addView(Ui.iconButton(this, th, LineIcon.MENU, this::showMenu));
+        r.addView(Ui.space(this, Ui.dp(this, 12), 1));
+        LinearLayout col = Ui.column(this);
+        col.setGravity(Ui.grav());
+        col.addView(Ui.text(this, S.t("app_name"), 24f, th.text, true));
+        col.addView(Ui.text(this, S.t("app_subtitle"), 11f, th.sub, false));
+        r.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+        return r;
+    }
+
+    private View storageCard() {
+        boolean circle = "circle".equals(Prefs.storageStyle(this));
+        LinearLayout card = Ui.card(this, th, 20, false);
+        card.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14));
+
+        if (circle) {
+            LinearLayout row = Ui.row(this);
+            storageRing = new RingView(this);
+            storageRing.setColors(Ui.alpha(th.text, 0.14f), th.accent, th.text, th.sub);
+            row.addView(storageRing, new LinearLayout.LayoutParams(Ui.dp(this, 76), Ui.dp(this, 76)));
+            row.addView(Ui.space(this, Ui.dp(this, 14), 1));
+            LinearLayout col = Ui.column(this);
+            col.setGravity(Ui.grav());
+            col.addView(Ui.text(this, S.t("storage_title"), 15f, th.text, true));
+            storageLine = Ui.text(this, "…", 13f, th.text, true);
+            col.addView(storageLine);
+            storageLine2 = Ui.text(this, "", 12f, th.sub, false);
+            col.addView(storageLine2);
+            row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+            card.addView(row);
+            storagePercent = null;
+            storageBar = null;
+            return card;
+        }
+
+        LinearLayout head = Ui.row(this);
+        head.addView(Ui.text(this, S.t("storage_title"), 15f, th.text, true));
+        head.addView(Ui.weightSpace(this));
+        storagePercent = Ui.text(this, "", 11f, th.sub, false);
+        head.addView(storagePercent);
+        card.addView(head);
+
+        storageLine = Ui.text(this, "…", 15f, th.text, true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Ui.dp(this, 10);
+        card.addView(storageLine, lp);
+
+        storageBar = new SegBar(this);
+        storageBar.followLanguage();
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 8));
+        bp.topMargin = Ui.dp(this, 10);
+        card.addView(storageBar, bp);
+        storageRing = null;
+        return card;
+    }
+
+    private View tileGrid() {
+        LinearLayout grid = Ui.column(this);
+        for (int row = 0; row < 2; row++) {
+            LinearLayout r = Ui.row(this);
+            for (int i = 0; i < 3; i++) {
+                final int idx = row * 3 + i;
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+                lp.leftMargin = i == 0 ? 0 : Ui.dp(this, 8);
+                lp.rightMargin = i == 2 ? 0 : Ui.dp(this, 8);
+                r.addView(tile(idx), lp);
+            }
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+            rp.topMargin = row == 0 ? 0 : Ui.dp(this, 14);
+            grid.addView(r, rp);
+        }
+        return grid;
+    }
+
+    private View tile(final int idx) {
+        SquareTile t = new SquareTile(this);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+        t.setBackground(Ui.gradient(this, th.tileTop, th.tileBottom, 20));
+        Ui.addRipple(this, t, th, 20);
+
+        FrameLayout badge = new FrameLayout(this);
+        badge.setBackground(Ui.round(this, th.badge, 12));
+        LineIcon ic = new LineIcon(this).kind(TILE_ICON[idx]).color(0xFFFFFFFF);
+        badge.addView(ic, new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.CENTER));
+        t.addView(badge, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+
+        TextView label = Ui.text(this, label(idx), 13f, 0xFFFFFFFF, true);
+        label.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Ui.dp(this, 8);
+        t.addView(label, lp);
+
+        TextView size = Ui.text(this, "…", 10f, 0xCCFFFFFF, false);
+        size.setGravity(Gravity.CENTER);
+        tileSizes[idx] = size;
+        t.addView(size);
+
+        t.setOnClickListener(v -> openTile(idx));
+        return t;
+    }
+
+    private String label(int idx) {
+        switch (idx) {
+            case 0: return S.t("tile_images");
+            case 1: return S.t("tile_video");
+            case 2: return S.t("tile_docs");
+            case 3: return S.t("tile_audio");
+            case 4: return S.t("tile_apps");
+            default: return S.t("tile_downloads");
+        }
+    }
+
+    private View trashCard() {
+        LinearLayout card = Ui.card(this, th, 18, true);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        card.addView(Ui.iconBadge(this, LineIcon.TRASH, 42, th.tileTop, 0xFFFFFFFF, 12),
+                new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42)));
+        card.addView(Ui.space(this, Ui.dp(this, 12), 1));
+        LinearLayout col = Ui.column(this);
+        col.setGravity(Ui.grav());
+        col.addView(Ui.text(this, S.t("trash_title"), 15f, th.text, true));
+        trashSub = Ui.text(this, "…", 11f, th.sub, false);
+        col.addView(trashSub);
+        card.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+        card.setOnClickListener(v -> startActivity(new Intent(this, TrashActivity.class)));
+        return card;
+    }
+
+    private View partsCard() {
+        LinearLayout card = Ui.card(this, th, 18, true);
+        card.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+
+        LinearLayout head = Ui.row(this);
+        head.addView(Ui.text(this, S.t("parts_title"), 15f, th.text, true));
+        head.addView(Ui.weightSpace(this));
+        head.addView(Ui.text(this, S.t("parts_hint"), 10f, th.sub, false));
+        card.addView(head);
+
+        partsBar = new SegBar(this);
+        partsBar.followLanguage();
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 8));
+        bp.topMargin = Ui.dp(this, 10);
+        card.addView(partsBar, bp);
+
+        partsRow = Ui.row(this);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+        rp.topMargin = Ui.dp(this, 8);
+        card.addView(partsRow, rp);
+
+        card.setOnClickListener(v -> openBrowser(BrowserActivity.MODE_DIR,
+                Environment.getExternalStorageDirectory().getAbsolutePath(), S.t("title_phone_files")));
+        return card;
+    }
+
+    private View searchCapsule() {
+        LinearLayout pill = Ui.row(this);
+        pill.setGravity(Gravity.CENTER);
+        pill.setBackground(Ui.roundStroke(this, th.dark ? 0x33FFFFFF : 0x66FFFFFF, th.cardStroke, 22, 1));
+        Ui.addRipple(this, pill, th, 22);
+        pill.addView(new LineIcon(this).kind(LineIcon.SEARCH).color(th.sub),
+                new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
+        TextView t = Ui.text(this, S.t("search"), 13f, th.sub, false);
+        t.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.leftMargin = Ui.dp(this, 8);
+        pill.addView(t, lp);
+        pill.setOnClickListener(v -> startActivity(new Intent(this, SearchActivity.class)));
+        return pill;
+    }
+
+    private void showMenu() {
+        MenuSheet.show(this, th, () -> recreate());
+    }
+
+    private void openTile(int idx) {
+        switch (idx) {
+            case 0: openBrowser(BrowserActivity.MODE_IMAGES, null, S.t("tile_images")); break;
+            case 1: openBrowser(BrowserActivity.MODE_VIDEO, null, S.t("tile_video")); break;
+            case 2: openBrowser(BrowserActivity.MODE_DOCS, null, S.t("tile_docs")); break;
+            case 3: openBrowser(BrowserActivity.MODE_AUDIO, null, S.t("tile_audio")); break;
+            case 4: openBrowser(BrowserActivity.MODE_APPS, null, S.t("tile_apps")); break;
+            default: openBrowser(BrowserActivity.MODE_DIR, MediaRepo.downloadsDir().getAbsolutePath(), S.t("tile_downloads")); break;
+        }
+    }
+
+    private void openBrowser(int mode, String path, String title) {
+        Intent i = new Intent(this, BrowserActivity.class);
+        i.putExtra(BrowserActivity.EXTRA_MODE, mode);
+        if (path != null) i.putExtra(BrowserActivity.EXTRA_PATH, path);
+        i.putExtra(BrowserActivity.EXTRA_TITLE, title);
+        startActivity(i);
+    }
+
+    private void refresh() {
+        new Thread(() -> {
+            Scan quick = null;
+            try { quick = Scan.quick(getApplicationContext()); } catch (Exception ignored) { }
+            final Scan fq = quick;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (fq != null) { scan = fq; hasFull = false; applyScan(); }
+                updatePermissionBar();
+            });
+            Scan full = null;
+            try { full = Scan.runCached(getApplicationContext()); } catch (Exception ignored) { }
+            final Scan ff = full;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (ff != null) { scan = ff; hasFull = true; applyScan(); }
+            });
+        }).start();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(req, perms, results);
+        updatePermissionBar();
+        refresh();
+    }
+
+    private void applyScan() {
+        if (scan == null || scan.volumes.isEmpty()) return;
+        StorageUtils.Volume v = scan.volumes.get(0);
+        long total = v.total, free = v.free, used = v.used();
+
+        if (storageLine2 != null) {
+            storageLine.setText(S.t("storage_used_short", StorageUtils.formatSize(used)));
+            storageLine2.setText(S.t("storage_of_total", StorageUtils.formatSize(total)));
+        } else {
+            storageLine.setText(S.t("storage_used", StorageUtils.formatSize(used), StorageUtils.formatSize(total)));
+        }
+        float frac = (float) ((double) used / Math.max(1, total));
+        if (storagePercent != null) storagePercent.setText(total > 0 ? Math.round(used * 100.0 / total) + "%" : "");
+        if (storageBar != null) storageBar.set(th.track, new float[]{frac, 1f}, new int[]{th.accent, Color.TRANSPARENT});
+        if (storageRing != null) storageRing.setFraction(frac);
+
+        if (!hasFull) return;
+
+        for (int i = 0; i < 6; i++) {
+            if (tileSizes[i] != null) tileSizes[i].setText(StorageUtils.formatSize(scan.size[TILE_CAT[i]]));
+        }
+        trashSub.setText(scan.trashCount == 0 ? S.t("trash_empty") : S.t("trash_items", scan.trashCount));
+
+        long apps = scan.size[StorageUtils.CAT_APPS];
+        long images = scan.size[StorageUtils.CAT_IMAGES];
+        long other = scan.size[StorageUtils.CAT_VIDEO] + scan.size[StorageUtils.CAT_AUDIO] + scan.size[StorageUtils.CAT_DOCS] + scan.size[StorageUtils.CAT_DOWNLOADS];
+        long system = Math.max(0, used - apps - images - other);
+        long[] vals = {system, apps, images, other};
+        float denom = Math.max(1, used);
+        partsBar.set(th.track, new float[]{vals[0] / denom, vals[1] / denom, vals[2] / denom, vals[3] / denom},
+                new int[]{th.shades[0], th.shades[1], th.shades[2], th.shades[3]});
+
+        partsRow.removeAllViews();
+        String[] names = {S.t("parts_system"), S.t("parts_apps"), S.t("parts_images"), S.t("parts_other")};
+        for (int i = 0; i < 4; i++) {
+            final int idx = i;
+            LinearLayout col = Ui.column(this);
+            col.setGravity(Gravity.CENTER);
+            TextView name = Ui.text(this, names[i], 10f, th.sub, false);
+            name.setGravity(Gravity.CENTER);
+            TextView val = Ui.text(this, StorageUtils.formatSize(vals[i]), 11f, th.text, true);
+            val.setGravity(Gravity.CENTER);
+            col.addView(val);
+            col.addView(name);
+            col.setOnClickListener(view -> openPart(idx));
+            partsRow.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+        }
+    }
+
+    private void openPart(int idx) {
+        switch (idx) {
+            case 0: openBrowser(BrowserActivity.MODE_DIR, Environment.getExternalStorageDirectory().getAbsolutePath() + "/Android", S.t("title_system_files")); break;
+            case 1: openBrowser(BrowserActivity.MODE_DIR, Environment.getExternalStorageDirectory().getAbsolutePath() + "/Android/data", S.t("title_app_files")); break;
+            case 2: openBrowser(BrowserActivity.MODE_IMAGES, null, S.t("tile_images")); break;
+            default: openBrowser(BrowserActivity.MODE_DIR, Environment.getExternalStorageDirectory().getAbsolutePath(), S.t("title_other_files")); break;
+        }
+    }
+
+    private void updatePermissionBar() {
+        if (permStrip == null) return;
+        permStrip.removeAllViews();
+        permStrip.setVisibility(View.GONE);
+        boolean needAll = false;
+        try {
+            needAll = Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager();
+        } catch (Throwable ignored) { }
+        if (needAll) {
+            permStrip.setVisibility(View.VISIBLE);
+            permStrip.addView(Ui.text(this, S.t("perm_all_files"), 11f, th.text, false),
+                    new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView btn = allowButton();
+            btn.setOnClickListener(v -> {
+                try {
+                    Intent i = new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+                    i.setData(android.net.Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                } catch (Exception e) {
+                    Ui.toast(this, S.t("perm_all_files"));
+                }
+            });
+            permStrip.addView(btn);
+            return;
+        }
+        String[] missing = missingMediaPerms();
+        if (missing.length > 0) {
+            permStrip.setVisibility(View.VISIBLE);
+            permStrip.addView(Ui.text(this, S.t("perm_media"), 11f, th.text, false),
+                    new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView btn = allowButton();
+            btn.setOnClickListener(v -> requestPermissions(missing, 91));
+            permStrip.addView(btn);
+        }
+    }
+
+    private TextView allowButton() {
+        TextView btn = Ui.text(this, S.t("common_allow"), 12f, th.dark ? 0xFF08161F : 0xFFFFFFFF, true);
+        btn.setGravity(Gravity.CENTER);
+        btn.setBackground(Ui.round(this, th.accent, 12));
+        Ui.addRipple(this, btn, th, 12);
+        btn.setPadding(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6));
+        return btn;
+    }
+
+    private String[] missingMediaPerms() {
+        if (Build.VERSION.SDK_INT < 33) return new String[0];
+        java.util.List<String> need = new java.util.ArrayList<>();
+        String[] all = {"android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_AUDIO"};
+        for (String p : all) {
+            if (checkSelfPermission(p) != android.content.pm.PackageManager.PERMISSION_GRANTED) need.add(p);
+        }
+        return need.toArray(new String[0]);
+    }
+
+    /** Keeps the section tiles perfectly square. */
+    static class SquareTile extends LinearLayout {
+        SquareTile(Context c) { super(c); }
+
+        @Override
+        protected void onMeasure(int w, int h) {
+            int width = MeasureSpec.getSize(w);
+            super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY));
+        }
+    }
+}

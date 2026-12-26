@@ -1,14 +1,9 @@
-.keystore.properties
-keystore.properties
-keystore/
-build/
-*/build/
-.gradle/
-local.properties
-*.apk
-fm-release.p12
-
-# signing material never lives in the repo
+out/
 keys/
-*.pem
-*.idsig
+*.apk
+*.jks
+test/classes/
+test/aar/
+test/cp.txt
+test/cp2.txt
+shots/
