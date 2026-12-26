@@ -270,16 +270,25 @@ public class Ui {
     /** How many guarded taps have thrown. Tests assert this stays at zero. */
     public static int guardFailures = 0;
 
+    /** Every exception a guarded tap caught, with the row that threw it, newest last. */
+    public static final java.util.List<String> guardErrors = new java.util.ArrayList<>();
+
     /** Runs a tap handler; if it throws, the screen shows the error text instead of the app dying. */
     public static void guard(final android.app.Activity a, final Runnable work) {
+        guard(a, "", work);
+    }
+
+    /** Same, but remembers which row threw so the log says where it came from. */
+    public static void guard(final android.app.Activity a, final String where, final Runnable work) {
         try {
             work.run();
         } catch (final Throwable t) {
             guardFailures++;
+            String trace = android.util.Log.getStackTraceString(t);
+            guardErrors.add(where + " → " + t + "\n" + trace);
+            try { CrashLog.append(a, where, t); } catch (Throwable ignored) { }
             try { CrashLog.save(a, t); } catch (Throwable ignored) { }
-            try {
-                showError(a, t);
-            } catch (Throwable ignored) { }
+            try { showError(a, t); } catch (Throwable ignored) { }
         }
     }
 
@@ -289,7 +298,7 @@ public class Ui {
         final String text = CrashLog.describe(t);
         try {
             new android.app.AlertDialog.Builder(a)
-                    .setTitle("خطأ / Error")
+                    .setTitle(S.t("crash_dialog_title", t.getClass().getSimpleName()))
                     .setMessage(text)
                     .setPositiveButton("نسخ / Copy", (d, w) -> {
                         try {

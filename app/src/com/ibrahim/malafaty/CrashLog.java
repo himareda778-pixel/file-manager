@@ -28,6 +28,30 @@ public class CrashLog {
         } catch (Throwable ignored) { }
     }
 
+    /** Appends one caught exception with the row it came from, newest last. */
+    public static void append(Context c, String where, Throwable t) {
+        try (FileOutputStream out = new FileOutputStream(new File(c.getFilesDir(), "crash-log.txt"), true)) {
+            String head = "\n===== " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+                    .format(new java.util.Date()) + "  " + where + " =====\n";
+            out.write(head.getBytes("UTF-8"));
+            out.write(describe(t).getBytes("UTF-8"));
+        } catch (Throwable ignored) { }
+    }
+
+    public static String log(Context c) {
+        try {
+            File f = new File(c.getFilesDir(), "crash-log.txt");
+            if (!f.exists()) return null;
+            byte[] b = new byte[(int) f.length()];
+            try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+                int n = in.read(b);
+                return n <= 0 ? null : new String(b, 0, n, "UTF-8");
+            }
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     public static String last(Context c) {
         try {
             File f = file(c);

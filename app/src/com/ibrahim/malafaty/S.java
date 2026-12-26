@@ -72,6 +72,8 @@ public class S {
         p("parts_system", "النظام", "System");
         p("parts_apps", "التطبيقات", "Apps");
         p("parts_images", "الصور", "Photos");
+        p("parts_video", "الفيديو", "Videos");
+        p("parts_docs", "المستندات", "Documents");
         p("parts_other", "أخرى", "Other");
         p("storage_unknown", "غير متاح", "Not available");
         p("search", "بحث", "Search");
@@ -86,9 +88,15 @@ public class S {
         p("common_copy", "نسخ", "Copy");
         p("crash_title", "التطبيق أغلق آخر مرة — التفاصيل", "The app closed last time - details");
         p("crash_card_title", "التطبيق قفل آخر مرة", "The app closed last time");
+        p("crash_dialog_title", "خطأ: %s", "Error: %s");
+        p("settings_error_log", "تقرير الأخطاء", "Error report");
+        p("perms_first_title", "الصلاحيات", "Permissions");
+        p("perms_first_body", "عشان المساحة والأقسام تظهر صح:\n• «الوصول إلى كل الملفات» لتصفح مجلدات الهاتف.\n• صلاحية الصور والفيديو والصوت لعرض الأقسام.\n• «إحصاءات الاستخدام» لحساب حجم التطبيقات.\nمن غيرها الأرقام هتظهر «غير متاح».", "For the storage numbers to be right:\n• All files access, to browse the phone folders.\n• Photos, video and audio permission for the sections.\n• Usage access, to measure the apps.\nWithout them the numbers show as not available.");
+        p("perms_grant", "منح الآن", "Grant now");
         p("crash_card_sub", "اضغط شوف السبب", "Tap to see the reason");
         p("crash_clear", "مسح", "Clear");
         p("common_copied", "تم النسخ", "Copied");
+        p("error_log_empty", "مفيش أخطاء مسجلة", "No errors logged");
         p("perm_title", "صلاحيات الوصول", "Access permissions");
         p("perm_body", "لكي يعمل التطبيق على ملفاتك:\n• «الوصول إلى كل الملفات» لتصفح مجلدات الهاتف.\n• صلاحية الصور والفيديو والصوت لعرض الأقسام.\n• صلاحية الإشعارات لتنبيه امتلاء التخزين.\nيمكنك منحها الآن، أو لاحقاً من الإعدادات.", "For the app to work with your files:\n• All files access to browse the phone folders.\n• Photos, video and audio permission for the sections.\n• Notifications for the storage alert.\nYou can grant them now or later from Settings.");
         p("perm_continue", "متابعة", "Continue");

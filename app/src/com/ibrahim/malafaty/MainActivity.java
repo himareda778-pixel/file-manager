@@ -51,6 +51,31 @@ public class MainActivity extends Activity {
 
     private String permState = "";
 
+    /** First launch: ask for the permissions the numbers depend on, in one clear place. */
+    private void askPermissionsOnce() {
+        if (Prefs.permsAsked(this)) return;
+        Prefs.setPermsAsked(this, true);
+        try {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(S.t("perms_first_title"))
+                    .setMessage(S.t("perms_first_body"))
+                    .setPositiveButton(S.t("perms_grant"), (d, w) -> {
+                        try { requestPermissions(new String[]{"android.permission.READ_MEDIA_IMAGES",
+                                "android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_AUDIO",
+                                "android.permission.POST_NOTIFICATIONS"}, 91); } catch (Throwable ignored) { }
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                                    .setData(android.net.Uri.parse("package:" + getPackageName())));
+                        } catch (Throwable ignored) { }
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS));
+                        } catch (Throwable ignored) { }
+                    })
+                    .setNegativeButton(S.t("perm_later"), null)
+                    .show();
+        } catch (Throwable ignored) { }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -189,6 +214,7 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         root.setLayoutDirection(Ui.dir());
+        askPermissionsOnce();
     }
 
     private View gap(int dp) { return Ui.space(this, 1, Ui.dp(this, dp)); }
@@ -347,9 +373,9 @@ public class MainActivity extends Activity {
         bp.topMargin = Ui.dp(this, 10);
         card.addView(partsBar, bp);
 
-        partsRow = Ui.row(this);
+        partsRow = Ui.column(this);
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-        rp.topMargin = Ui.dp(this, 8);
+        rp.topMargin = Ui.dp(this, 10);
         card.addView(partsRow, rp);
 
         card.setOnClickListener(v -> openBrowser(BrowserActivity.MODE_DIR,
@@ -467,31 +493,43 @@ public class MainActivity extends Activity {
 
         long appsRaw = scan.size[StorageUtils.CAT_APPS];
         long imagesRaw = scan.size[StorageUtils.CAT_IMAGES];
-        long restRaw = scan.size[StorageUtils.CAT_VIDEO] + scan.size[StorageUtils.CAT_AUDIO]
-                + scan.size[StorageUtils.CAT_DOCS] + scan.size[StorageUtils.CAT_DOWNLOADS];
+        long videosRaw = scan.size[StorageUtils.CAT_VIDEO];
+        long docsRaw = scan.size[StorageUtils.CAT_DOCS] + scan.size[StorageUtils.CAT_DOWNLOADS];
         // an app never occupies zero bytes: a zero reading means the number is not available
         boolean appsKnown = StorageUtils.usageAccessGranted(this) && appsRaw > 0;
-        long[] vals = StorageUtils.parts(v.total, v.partition, v.free, appsRaw, imagesRaw, restRaw, appsKnown);
+        long[] vals = StorageUtils.parts(v.total, v.partition, v.free, appsRaw, imagesRaw, videosRaw, docsRaw, appsKnown);
         long denom = Math.max(1, v.used());
         partsBar.set(th.track, new float[]{vals[0] / (float) denom, vals[1] / (float) denom,
-                vals[2] / (float) denom, vals[3] / (float) denom}, SectionColors.BAR);
+                vals[2] / (float) denom, vals[3] / (float) denom, vals[4] / (float) denom,
+                vals[5] / (float) denom}, SectionColors.BAR);
 
         partsRow.removeAllViews();
-        String[] names = {S.t("parts_system"), S.t("parts_apps"), S.t("parts_images"), S.t("parts_other")};
-        for (int i = 0; i < 4; i++) {
-            final int idx = i;
-            LinearLayout col = Ui.column(this);
-            col.setGravity(Gravity.CENTER);
-            TextView name = Ui.text(this, names[i], 10f, th.sub, false);
-            name.setGravity(Gravity.CENTER);
-            boolean unknown = i == 1 && !appsKnown;
-            TextView val = Ui.text(this, unknown ? S.t("storage_unknown") : StorageUtils.formatSize(vals[i]),
-                    11f, unknown ? th.sub : th.text, true);
-            val.setGravity(Gravity.CENTER);
-            col.addView(val);
-            col.addView(name);
-            col.setOnClickListener(view -> openPart(idx));
-            partsRow.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+        String[] names = {S.t("parts_system"), S.t("parts_apps"), S.t("parts_images"),
+                S.t("parts_video"), S.t("parts_docs"), S.t("parts_other")};
+        for (int row = 0; row < 2; row++) {
+            LinearLayout line = Ui.row(this);
+            line.setLayoutDirection(Ui.dir());
+            for (int col = 0; col < 3; col++) {
+                final int idx = row * 3 + col;
+                LinearLayout item = Ui.row(this);
+                item.setGravity(Gravity.CENTER_VERTICAL);
+                View dot = new View(this);
+                dot.setBackground(Ui.round(this, SectionColors.BAR[idx], 6));
+                item.addView(dot, new LinearLayout.LayoutParams(Ui.dp(this, 8), Ui.dp(this, 8)));
+                item.addView(Ui.space(this, Ui.dp(this, 6), 1));
+                LinearLayout col2 = Ui.column(this);
+                col2.setGravity(Ui.grav());
+                boolean unknown = idx == 1 && !appsKnown;
+                col2.addView(Ui.text(this, names[idx], 10f, th.sub, false));
+                col2.addView(Ui.text(this, unknown ? S.t("storage_unknown") : StorageUtils.formatSize(vals[idx]),
+                        11f, unknown ? th.sub : th.text, true));
+                item.addView(col2, new LinearLayout.LayoutParams(0, -2, 1f));
+                item.setOnClickListener(view -> openPart(idx));
+                line.addView(item, new LinearLayout.LayoutParams(0, -2, 1f));
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            if (row > 0) lp.topMargin = Ui.dp(this, 6);
+            partsRow.addView(line, lp);
         }
     }
 

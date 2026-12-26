@@ -73,7 +73,7 @@ public class StorageJobService extends JobService {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(c, CHANNEL)
                 : new Notification.Builder(c);
-        b.setSmallIcon(android.R.drawable.stat_sys_warning)
+        b.setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(S.t("notif_title"))
                 .setContentText(S.t("notif_text", StorageUtils.formatSize(free), StorageUtils.formatSize(total), pct))
                 .setContentIntent(pi)

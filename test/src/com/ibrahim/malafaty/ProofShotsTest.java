@@ -98,7 +98,7 @@ public class ProofShotsTest {
     }
 
     @Test
-    public void viewerChooserDialog() throws Exception {
+    public void viewerOpensWithTheSystemPicker() throws Exception {
         Context c = RuntimeEnvironment.getApplication();
         Prefs.setThemeId(c, "cosmos");
         Prefs.setNightMode(c, "dark");
@@ -133,21 +133,17 @@ public class ProofShotsTest {
                 list.performItemClick(list.getChildAt(0), 0, list.getAdapter().getItemId(0));
         }
         idle();
-        AlertDialog d = ShadowAlertDialog.getLatestAlertDialog();
-        if (d == null || !d.isShowing()) throw new AssertionError("no viewer chooser dialog appeared");
-        View dv = d.getWindow().getDecorView();
-        dv.measure(View.MeasureSpec.makeMeasureSpec(Math.round(W * 0.86f), View.MeasureSpec.AT_MOST),
-                View.MeasureSpec.makeMeasureSpec(H / 2, View.MeasureSpec.AT_MOST));
-        dv.layout(0, 0, dv.getMeasuredWidth(), dv.getMeasuredHeight());
-        Bitmap dialogBmp = Bitmap.createBitmap(dv.getMeasuredWidth(), dv.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
-        dv.draw(new Canvas(dialogBmp));
+        // the in-app viewer is gone: a picture now goes to the phone's own picker
+        android.content.Intent started = org.robolectric.Shadows.shadowOf(a).getNextStartedActivity();
+        if (started == null) throw new AssertionError("tapping a picture started nothing");
+        String action = started.getAction();
+        if (!android.content.Intent.ACTION_VIEW.equals(action) && !android.content.Intent.ACTION_CHOOSER.equals(action))
+            throw new AssertionError("a picture must open with the system picker, not " + action);
 
         Bitmap out = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas oc = new Canvas(out);
         oc.drawBitmap(behind, 0, 0, null);
-        oc.drawColor(0x66000000);
-        oc.drawBitmap(dialogBmp, (W - dialogBmp.getWidth()) / 2f, (H - dialogBmp.getHeight()) / 2f, null);
-        save(out, "viewer_chooser");
+        save(out, "viewer_system_picker");
         a.finish();
     }
 

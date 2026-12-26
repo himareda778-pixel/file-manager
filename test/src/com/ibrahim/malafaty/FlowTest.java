@@ -248,8 +248,8 @@ public class FlowTest {
                 {5_000_000_000L, 4_999_999_999L, 10, 3_000_000_000L, 0, 0},
         };
         for (long[] k : cases) {
-            long[] p = StorageUtils.parts(k[0], k[1], k[2], k[3], k[4], k[5], true);
-            long sum = p[0] + p[1] + p[2] + p[3];
+            long[] p = StorageUtils.parts(k[0], k[1], k[2], k[3], k[4], k[5], 0, true);
+            long sum = p[0] + p[1] + p[2] + p[3] + p[4] + p[5];
             long used = Math.max(0, k[0] - Math.max(0, k[2]));
             assertEquals("sum for used=" + used, used, sum);
             assertEquals("system is the gap between capacity and the partition", Math.max(0, k[0] - k[1]), p[0]);
@@ -265,7 +265,7 @@ public class FlowTest {
         assertEquals("app", Prefs.viewerFor(c, "image"));
         Prefs.setViewerFor(c, "video", "device");
         assertEquals("device", Prefs.viewerFor(c, "video"));
-        assertEquals(4, SectionColors.BAR.length);
+        assertEquals(6, SectionColors.BAR.length);
         java.util.HashSet<Integer> uniq = new java.util.HashSet<>();
         for (int col : SectionColors.BAR) assertTrue("duplicate section colour", uniq.add(col));
     }

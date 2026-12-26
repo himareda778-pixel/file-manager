@@ -138,20 +138,19 @@ public class StorageUtils {
      * @param appsKnown false when usage access is not granted, so apps is reported as unknown
      */
     public static long[] parts(long capacity, long partition, long free,
-                               long appsRaw, long imagesRaw, long restRaw, boolean appsKnown) {
+                               long appsRaw, long imagesRaw, long videosRaw, long docsRaw, boolean appsKnown) {
         long cap = Math.max(0, capacity);
         long part = Math.max(0, partition);
-        long system = Math.max(0, cap - part);
+        long used = Math.max(0, cap - Math.max(0, free));
+        // the real gap between the advertised capacity and the partition, never more than what is used
+        long system = Math.max(0, Math.min(cap - part, used));
         long dataUsed = Math.max(0, Math.min(part, part - Math.max(0, free)));
         long apps = appsKnown ? Math.min(Math.max(0, appsRaw), dataUsed) : 0;
         long images = Math.min(Math.max(0, imagesRaw), Math.max(0, dataUsed - apps));
-        long other = Math.max(0, dataUsed - apps - images);
-        // if the categories measured more than the partition holds, keep the sum honest
-        long measured = apps + images + Math.min(Math.max(0, restRaw), other);
-        if (measured > dataUsed) {
-            other = Math.max(0, dataUsed - apps - images);
-        }
-        return new long[]{system, apps, images, other};
+        long videos = Math.min(Math.max(0, videosRaw), Math.max(0, dataUsed - apps - images));
+        long docs = Math.min(Math.max(0, docsRaw), Math.max(0, dataUsed - apps - images - videos));
+        long other = Math.max(0, dataUsed - apps - images - videos - docs);
+        return new long[]{system, apps, images, videos, docs, other};
     }
 
     /** True when the app may read per-app storage numbers. Without it they are unknown, not zero. */
@@ -258,7 +257,8 @@ public class StorageUtils {
     }
 
     private static String trim(double v) {
-        if (v >= 10) return String.format(Locale.US, "%.0f", v);
+        // 68.4 stays 68.4 and 128 stays 128: a fraction is shown when there is one
+        if (Math.abs(v - Math.rint(v)) < 0.05) return String.format(Locale.US, "%.0f", v);
         return String.format(Locale.US, "%.1f", v);
     }
 

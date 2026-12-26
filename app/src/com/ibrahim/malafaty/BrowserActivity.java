@@ -394,6 +394,9 @@ public class BrowserActivity extends Activity {
         LineIcon g = (LineIcon) tags[1];
         TextView name = (TextView) tags[2];
         TextView size = (TextView) tags[3];
+        boolean media = it.kind == FileItem.KIND_IMAGE || it.kind == FileItem.KIND_VIDEO;
+        name.setVisibility(media ? View.GONE : View.VISIBLE);
+        size.setVisibility(media ? View.GONE : View.VISIBLE);
         name.setText("\u2066" + it.name + "\u2069");
         size.setText(it.dir ? S.t("browser_folder") : StorageUtils.formatSize(it.size));
         bindIcon(img, g, it, 96);
@@ -495,13 +498,7 @@ public class BrowserActivity extends Activity {
     }
 
     private void openFile(FileItem it) {
-        String kind = viewerKind(it);
-        if (kind != null) {
-            String pref = Prefs.viewerFor(this, kind);
-            if (pref.isEmpty()) { askViewer(it, kind); return; }
-            openWithViewer(it, pref);
-            return;
-        }
+        // the owner wants the phone's own picker for every file, with no in-app viewer in between
         openExternally(it);
     }
 

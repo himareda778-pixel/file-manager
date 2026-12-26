@@ -143,11 +143,13 @@ public class StorageShotTest {
                .append(" system=").append(parts[0])
                .append(" apps=").append(parts[1])
                .append(" images=").append(parts[2])
-               .append(" other=").append(parts[3])
+               .append(" videos=").append(parts[3])
+               .append(" docs=").append(parts[4])
+               .append(" other=").append(parts[5])
                .append("\n");
             assertEquals("capacity must come from the volume, not the partition", 128_000_000_000L, v.total);
             assertTrue("system must not be zero", parts[0] > 0);
-            assertEquals("the four parts must add up to used", used, parts[0] + parts[1] + parts[2] + parts[3]);
+            assertEquals("the six parts must add up to used", used, parts[0] + parts[1] + parts[2] + parts[3] + parts[4] + parts[5]);
             assertTrue("used must not be zero", used > 0);
             a.finish();
         }
@@ -161,13 +163,12 @@ public class StorageShotTest {
 
     private long[] partsOf(Activity a, StorageUtils.Volume v, long used) {
         long apps = StorageUtils.appsSize(a);
-        long images = StorageUtils.categorySize(a, StorageUtils.CAT_IMAGES)
-                + StorageUtils.categorySize(a, StorageUtils.CAT_VIDEO)
-                + StorageUtils.categorySize(a, StorageUtils.CAT_AUDIO);
-        long rest = StorageUtils.categorySize(a, StorageUtils.CAT_DOCS)
+        long images = StorageUtils.categorySize(a, StorageUtils.CAT_IMAGES);
+        long videos = StorageUtils.categorySize(a, StorageUtils.CAT_VIDEO);
+        long docs = StorageUtils.categorySize(a, StorageUtils.CAT_DOCS)
                 + StorageUtils.categorySize(a, StorageUtils.CAT_DOWNLOADS);
-        return StorageUtils.parts(v.total, v.partition, v.free, apps, images, rest,
-                StorageUtils.usageAccessGranted(a));
+        return StorageUtils.parts(v.total, v.partition, v.free, apps, images, videos, docs,
+                StorageUtils.usageAccessGranted(a) && apps > 0);
     }
 
     private void collect(View v, List<String> out) {

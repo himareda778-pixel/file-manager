@@ -73,7 +73,7 @@ public class SettingsCrashTest {
         Activity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
         idle();
         int count = rows(a).size();
-        assertTrue("no settings rows found", count >= 12);
+        assertTrue("no settings rows found: " + count, count >= 10);
 
         for (int i = 0; i < count; i++) {
             Activity cur = a;

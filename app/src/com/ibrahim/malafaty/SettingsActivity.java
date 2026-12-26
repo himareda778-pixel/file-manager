@@ -104,11 +104,6 @@ public class SettingsActivity extends Activity {
         page.addView(gap(8));
         page.addView(row(LineIcon.LOCK, S.t("settings_perms"), "", this::openPermissions));
         page.addView(gap(8));
-        page.addView(row(LineIcon.IMAGE, S.t("viewer_image"), viewerLabel("image"), () -> viewerDialog("image")));
-        page.addView(gap(8));
-        page.addView(row(LineIcon.VIDEO, S.t("viewer_video"), viewerLabel("video"), () -> viewerDialog("video")));
-        page.addView(gap(8));
-        page.addView(row(LineIcon.AUDIO, S.t("viewer_audio"), viewerLabel("audio"), () -> viewerDialog("audio")));
         page.addView(gap(16));
 
         page.addView(sectionTitle(S.t("settings_protection")));
@@ -133,6 +128,8 @@ public class SettingsActivity extends Activity {
         page.addView(gap(16));
 
         page.addView(sectionTitle(S.t("settings_info")));
+        page.addView(row(LineIcon.INFO, S.t("settings_error_log"), "", this::showErrorLog));
+        page.addView(gap(8));
         page.addView(row(LineIcon.INFO, S.t("settings_about"), S.t("settings_about_sub", Ui.versionName(this)),
                 () -> startActivity(new Intent(this, AboutActivity.class))));
     }
@@ -165,7 +162,7 @@ public class SettingsActivity extends Activity {
         }
         r.addView(Ui.space(this, Ui.dp(this, 6), 1));
         r.addView(Ui.text(this, "\u2039", 18f, th.sub, false));
-        r.setOnClickListener(v -> Ui.guard(this, onClick));
+        r.setOnClickListener(v -> Ui.guard(this, title, onClick));
         return r;
     }
 
@@ -187,12 +184,12 @@ public class SettingsActivity extends Activity {
         sw.setThumbTintList(android.content.res.ColorStateList.valueOf(checked ? th.accent : Ui.alpha(th.sub, 0.8f)));
         sw.setTrackTintList(android.content.res.ColorStateList.valueOf(checked ? Ui.alpha(th.accent, 0.55f) : Ui.alpha(th.sub, 0.28f)));
         r.addView(sw);
-        sw.setOnClickListener(v -> Ui.guard(this, () -> {
+        sw.setOnClickListener(v -> Ui.guard(this, title, () -> {
             final boolean on = sw.isChecked();
             boolean keep = cb.onToggle(on);
             if (!keep) sw.setChecked(!on);
         }));
-        r.setOnClickListener(v -> Ui.guard(this, () -> {
+        r.setOnClickListener(v -> Ui.guard(this, title, () -> {
             sw.setChecked(!sw.isChecked());
             boolean keep = cb.onToggle(sw.isChecked());
             if (!keep) sw.setChecked(!sw.isChecked());
@@ -460,5 +457,25 @@ public class SettingsActivity extends Activity {
         }
         restartUi();
         return true;
+    }
+
+    /** Shows everything the guard caught, with a copy button, so a screenshot is enough. */
+    private void showErrorLog() {
+        String log = CrashLog.log(this);
+        if (log == null || log.isEmpty()) log = CrashLog.last(this);
+        if (log == null || log.isEmpty()) log = S.t("error_log_empty");
+        final String text = log;
+        dlg().setTitle(S.t("settings_error_log"))
+                .setMessage(text.length() > 3000 ? text.substring(0, 3000) : text)
+                .setPositiveButton(S.t("common_copy"), (d, w) -> {
+                    try {
+                        android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                                getSystemService(CLIPBOARD_SERVICE);
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("log", text));
+                        Ui.toast(this, S.t("common_copied"));
+                    } catch (Throwable ignored) { }
+                })
+                .setNegativeButton(S.t("perm_later"), null)
+                .show();
     }
 }
