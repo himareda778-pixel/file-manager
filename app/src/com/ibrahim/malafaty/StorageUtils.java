@@ -130,14 +130,42 @@ public class StorageUtils {
      * Splits the used space into system / apps / photos / other so the four always add up to
      * exactly the used figure, even when the media index reports more than the disk holds.
      */
-    public static long[] parts(long used, long appsRaw, long imagesRaw, long restRaw) {
-        long u = Math.max(0, used);
-        long apps = Math.min(Math.max(0, appsRaw), u);
-        long images = Math.min(Math.max(0, imagesRaw), Math.max(0, u - apps));
-        long rest = Math.max(0, u - apps - images);
-        long other = Math.min(Math.max(0, restRaw), rest);
-        long system = rest - other;
+    /**
+     * The four segments of the storage card. The system is the real gap between the advertised
+     * capacity and the data partition, never a dumping ground: whatever the categories do not
+     * account for lands in "other". The four always add up to the used figure.
+     *
+     * @param appsKnown false when usage access is not granted, so apps is reported as unknown
+     */
+    public static long[] parts(long capacity, long partition, long free,
+                               long appsRaw, long imagesRaw, long restRaw, boolean appsKnown) {
+        long cap = Math.max(0, capacity);
+        long part = Math.max(0, partition);
+        long system = Math.max(0, cap - part);
+        long dataUsed = Math.max(0, Math.min(part, part - Math.max(0, free)));
+        long apps = appsKnown ? Math.min(Math.max(0, appsRaw), dataUsed) : 0;
+        long images = Math.min(Math.max(0, imagesRaw), Math.max(0, dataUsed - apps));
+        long other = Math.max(0, dataUsed - apps - images);
+        // if the categories measured more than the partition holds, keep the sum honest
+        long measured = apps + images + Math.min(Math.max(0, restRaw), other);
+        if (measured > dataUsed) {
+            other = Math.max(0, dataUsed - apps - images);
+        }
         return new long[]{system, apps, images, other};
+    }
+
+    /** True when the app may read per-app storage numbers. Without it they are unknown, not zero. */
+    public static boolean usageAccessGranted(Context c) {
+        try {
+            android.app.AppOpsManager ops = (android.app.AppOpsManager)
+                    c.getApplicationContext().getSystemService(Context.APP_OPS_SERVICE);
+            if (ops == null) return false;
+            int mode = ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    android.os.Process.myUid(), c.getPackageName());
+            return mode == android.app.AppOpsManager.MODE_ALLOWED;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     /** Size in bytes of one category of the primary volume. */

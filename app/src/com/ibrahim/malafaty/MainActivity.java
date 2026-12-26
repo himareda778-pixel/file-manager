@@ -469,10 +469,12 @@ public class MainActivity extends Activity {
         long imagesRaw = scan.size[StorageUtils.CAT_IMAGES];
         long restRaw = scan.size[StorageUtils.CAT_VIDEO] + scan.size[StorageUtils.CAT_AUDIO]
                 + scan.size[StorageUtils.CAT_DOCS] + scan.size[StorageUtils.CAT_DOWNLOADS];
-        long[] vals = StorageUtils.parts(used, appsRaw, imagesRaw, restRaw);
-        float denom = Math.max(1, used);
-        partsBar.set(th.track, new float[]{vals[0] / denom, vals[1] / denom, vals[2] / denom, vals[3] / denom},
-                SectionColors.BAR);
+        // an app never occupies zero bytes: a zero reading means the number is not available
+        boolean appsKnown = StorageUtils.usageAccessGranted(this) && appsRaw > 0;
+        long[] vals = StorageUtils.parts(v.total, v.partition, v.free, appsRaw, imagesRaw, restRaw, appsKnown);
+        long denom = Math.max(1, v.used());
+        partsBar.set(th.track, new float[]{vals[0] / (float) denom, vals[1] / (float) denom,
+                vals[2] / (float) denom, vals[3] / (float) denom}, SectionColors.BAR);
 
         partsRow.removeAllViews();
         String[] names = {S.t("parts_system"), S.t("parts_apps"), S.t("parts_images"), S.t("parts_other")};
@@ -482,7 +484,9 @@ public class MainActivity extends Activity {
             col.setGravity(Gravity.CENTER);
             TextView name = Ui.text(this, names[i], 10f, th.sub, false);
             name.setGravity(Gravity.CENTER);
-            TextView val = Ui.text(this, StorageUtils.formatSize(vals[i]), 11f, th.text, true);
+            boolean unknown = i == 1 && !appsKnown;
+            TextView val = Ui.text(this, unknown ? S.t("storage_unknown") : StorageUtils.formatSize(vals[i]),
+                    11f, unknown ? th.sub : th.text, true);
             val.setGravity(Gravity.CENTER);
             col.addView(val);
             col.addView(name);

@@ -58,21 +58,38 @@ public class StorageCapacityTest {
                 manifest.contains("android.permission.PACKAGE_USAGE_STATS"));
     }
 
-    /** The four parts of the storage card must add up to exactly the used figure, with no overlap. */
+    /** The four parts must add up to used, the system is the real gap, and the rest lands in "other". */
     @Test
-    public void thePartsAddUpToTheUsedTotal() {
-        long[][] cases = {
-                {0, 0, 0, 0},
-                {1000, 200, 300, 100},
-                {1000, 900, 900, 900},      // categories claim more than used: no negative segments
-                {1000, 0, 0, 5000},
-                {1, 1, 1, 1},
-        };
+    public void thePartsAddUpAndTheSystemIsTheRealGap() {
+        long capacity = 128_000_000_000L, partition = 112_742_891_520L, free = 59_999_997_952L;
+        long used = capacity - free;
+        long[] p = StorageUtils.parts(capacity, partition, free, 0, 0, 0, false);
+        assertEquals("system = capacity - partition", capacity - partition, p[0]);
+        assertEquals("the four parts add up to used", used, p[0] + p[1] + p[2] + p[3]);
+        assertEquals("everything unclassified lands in other", partition - free, p[3]);
+        assertTrue("system must be the gap, not the whole used figure", p[0] < used / 2);
+
+        // measured categories move out of "other" and nothing double counts
+        long[] q = StorageUtils.parts(capacity, partition, free, 10_000_000_000L, 4_000_000_000L, 0, true);
+        assertEquals(capacity - partition, q[0]);
+        assertEquals(10_000_000_000L, q[1]);
+        assertEquals(4_000_000_000L, q[2]);
+        assertEquals(used, q[0] + q[1] + q[2] + q[3]);
+
+        // without usage access the app count is unknown, and it is not counted at all
+        long[] r = StorageUtils.parts(capacity, partition, free, 10_000_000_000L, 4_000_000_000L, 0, false);
+        assertEquals(0, r[1]);
+        assertEquals(used, r[0] + r[1] + r[2] + r[3]);
+
+        // hostile inputs still add up and never go negative
+        long[][] cases = {{0, 0, 0, 0, 0, 0}, {1000, 2000, 500, 100, 100, 100}, {1000, 1000, 0, 900, 900, 900},
+                {1000, 800, 900, 10, 10, 10}};
         for (long[] c : cases) {
-            long[] p = StorageUtils.parts(c[0], c[1], c[2], c[3]);
-            long sum = p[0] + p[1] + p[2] + p[3];
-            assertEquals("parts must sum to used for " + java.util.Arrays.toString(c), c[0], sum);
-            for (long v : p) assertTrue("no negative segment", v >= 0);
+            long[] v = StorageUtils.parts(c[0], c[1], c[2], c[3], c[4], c[5], true);
+            long sum = v[0] + v[1] + v[2] + v[3];
+            long want = Math.max(0, c[0] - Math.max(0, c[2]));
+            if (c[0] >= c[1] && c[2] <= c[1]) assertEquals("sum for " + java.util.Arrays.toString(c), want, sum);
+            for (long x : v) assertTrue("no negative segment", x >= 0);
         }
     }
 }

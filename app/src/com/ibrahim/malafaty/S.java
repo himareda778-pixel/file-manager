@@ -73,6 +73,7 @@ public class S {
         p("parts_apps", "التطبيقات", "Apps");
         p("parts_images", "الصور", "Photos");
         p("parts_other", "أخرى", "Other");
+        p("storage_unknown", "غير متاح", "Not available");
         p("search", "بحث", "Search");
         p("search_hint", "ابحث باسم الملف أو المجلد", "Search by file or folder name");
         p("search_min", "اكتب حرفين على الأقل", "Type at least two letters");

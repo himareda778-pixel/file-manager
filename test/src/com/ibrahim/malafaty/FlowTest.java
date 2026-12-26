@@ -239,17 +239,20 @@ public class FlowTest {
 
     @Test
     public void storagePartsAlwaysAddUp() {
+        // capacity, partition, free, apps, images, rest
         long[][] cases = {
-                {8_000_000_000L, 2_000_000_000L, 1_000_000_000L, 500_000_000L},
-                {0, 0, 0, 0},
-                {100, 500, 500, 500},          // media index larger than the disk
-                {1_000, 0, 1_000, 5_000},
-                {5_000_000_000L, 4_999_999_999L, 10, 3_000_000_000L},
+                {128_000_000_000L, 112_742_891_520L, 60_000_000_000L, 20_000_000_000L, 8_000_000_000L, 1_000_000_000L},
+                {8_000_000_000L, 8_000_000_000L, 2_000_000_000L, 1_000_000_000L, 500_000_000L, 0},
+                {0, 0, 0, 0, 0, 0},
+                {1000, 1000, 500, 900, 900, 900},      // categories claim more than the disk
+                {5_000_000_000L, 4_999_999_999L, 10, 3_000_000_000L, 0, 0},
         };
         for (long[] k : cases) {
-            long[] p = StorageUtils.parts(k[0], k[1], k[2], k[3]);
+            long[] p = StorageUtils.parts(k[0], k[1], k[2], k[3], k[4], k[5], true);
             long sum = p[0] + p[1] + p[2] + p[3];
-            assertEquals("sum for used=" + k[0], Math.max(0, k[0]), sum);
+            long used = Math.max(0, k[0] - Math.max(0, k[2]));
+            assertEquals("sum for used=" + used, used, sum);
+            assertEquals("system is the gap between capacity and the partition", Math.max(0, k[0] - k[1]), p[0]);
             for (long v : p) assertTrue("negative part", v >= 0);
         }
     }

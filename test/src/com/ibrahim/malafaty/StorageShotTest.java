@@ -166,7 +166,8 @@ public class StorageShotTest {
                 + StorageUtils.categorySize(a, StorageUtils.CAT_AUDIO);
         long rest = StorageUtils.categorySize(a, StorageUtils.CAT_DOCS)
                 + StorageUtils.categorySize(a, StorageUtils.CAT_DOWNLOADS);
-        return StorageUtils.parts(used, apps, images, rest);
+        return StorageUtils.parts(v.total, v.partition, v.free, apps, images, rest,
+                StorageUtils.usageAccessGranted(a));
     }
 
     private void collect(View v, List<String> out) {
