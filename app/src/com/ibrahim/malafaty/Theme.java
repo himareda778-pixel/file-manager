@@ -67,12 +67,17 @@ public class Theme {
         this.line = border;
         this.track = mix(card, border, 0.6f);
 
-        // A tile is the card colour, lit by six percent at the top and shaded by six percent at
-        // the bottom. Primary and secondary never fill a tile; they stay in the icons and the bars.
-        this.tileTop = mix(card, 0xFFFFFFFF, 0.04f);
-        this.tileBottom = mix(card, 0xFF000000, 0.04f);
-        // the square that holds the icon: the card colour lifted by ten percent
-        this.badge = mix(card, 0xFFFFFFFF, 0.10f);
+        // A tile is a mid-dark shade of the palette's own hue: same hue as the primary, about
+        // 55% of its saturation (never below 22% or above 52%), lightness 30%. It must read as
+        // a distinct surface against both the card and the background.
+        float[] ph = rgbToHsl(primary);
+        float tileHue = ph[0];
+        float tileSat = Math.max(0.23f, Math.min(0.47f, ph[1] * 0.52f));
+        float tileLight = 0.30f;
+        this.tileTop = hslToColor(tileHue, tileSat, tileLight + 0.04f);
+        this.tileBottom = hslToColor(tileHue, tileSat, tileLight - 0.04f);
+        // the square that holds the icon: the same colour lifted by ten percent
+        this.badge = hslToColor(tileHue, tileSat, tileLight + 0.10f);
 
         this.shades = new int[]{
                 primary,
@@ -210,6 +215,40 @@ public class Theme {
 
     public static int alpha(int color, float a) {
         return Color.argb((int) (255 * a), Color.red(color), Color.green(color), Color.blue(color));
+    }
+
+    /** [hue 0..360, saturation 0..1, lightness 0..1]. */
+    public static float[] rgbToHsl(int color) {
+        float r = Color.red(color) / 255f, g = Color.green(color) / 255f, b = Color.blue(color) / 255f;
+        float max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b));
+        float l = (max + min) / 2f;
+        float h = 0f, s = 0f;
+        if (max != min) {
+            float d = max - min;
+            s = l > 0.5f ? d / (2f - max - min) : d / (max + min);
+            if (max == r) h = (g - b) / d + (g < b ? 6f : 0f);
+            else if (max == g) h = (b - r) / d + 2f;
+            else h = (r - g) / d + 4f;
+            h *= 60f;
+        }
+        return new float[]{h, s, l};
+    }
+
+    public static int hslToColor(float h, float s, float l) {
+        h = ((h % 360f) + 360f) % 360f;
+        s = Math.max(0f, Math.min(1f, s));
+        l = Math.max(0f, Math.min(1f, l));
+        float c = (1f - Math.abs(2f * l - 1f)) * s;
+        float x = c * (1f - Math.abs((h / 60f) % 2f - 1f));
+        float m = l - c / 2f;
+        float r, g, b;
+        if (h < 60) { r = c; g = x; b = 0; }
+        else if (h < 120) { r = x; g = c; b = 0; }
+        else if (h < 180) { r = 0; g = c; b = x; }
+        else if (h < 240) { r = 0; g = x; b = c; }
+        else if (h < 300) { r = x; g = 0; b = c; }
+        else { r = c; g = 0; b = x; }
+        return Color.rgb(clamp(Math.round((r + m) * 255)), clamp(Math.round((g + m) * 255)), clamp(Math.round((b + m) * 255)));
     }
 
     /** WCAG relative luminance. */

@@ -78,11 +78,11 @@ public class SmokeTest {
             // body text on both surfaces must stay readable
             assertTrue(t.id + " text on bg", Theme.contrast(t.text, t.bg1) >= 7.0);
             assertTrue(t.id + " text on card", Theme.contrast(t.text, t.card) >= 7.0);
-            // the tiles carry a line icon in the text colour inside their lighter square
-            assertTrue(t.id + " icon on badge", Theme.contrast(t.text, t.badge) >= 3.0);
-            // and the tile itself stays the card colour (within the allowed six percent)
-            assertTrue(t.id + " tile is the card colour",
-                    Math.abs(Theme.contrast(t.tileTop, t.cardToken) - 1.0) < 0.35);
+            // the tiles are a mid-dark shade: white icon on the tile itself must stay readable
+            assertTrue(t.id + " white on tile", Theme.contrast(0xFFFFFFFF, t.tileTop) >= 4.5);
+            float[] tileHsl = Theme.rgbToHsl(t.tileTop);
+            assertTrue(t.id + " tile lightness", tileHsl[2] >= 0.26f && tileHsl[2] <= 0.36f);
+            assertTrue(t.id + " tile saturation", tileHsl[1] >= 0.22f && tileHsl[1] <= 0.52f);
             // secondary text still legible
             assertTrue(t.id + " sub on bg", Theme.contrast(t.sub, t.bg1) >= 4.0);
         }

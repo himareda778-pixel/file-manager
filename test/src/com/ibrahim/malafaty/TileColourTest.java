@@ -3,7 +3,6 @@ package com.ibrahim.malafaty;
 import android.app.Activity;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -20,12 +19,14 @@ import org.robolectric.annotation.GraphicsMode;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import static org.junit.Assert.assertTrue;
 
 /**
- * The tiles and the cards must be the palette's Card token, not a brighter colour of their own.
- * Samples the rendered pixels and reports the lightness and saturation difference.
+ * Reads the rendered pixels of every tile in every palette and checks the approved rule:
+ * lightness 26-36%, saturation 22-52%, hue within 12 degrees of the palette primary,
+ * white readable on it at 4.5:1, and clearly apart from the card and the background.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, manifest = Config.NONE, qualifiers = "ar-rEG-ldrtl-w411dp-h891dp-xxhdpi")
@@ -40,10 +41,10 @@ public class TileColourTest {
     }
 
     @Test
-    public void tilesAndCardsStayOnTheCardToken() {
+    public void everyTileFollowsTheApprovedRule() {
         android.content.Context c = RuntimeEnvironment.getApplication();
         Theme.init(c);
-        StringBuilder report = new StringBuilder("\n");
+        StringBuilder table = new StringBuilder("\n");
         for (Theme t : Theme.shown()) {
             Prefs.setThemeId(c, t.id);
             Prefs.setNightMode(c, t.dark ? "dark" : "light");
@@ -60,38 +61,54 @@ public class TileColourTest {
 
             List<View> tiles = new ArrayList<>();
             findTiles(decor, tiles);
-            assertTrue(t.id + ": no tiles found", tiles.size() == 6);
-            float[] cardHsl = hsl(t.cardToken);
-            int n = 0;
+            assertTrue(t.id + ": expected six tiles, found " + tiles.size(), tiles.size() == 6);
+
+            float[] ph = Theme.rgbToHsl(t.primaryToken);
+            float[] cardHsl = Theme.rgbToHsl(t.cardToken);
+            float[] bgHsl = Theme.rgbToHsl(t.bgToken);
+            float worstL = 0, worstS = 0, worstHue = 0, worstContrast = 99, worstCardGap = 99, worstBgGap = 99;
+            float sumL = 0, sumS = 0;
+
             for (View v : tiles) {
                 int[] p = new int[2];
                 v.getLocationInWindow(p);
-                // a point inside the tile but outside the icon badge
                 int x = p[0] + Math.round(v.getWidth() * 0.16f);
                 int y = p[1] + Math.round(v.getHeight() * 0.62f);   // below the sheen
-                float[] got = hsl(bmp.getPixel(clamp(x, W), clamp(y, H)));
-                float dL = Math.abs(got[2] - cardHsl[2]);
-                float dS = Math.abs(got[1] - cardHsl[1]);
-                report.append(String.format(java.util.Locale.US, "%s tile%d  ΔL=%.3f ΔS=%.3f%n", t.id, ++n, dL, dS));
-                assertTrue(t.id + " tile " + n + " lightness off by " + dL, dL <= 0.06f);
-                assertTrue(t.id + " tile " + n + " saturation off by " + dS, dS <= 0.06f);
+                int px = bmp.getPixel(clamp(x, W), clamp(y, H));
+                float[] got = Theme.rgbToHsl(px);
+                float hueGap = Math.abs(got[0] - ph[0]);
+                if (hueGap > 180f) hueGap = 360f - hueGap;
+                double contrast = Theme.contrast(0xFFFFFFFF, px);
+                float cardGap = Math.abs(got[2] - cardHsl[2]) * 100f;
+                float bgGap = Math.abs(got[2] - bgHsl[2]) * 100f;
+
+                assertTrue(t.id + " lightness " + pct(got[2]), got[2] >= 0.26f && got[2] <= 0.36f);
+                assertTrue(t.id + " saturation " + pct(got[1]), got[1] >= 0.22f && got[1] <= 0.52f);
+                assertTrue(t.id + " hue gap " + hueGap, hueGap <= 12f);
+                assertTrue(t.id + " white contrast " + contrast, contrast >= 4.5);
+                assertTrue(t.id + " too close to the card: " + cardGap, cardGap >= 12f);
+                assertTrue(t.id + " too close to the background: " + bgGap, bgGap >= 12f);
+
+                worstL = Math.max(worstL, Math.abs(got[2] - 0.30f));
+                worstS = Math.max(worstS, Math.abs(got[1] - 0.55f * ph[1]));
+                worstHue = Math.max(worstHue, hueGap);
+                worstContrast = Math.min(worstContrast, (float) contrast);
+                worstCardGap = Math.min(worstCardGap, cardGap);
+                worstBgGap = Math.min(worstBgGap, bgGap);
+                sumL += got[2]; sumS += got[1];
             }
+            table.append(String.format(Locale.US,
+                    "%-9s L=%.0f%% S=%.0f%% hue=%.0f (primary %.0f, gap %.1f) white=%.1f:1 minΔL card=%.0f bg=%.0f%n",
+                    t.id, (sumL / tiles.size()) * 100f, (sumS / tiles.size()) * 100f,
+                    ph[0], ph[0], worstHue, worstContrast, worstCardGap, worstBgGap));
             a.finish();
         }
-        System.out.println(report);
+        System.out.println(table);
     }
+
+    private static String pct(float v) { return String.format(Locale.US, "%.0f%%", v * 100); }
 
     private static int clamp(int v, int max) { return Math.max(0, Math.min(max - 1, v)); }
-
-    /** Proper HSL: [hue, saturation, lightness], each 0..1. */
-    private static float[] hsl(int color) {
-        float r = Color.red(color) / 255f, g = Color.green(color) / 255f, b = Color.blue(color) / 255f;
-        float max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b));
-        float l = (max + min) / 2f;
-        float s = 0f;
-        if (max != min) s = (max - min) / (1f - Math.abs(2f * l - 1f));
-        return new float[]{0f, s, l};
-    }
 
     private void findTiles(View v, List<View> out) {
         if (v.getClass().getSimpleName().equals("SquareTile")) { out.add(v); return; }
