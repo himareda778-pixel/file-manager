@@ -153,6 +153,19 @@ public class StorageUtils {
         return new long[]{system, apps, images, videos, docs, other};
     }
 
+    /** Tests only: pretend the all-files permission is missing, which Robolectric always grants. */
+    public static Boolean allFilesOverride;
+
+    /** Whether the app may read the whole shared storage right now. */
+    public static boolean allFilesGranted(Context c) {
+        if (allFilesOverride != null) return allFilesOverride;
+        try {
+            return android.os.Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager();
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
     /** True when the app may read per-app storage numbers. Without it they are unknown, not zero. */
     public static boolean usageAccessGranted(Context c) {
         try {

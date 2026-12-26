@@ -288,7 +288,7 @@ public class Ui {
             guardErrors.add(where + " → " + t + "\n" + trace);
             try { CrashLog.append(a, where, t); } catch (Throwable ignored) { }
             try { CrashLog.save(a, t); } catch (Throwable ignored) { }
-            try { showError(a, t); } catch (Throwable ignored) { }
+            // the owner asked for a usable screen: a failing row logs and carries on, no dialog
         }
     }
 

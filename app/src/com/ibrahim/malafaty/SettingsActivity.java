@@ -28,6 +28,7 @@ public class SettingsActivity extends Activity {
     private LinearLayout page;
     private FrameLayout root;
     private BackgroundView bg;
+    private boolean rebuiltOnce = false;
     private static final int REQ_SAVE_FOLDER = 611;
 
     @Override
@@ -54,7 +55,17 @@ public class SettingsActivity extends Activity {
         root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         root.setLayoutDirection(Ui.dir());
-        buildPage();
+        try {
+            buildPage();
+        } catch (Throwable t) {
+            // one silent retry, then leave quietly rather than closing the app
+            CrashLog.append(this, "buildPage", t);
+            if (!rebuiltOnce) {
+                rebuiltOnce = true;
+                try { recreate(); return; } catch (Throwable ignored) { }
+            }
+            finish();
+        }
     }
 
     /**
@@ -62,11 +73,12 @@ public class SettingsActivity extends Activity {
      * page are rebuilt in place, so Settings stays open and the change shows where it was made.
      */
     private void restartUi() {
-        th = Theme.current(this);
-        Ui.edgeToEdge(this, th);
-        if (bg != null) bg.setColors(th.bg1, th.bg2, th.blob1, th.blob2);
-        if (root != null) root.setLayoutDirection(Ui.dir());
-        buildPage();
+        // rebuild the screen the way the system does it, instead of swapping views by hand
+        try {
+            recreate();
+        } catch (Throwable t) {
+            CrashLog.append(this, "restartUi", t);
+        }
     }
 
     private void buildPage() {

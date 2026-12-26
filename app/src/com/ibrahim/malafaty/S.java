@@ -93,6 +93,10 @@ public class S {
         p("perms_first_title", "الصلاحيات", "Permissions");
         p("perms_first_body", "عشان المساحة والأقسام تظهر صح:\n• «الوصول إلى كل الملفات» لتصفح مجلدات الهاتف.\n• صلاحية الصور والفيديو والصوت لعرض الأقسام.\n• «إحصاءات الاستخدام» لحساب حجم التطبيقات.\nمن غيرها الأرقام هتظهر «غير متاح».", "For the storage numbers to be right:\n• All files access, to browse the phone folders.\n• Photos, video and audio permission for the sections.\n• Usage access, to measure the apps.\nWithout them the numbers show as not available.");
         p("perms_grant", "منح الآن", "Grant now");
+        p("perm_need_all_title", "محتاج إذن الوصول لكل الملفات", "All files access is needed");
+        p("perm_need_all_body", "عشان أفتح المجلد وأعرض ملفاته، لازم تسمح للتطبيق بإدارة كل الملفات.", "To open the folder and list its files, the app needs all files access.");
+        p("perm_need_usage_title", "محتاج إحصاءات الاستخدام", "Usage access is needed");
+        p("perm_need_usage_body", "امنح إحصاءات الاستخدام لكي يعرض التطبيق حجم كل تطبيق.", "Grant usage access so the app can measure each app.");
         p("crash_card_sub", "اضغط شوف السبب", "Tap to see the reason");
         p("crash_clear", "مسح", "Clear");
         p("common_copied", "تم النسخ", "Copied");

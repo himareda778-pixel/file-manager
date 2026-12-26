@@ -89,6 +89,11 @@ public class MainActivity extends Activity {
             return;
         }
         if (bg != null) bg.resume();
+        if (pendingAfterPermission != null && allFilesGranted()) {
+            Runnable r = pendingAfterPermission;
+            pendingAfterPermission = null;
+            r.run();
+        }
         String now = permissionFingerprint();
         if (!now.equals(permState)) {
             permState = now;
@@ -533,7 +538,58 @@ public class MainActivity extends Activity {
         }
     }
 
+    private Runnable pendingAfterPermission;
+
+    private boolean allFilesGranted() {
+        return StorageUtils.allFilesGranted(this);
+    }
+
+    /** A section that cannot be read must offer the permission, never a dead end. */
     private void openPart(int idx) {
+        if (idx == 1 && !StorageUtils.usageAccessGranted(this)) {
+            askForUsageAccess();
+            return;
+        }
+        if (!allFilesGranted()) {
+            askForAllFiles(() -> openPartNow(idx));
+            return;
+        }
+        openPartNow(idx);
+    }
+
+    private void askForAllFiles(final Runnable after) {
+        try {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(S.t("perm_need_all_title"))
+                    .setMessage(S.t("perm_need_all_body"))
+                    .setPositiveButton(S.t("perms_grant"), (d, w) -> {
+                        pendingAfterPermission = after;
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                                    .setData(android.net.Uri.parse("package:" + getPackageName())));
+                        } catch (Throwable ignored) { }
+                    })
+                    .setNegativeButton(S.t("perm_later"), null)
+                    .show();
+        } catch (Throwable ignored) { }
+    }
+
+    private void askForUsageAccess() {
+        try {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(S.t("perm_need_usage_title"))
+                    .setMessage(S.t("perm_need_usage_body"))
+                    .setPositiveButton(S.t("perms_grant"), (d, w) -> {
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS));
+                        } catch (Throwable ignored) { }
+                    })
+                    .setNegativeButton(S.t("perm_later"), null)
+                    .show();
+        } catch (Throwable ignored) { }
+    }
+
+    private void openPartNow(int idx) {
         switch (idx) {
             case 0: openBrowser(BrowserActivity.MODE_DIR, Environment.getExternalStorageDirectory().getAbsolutePath() + "/Android", S.t("title_system_files")); break;
             case 1: openBrowser(BrowserActivity.MODE_DIR, Environment.getExternalStorageDirectory().getAbsolutePath() + "/Android/data", S.t("title_app_files")); break;

@@ -15,7 +15,7 @@ public class Prefs {
     public static String themeId(Context c) {
         String v = sp(c).getString("theme", "cosmos");
         String m = migrateTheme(v);
-        if (!m.equals(v)) sp(c).edit().putString("theme", m).apply();
+        if (!m.equals(v)) sp(c).edit().putString("theme", m).commit();
         return m;
     }
 
@@ -29,70 +29,70 @@ public class Prefs {
         if ("sand".equals(v)) return "linen";
         return v;
     }
-    public static void setThemeId(Context c, String id) { sp(c).edit().putString("theme", id).apply(); }
+    public static void setThemeId(Context c, String id) { sp(c).edit().putString("theme", id).commit(); }
 
     // ---- which viewer opens a file: "" (not asked yet) | app | device ----
     public static String viewerFor(Context c, String kind) { return sp(c).getString("viewer_" + kind, ""); }
-    public static void setViewerFor(Context c, String kind, String v) { sp(c).edit().putString("viewer_" + kind, v).apply(); }
+    public static void setViewerFor(Context c, String kind, String v) { sp(c).edit().putString("viewer_" + kind, v).commit(); }
 
     // ---- light / dark / follow system ----
     public static String nightMode(Context c) { return sp(c).getString("night", "auto"); }
-    public static void setNightMode(Context c, String v) { sp(c).edit().putString("night", v).apply(); }
+    public static void setNightMode(Context c, String v) { sp(c).edit().putString("night", v).commit(); }
 
     // ---- storage card style: bar | circle ----
     public static String storageStyle(Context c) { return sp(c).getString("storageStyle", "bar"); }
-    public static void setStorageStyle(Context c, String v) { sp(c).edit().putString("storageStyle", v).apply(); }
+    public static void setStorageStyle(Context c, String v) { sp(c).edit().putString("storageStyle", v).commit(); }
 
     // ---- save location ----
     public static String saveFolder(Context c) { return sp(c).getString("saveFolder", ""); }
-    public static void setSaveFolder(Context c, String path) { sp(c).edit().putString("saveFolder", path).apply(); }
+    public static void setSaveFolder(Context c, String path) { sp(c).edit().putString("saveFolder", path).commit(); }
 
     // ---- language: ar | en ----
     public static String language(Context c) { return sp(c).getString("lang", "ar"); }
-    public static void setLanguage(Context c, String lang) { sp(c).edit().putString("lang", lang).apply(); }
+    public static void setLanguage(Context c, String lang) { sp(c).edit().putString("lang", lang).commit(); }
 
     // ---- font family ----
     public static String fontFamily(Context c) { return sp(c).getString("fontFamily", "default"); }
-    public static void setFontFamily(Context c, String f) { sp(c).edit().putString("fontFamily", f).apply(); }
+    public static void setFontFamily(Context c, String f) { sp(c).edit().putString("fontFamily", f).commit(); }
 
     // ---- font size (multiplier) ----
     public static float fontScale(Context c) { return sp(c).getFloat("font", 1f); }
-    public static void setFontScale(Context c, float v) { sp(c).edit().putFloat("font", v).apply(); }
+    public static void setFontScale(Context c, float v) { sp(c).edit().putFloat("font", v).commit(); }
 
     // ---- files ----
     public static boolean showHidden(Context c) { return sp(c).getBoolean("showHidden", false); }
-    public static void setShowHidden(Context c, boolean v) { sp(c).edit().putBoolean("showHidden", v).apply(); }
+    public static void setShowHidden(Context c, boolean v) { sp(c).edit().putBoolean("showHidden", v).commit(); }
 
     /** name | date | size | type */
     public static String sortBy(Context c) { return sp(c).getString("sortBy", "name"); }
-    public static void setSortBy(Context c, String v) { sp(c).edit().putString("sortBy", v).apply(); }
+    public static void setSortBy(Context c, String v) { sp(c).edit().putString("sortBy", v).commit(); }
     public static boolean sortAsc(Context c) { return sp(c).getBoolean("sortAsc", true); }
-    public static void setSortAsc(Context c, boolean v) { sp(c).edit().putBoolean("sortAsc", v).apply(); }
+    public static void setSortAsc(Context c, boolean v) { sp(c).edit().putBoolean("sortAsc", v).commit(); }
 
     public static boolean gridView(Context c) { return sp(c).getBoolean("grid", true); }
-    public static void setGridView(Context c, boolean v) { sp(c).edit().putBoolean("grid", v).apply(); }
+    public static void setGridView(Context c, boolean v) { sp(c).edit().putBoolean("grid", v).commit(); }
 
     // ---- lock ----
     public static boolean lockEnabled(Context c) { return sp(c).getBoolean("lockOn", false); }
-    public static void setLockEnabled(Context c, boolean v) { sp(c).edit().putBoolean("lockOn", v).apply(); }
+    public static void setLockEnabled(Context c, boolean v) { sp(c).edit().putBoolean("lockOn", v).commit(); }
     /** password | biometric */
     public static String lockMode(Context c) { return sp(c).getString("lockMode", "password"); }
-    public static void setLockMode(Context c, String v) { sp(c).edit().putString("lockMode", v).apply(); }
+    public static void setLockMode(Context c, String v) { sp(c).edit().putString("lockMode", v).commit(); }
     public static String lockSalt(Context c) { return sp(c).getString("lockSalt", ""); }
     public static String lockHash(Context c) { return sp(c).getString("lockHash", ""); }
     public static void setLockPassword(Context c, String salt, String hash) {
-        sp(c).edit().putString("lockSalt", salt).putString("lockHash", hash).apply();
+        sp(c).edit().putString("lockSalt", salt).putString("lockHash", hash).commit();
     }
 
     // ---- storage notification ----
     public static boolean storageNotify(Context c) { return sp(c).getBoolean("stNotify", false); }
-    public static void setStorageNotify(Context c, boolean v) { sp(c).edit().putBoolean("stNotify", v).apply(); }
+    public static void setStorageNotify(Context c, boolean v) { sp(c).edit().putBoolean("stNotify", v).commit(); }
     public static int storageThreshold(Context c) { return sp(c).getInt("stThreshold", 10); }
-    public static void setStorageThreshold(Context c, int v) { sp(c).edit().putInt("stThreshold", v).apply(); }
+    public static void setStorageThreshold(Context c, int v) { sp(c).edit().putInt("stThreshold", v).commit(); }
 
     public static boolean permsAsked(Context c) { return sp(c).getBoolean("permsAsked", false); }
-    public static void setPermsAsked(Context c, boolean v) { sp(c).edit().putBoolean("permsAsked", v).apply(); }
+    public static void setPermsAsked(Context c, boolean v) { sp(c).edit().putBoolean("permsAsked", v).commit(); }
 
     public static boolean askedNotif(Context c) { return sp(c).getBoolean("askedNotif", false); }
-    public static void setAskedNotif(Context c, boolean v) { sp(c).edit().putBoolean("askedNotif", v).apply(); }
+    public static void setAskedNotif(Context c, boolean v) { sp(c).edit().putBoolean("askedNotif", v).commit(); }
 }
