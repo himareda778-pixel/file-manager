@@ -165,7 +165,7 @@ public class SettingsActivity extends Activity {
         }
         r.addView(Ui.space(this, Ui.dp(this, 6), 1));
         r.addView(Ui.text(this, "\u2039", 18f, th.sub, false));
-        r.setOnClickListener(v -> onClick.run());
+        r.setOnClickListener(v -> Ui.guard(this, onClick));
         return r;
     }
 
@@ -187,16 +187,16 @@ public class SettingsActivity extends Activity {
         sw.setThumbTintList(android.content.res.ColorStateList.valueOf(checked ? th.accent : Ui.alpha(th.sub, 0.8f)));
         sw.setTrackTintList(android.content.res.ColorStateList.valueOf(checked ? Ui.alpha(th.accent, 0.55f) : Ui.alpha(th.sub, 0.28f)));
         r.addView(sw);
-        sw.setOnClickListener(v -> {
+        sw.setOnClickListener(v -> Ui.guard(this, () -> {
             final boolean on = sw.isChecked();
             boolean keep = cb.onToggle(on);
             if (!keep) sw.setChecked(!on);
-        });
-        r.setOnClickListener(v -> {
+        }));
+        r.setOnClickListener(v -> Ui.guard(this, () -> {
             sw.setChecked(!sw.isChecked());
             boolean keep = cb.onToggle(sw.isChecked());
             if (!keep) sw.setChecked(!sw.isChecked());
-        });
+        }));
         return r;
     }
 

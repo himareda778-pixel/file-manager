@@ -49,14 +49,14 @@ public class SmokeTest {
         S.setLang("ar");
         assertEquals("0 بايت", sz(0));
         assertEquals("512 بايت", sz(512));
-        assertEquals("1.0 كيلوبايت", sz(1024));
-        assertEquals("1.5 كيلوبايت", sz(1536));
-        assertEquals("1.0 ميجابايت", sz(1024L * 1024L));
-        assertEquals("1.5 جيجابايت", sz((long) (1.5 * 1024 * 1024 * 1024)));
-        assertEquals("128 جيجابايت", sz(128L * 1024 * 1024 * 1024));
+        assertEquals("1.0 كيلوبايت", sz(1000));
+        assertEquals("1.5 كيلوبايت", sz(1500));
+        assertEquals("1.0 ميجابايت", sz(1_000_000L));
+        assertEquals("1.6 جيجابايت", sz((long) (1.5 * 1024 * 1024 * 1024)));
+        assertEquals("137 جيجابايت", sz(128L * 1024 * 1024 * 1024));
         assertEquals("0 بايت", sz(-5));
         S.setLang("en");
-        assertEquals("1.5 GB", sz((long) (1.5 * 1024 * 1024 * 1024)));
+        assertEquals("1.6 GB", sz((long) (1.5 * 1024 * 1024 * 1024)));
         S.setLang("ar");
     }
 

@@ -20,6 +20,7 @@ public class App extends Application implements Application.ActivityLifecycleCal
         try { Theme.init(this); } catch (Exception ignored) { }
         try { java.util.Locale.setDefault(new java.util.Locale(S.lang())); } catch (Exception ignored) { }
         registerActivityLifecycleCallbacks(this);
+        installCrashHandler();
         try { StorageJobService.schedule(this); } catch (Exception ignored) { }
     }
 
@@ -63,4 +64,16 @@ public class App extends Application implements Application.ActivityLifecycleCal
     @Override public void onActivityPaused(Activity a) { }
     @Override public void onActivitySaveInstanceState(Activity a, Bundle b) { }
     @Override public void onActivityDestroyed(Activity a) { }
+
+    /**
+     * Last line of defence: whatever kills the app is written to a file first, so the next start
+     * can show the exact text instead of leaving the owner with a closed app and no reason.
+     */
+    private void installCrashHandler() {
+        final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            try { CrashLog.save(this, error); } catch (Throwable ignored) { }
+            if (previous != null) previous.uncaughtException(thread, error);
+        });
+    }
 }

@@ -20,6 +20,9 @@ public class Scan {
     public int appCount = 0;
 
     /** Only the volume numbers: fast, so the ring can draw immediately. */
+    /** How many scans have been started from a settings tap. Must stay at zero: that is the ANR path. */
+    public static int startedByTap = 0;
+
     public static Scan quick(Context c) {
         Scan s = new Scan();
         s.volumes = StorageUtils.volumes(c);

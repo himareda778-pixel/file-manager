@@ -82,6 +82,12 @@ public class S {
         p("perm_all_files", "الوصول إلى كل الملفات مطلوب لتصفح الهاتف", "All files access is needed to browse the phone");
         p("perm_media", "صلاحية الصور والفيديو والصوت مطلوبة", "Photos, video and audio permission is needed");
         p("common_allow", "السماح", "Allow");
+        p("common_copy", "نسخ", "Copy");
+        p("crash_title", "التطبيق أغلق آخر مرة — التفاصيل", "The app closed last time - details");
+        p("crash_card_title", "التطبيق قفل آخر مرة", "The app closed last time");
+        p("crash_card_sub", "اضغط شوف السبب", "Tap to see the reason");
+        p("crash_clear", "مسح", "Clear");
+        p("common_copied", "تم النسخ", "Copied");
         p("perm_title", "صلاحيات الوصول", "Access permissions");
         p("perm_body", "لكي يعمل التطبيق على ملفاتك:\n• «الوصول إلى كل الملفات» لتصفح مجلدات الهاتف.\n• صلاحية الصور والفيديو والصوت لعرض الأقسام.\n• صلاحية الإشعارات لتنبيه امتلاء التخزين.\nيمكنك منحها الآن، أو لاحقاً من الإعدادات.", "For the app to work with your files:\n• All files access to browse the phone folders.\n• Photos, video and audio permission for the sections.\n• Notifications for the storage alert.\nYou can grant them now or later from Settings.");
         p("perm_continue", "متابعة", "Continue");

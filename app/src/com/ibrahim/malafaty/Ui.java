@@ -264,4 +264,43 @@ public class Ui {
             return "?";
         }
     }
+
+    // ---------------- crash safety net ----------------
+
+    /** How many guarded taps have thrown. Tests assert this stays at zero. */
+    public static int guardFailures = 0;
+
+    /** Runs a tap handler; if it throws, the screen shows the error text instead of the app dying. */
+    public static void guard(final android.app.Activity a, final Runnable work) {
+        try {
+            work.run();
+        } catch (final Throwable t) {
+            guardFailures++;
+            try { CrashLog.save(a, t); } catch (Throwable ignored) { }
+            try {
+                showError(a, t);
+            } catch (Throwable ignored) { }
+        }
+    }
+
+    /** A dialog that shows exactly what went wrong and copies it, so it can be sent on. */
+    public static void showError(final android.app.Activity a, final Throwable t) {
+        if (a == null || a.isFinishing()) return;
+        final String text = CrashLog.describe(t);
+        try {
+            new android.app.AlertDialog.Builder(a)
+                    .setTitle("خطأ / Error")
+                    .setMessage(text)
+                    .setPositiveButton("نسخ / Copy", (d, w) -> {
+                        try {
+                            android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                                    a.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("error", text));
+                            toast(a, "تم النسخ / Copied");
+                        } catch (Throwable ignored) { }
+                    })
+                    .setNegativeButton("إغلاق / Close", null)
+                    .show();
+        } catch (Throwable ignored) { }
+    }
 }

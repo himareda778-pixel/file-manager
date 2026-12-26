@@ -30,8 +30,31 @@ public class StorageUtils {
         public boolean removable;
         public long total;
         public long free;
+        public long partition;   // StatFs size of the data partition, kept for the system estimate
         public File root;
         public long used() { return Math.max(0, total - free); }
+    }
+
+    /**
+     * The advertised capacity of a volume. {@code volume} is StorageStatsManager.getTotalBytes
+     * (whole volume, includes the system), {@code partition} is the StatFs data partition.
+     * Port of the 1.7.x rule, including the GiB-aware rounding: a 128 GiB volume is sold as
+     * 128 GB, so the number must read 128 and not 256.
+     */
+    public static long capacity(long partition, long volume) {
+        boolean fromDevice = volume > 0 && volume >= partition;
+        if (!fromDevice) return partition;
+        return roundStorageSize(volume);
+    }
+
+    /** AOSP FileUtils.roundStorageSize as fixed in e/OS for bug b/268571529. */
+    public static long roundStorageSize(long size) {
+        long v = 1L, kilo = 1L, kibi = 1L;
+        while (v * kibi < size) {
+            v = v << 1;
+            if (v > 512) { v = 1; kibi *= 1024; kilo *= 1000; }
+        }
+        return v * kilo;
     }
 
     public static long total(Context c) { return volumes(c).get(0).total; }
@@ -52,23 +75,24 @@ public class StorageUtils {
         p.uuid = null;
         p.removable = false;
         p.root = primaryRoot;
-        // StatFs on internal storage is what the phone's own settings screen shows
+        // Same order as the 1.7.x build that reported 128 GB on the owner's phone:
+        //   capacity  = StorageStatsManager.getTotalBytes -> the whole volume, advertised size
+        //   partition = StatFs totalBytes                -> the data partition only (~105 GB)
+        // and the advertised size is rounded GiB-aware, so 128 GiB reads 128 GB, not 256.
+        long partition = 0, free = 0, volume = 0;
         try {
             android.os.StatFs st = new android.os.StatFs(primaryRoot.getAbsolutePath());
-            p.total = st.getTotalBytes();
-            p.free = st.getAvailableBytes();
+            partition = st.getTotalBytes();
+            free = st.getAvailableBytes();
         } catch (Exception ignored) { }
-        if (p.total <= 0) {
-            try {
-                if (ssm != null) {
-                    p.total = ssm.getTotalBytes(StorageManager.UUID_DEFAULT);
-                    p.free = ssm.getFreeBytes(StorageManager.UUID_DEFAULT);
-                }
-            } catch (Exception ignored) { }
-        }
+        try {
+            if (ssm != null) volume = ssm.getTotalBytes(StorageManager.UUID_DEFAULT);
+        } catch (Exception ignored) { }
+        p.total = capacity(partition, volume);
+        p.free = free > 0 ? free : primaryRoot.getFreeSpace();
+        p.partition = partition;
         if (p.total <= 0) {
             p.total = primaryRoot.getTotalSpace();
-            p.free = primaryRoot.getFreeSpace();
         }
         out.add(p);
 
@@ -189,17 +213,18 @@ public class StorageUtils {
         return "en".equals(S.lang()) ? "\u2066" + s + "\u2069" : s;
     }
 
+    /** Decimal units, the way Android Settings and Samsung My Files print them: 1 GB = 1e9. */
     public static String formatSize(long bytes) {
         if (bytes < 0) bytes = 0;
         double b = bytes;
-        if (b < 1024) return iso(Math.round(b) + " " + S.t("unit_b"));
-        double kb = b / 1024.0;
-        if (kb < 1024) return iso(trim(kb) + " " + S.t("unit_kb"));
-        double mb = kb / 1024.0;
-        if (mb < 1024) return iso(trim(mb) + " " + S.t("unit_mb"));
-        double gb = mb / 1024.0;
-        if (gb < 1024) return iso(trim(gb) + " " + S.t("unit_gb"));
-        return iso(trim(gb / 1024.0) + " " + S.t("unit_tb"));
+        if (b < 1000) return iso(Math.round(b) + " " + S.t("unit_b"));
+        double kb = b / 1000.0;
+        if (kb < 1000) return iso(trim(kb) + " " + S.t("unit_kb"));
+        double mb = kb / 1000.0;
+        if (mb < 1000) return iso(trim(mb) + " " + S.t("unit_mb"));
+        double gb = mb / 1000.0;
+        if (gb < 1000) return iso(trim(gb) + " " + S.t("unit_gb"));
+        return iso(trim(gb / 1000.0) + " " + S.t("unit_tb"));
     }
 
     private static String trim(double v) {

@@ -161,12 +161,16 @@ public class MainActivity extends Activity {
         sv.setClipToPadding(false);
         LinearLayout page = Ui.column(this);
         int pad = Ui.dp(this, 16);
-        page.setPadding(pad, Ui.statusBarHeight(this) + Ui.dp(this, 10), pad, Ui.navBarHeight(this) + Ui.dp(this, 90));
+        page.setPadding(pad, Ui.statusBarHeight(this) + Ui.dp(this, 10), pad, Ui.navBarHeight(this) + Ui.dp(this, 96));
         sv.addView(page, new ScrollView.LayoutParams(-1, -2));
         root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
 
         page.addView(header());
         page.addView(gap(14));
+        if (CrashLog.last(this) != null) {
+            page.addView(crashCard());
+            page.addView(gap(10));
+        }
         page.addView(storageCard());
         page.addView(gap(12));
         page.addView(tileGrid());
@@ -175,7 +179,13 @@ public class MainActivity extends Activity {
         page.addView(gap(10));
         page.addView(partsCard());
         page.addView(gap(22));
-        page.addView(searchCapsule());
+
+        // The search pill belongs to the screen, not to the scrolling content: it stays pinned to
+        // the bottom edge, above the navigation bar inset, and is tappable wherever the page is.
+        View search = searchCapsule();
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        slp.setMargins(pad, 0, pad, Ui.navBarHeight(this) + Ui.dp(this, 12));
+        root.addView(search, slp);
 
         setContentView(root);
         root.setLayoutDirection(Ui.dir());
@@ -350,11 +360,13 @@ public class MainActivity extends Activity {
     private View searchCapsule() {
         LinearLayout pill = Ui.row(this);
         pill.setGravity(Gravity.CENTER);
-        pill.setBackground(Ui.roundStroke(this, th.dark ? 0x33FFFFFF : 0x66FFFFFF, th.cardStroke, 22, 1));
+        pill.setBackground(Ui.roundStroke(this, Ui.alpha(th.card, th.dark ? 0.92f : 0.96f), th.cardStroke, 22, 1));
         Ui.addRipple(this, pill, th, 22);
-        pill.addView(new LineIcon(this).kind(LineIcon.SEARCH).color(th.sub),
+        pill.setElevation(Ui.dp(this, 6));
+        pill.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
+        pill.addView(new LineIcon(this).kind(LineIcon.SEARCH).color(th.accent),
                 new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
-        TextView t = Ui.text(this, S.t("search"), 13f, th.sub, false);
+        TextView t = Ui.text(this, S.t("search"), 13f, th.text, true);
         t.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.leftMargin = Ui.dp(this, 8);
@@ -574,5 +586,42 @@ public class MainActivity extends Activity {
             super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY));
         }
+    }
+
+    /** If the previous run died, the home screen says so and shows the exact text on a tap. */
+    private View crashCard() {
+        LinearLayout card = Ui.card(this, th, 18, false);
+        card.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+        card.addView(Ui.iconBadge(this, LineIcon.INFO, 34, th.plateTop, 0xEBFFFFFF, 11),
+                new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 34)));
+        card.addView(Ui.space(this, Ui.dp(this, 10), 1));
+        LinearLayout col = Ui.column(this);
+        col.setGravity(Ui.grav());
+        col.addView(Ui.text(this, S.t("crash_card_title"), 13f, th.text, true));
+        col.addView(Ui.text(this, S.t("crash_card_sub"), 11f, th.sub, false));
+        card.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+        card.setOnClickListener(v -> showCrashText());
+        return card;
+    }
+
+    private void showCrashText() {
+        final String text = CrashLog.last(this);
+        if (text == null) return;
+        try {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(S.t("crash_card_title"))
+                    .setMessage(text.length() > 1500 ? text.substring(0, 1500) : text)
+                    .setPositiveButton(S.t("common_copy"), (d, w) -> {
+                        try {
+                            android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                                    getSystemService(CLIPBOARD_SERVICE);
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("crash", text));
+                            Ui.toast(this, S.t("common_copied"));
+                        } catch (Throwable ignored) { }
+                    })
+                    .setNeutralButton(S.t("crash_clear"), (d, w) -> { CrashLog.clear(this); rebuild(); })
+                    .setNegativeButton(S.t("perm_later"), null)
+                    .show();
+        } catch (Throwable ignored) { }
     }
 }
