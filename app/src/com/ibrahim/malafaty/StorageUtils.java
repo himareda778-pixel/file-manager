@@ -67,7 +67,9 @@ public class StorageUtils {
     public static List<Volume> volumes(Context c) {
         List<Volume> out = new ArrayList<>();
         StorageManager sm = (StorageManager) c.getSystemService(Context.STORAGE_SERVICE);
-        StorageStatsManager ssm = (StorageStatsManager) c.getSystemService(Context.STORAGE_STATS_SERVICE);
+        // the application context, so the same service instance answers everywhere in the app
+        StorageStatsManager ssm = (StorageStatsManager) c.getApplicationContext()
+                .getSystemService(Context.STORAGE_STATS_SERVICE);
         File primaryRoot = Environment.getExternalStorageDirectory();
 
         Volume p = new Volume();

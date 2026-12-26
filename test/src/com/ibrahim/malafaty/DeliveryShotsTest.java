@@ -39,7 +39,6 @@ public class DeliveryShotsTest {
     public void setUp() {
         java.util.Locale.setDefault(new java.util.Locale("ar"));
         dir.mkdirs();
-        for (File f : dir.listFiles()) f.delete();
     }
 
     private void save(Bitmap bmp, String name) throws Exception {
