@@ -163,10 +163,57 @@ public class ProofShotsTest {
         if (a.getActionBar() != null) a.getActionBar().hide();
         View decor = a.getWindow().getDecorView();
         hideBars(decor);
+        waitForScan(decor, "used of");
+        java.util.List<String> texts = new java.util.ArrayList<>();
+        collectText(decor, texts);
+        for (String t : texts) {
+            if (t != null && t.contains("\u2026") && !t.equals(S.t("search_running")))
+                throw new AssertionError("english screen still shows an ellipsis instead of a value: " + t);
+        }
+        boolean numbers = false;
+        for (String t : texts) if (t != null && t.contains("used of") && t.matches(".*\\d.*")) numbers = true;
+        if (!numbers) throw new AssertionError("storage card has no numbers in english: " + texts);
         save(render(decor), "home_en");
         a.finish();
         Prefs.setLanguage(c, "ar");
         S.setLang("ar");
+    }
+
+    @Test
+    public void aboutScreen() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        Prefs.setThemeId(c, "cosmos");
+        Prefs.setNightMode(c, "dark");
+        Activity a = Robolectric.buildActivity(AboutActivity.class).setup().get();
+        idle();
+        View decor = a.getWindow().getDecorView();
+        java.util.List<String> texts = new java.util.ArrayList<>();
+        collectText(decor, texts);
+        String v = Ui.versionName(c);
+        boolean ok = false;
+        for (String t : texts) if (t != null && t.contains(v)) ok = true;
+        if (!ok) throw new AssertionError("about screen does not show the package version " + v + ": " + texts);
+        save(render(decor), "about");
+        a.finish();
+    }
+
+    private void waitForScan(View decor, String marker) throws Exception {
+        for (int i = 0; i < 120; i++) {
+            idle();
+            java.util.List<String> texts = new java.util.ArrayList<>();
+            collectText(decor, texts);
+            for (String t : texts) if (t != null && t.contains(marker)) return;
+            Thread.sleep(25);
+        }
+        throw new AssertionError("the storage scan never finished: no text containing " + marker);
+    }
+
+    private void collectText(View v, java.util.List<String> out) {
+        if (v instanceof android.widget.TextView) out.add(((android.widget.TextView) v).getText().toString());
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collectText(g.getChildAt(i), out);
+        }
     }
 
     @SuppressWarnings("unchecked")

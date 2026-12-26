@@ -241,7 +241,7 @@ public class S {
         p("settings_threshold", "حد التنبيه", "Alert threshold");
         p("settings_threshold_value", "%d%% متبقٍ", "%d%% left");
         p("settings_about", "عن التطبيق", "About");
-        p("settings_about_sub", "ملفاتي 1.0.0", "Malafaty 1.0.0");
+        p("settings_about_sub", "ملفاتي %s", "Malafaty %s");
         p("settings_appearance", "المظهر", "Appearance");
         p("settings_protection", "الحماية", "Protection");
         p("settings_alerts", "التنبيهات", "Alerts");
@@ -268,7 +268,7 @@ public class S {
 
         // about
         p("about_title", "عن التطبيق", "About");
-        p("about_version", "الإصدار 1.0.0", "Version 1.0.0");
+        p("about_version", "الإصدار %s", "Version %s");
         p("about_desc", "مدير ملفات لهاتفك: تصفح كل المجلدات، وانقل وانسخ ونظّم، واعرف مساحتك الحقيقية.",
                 "A file manager for your phone: browse every folder, move, copy and organise, and see your real storage.");
         p("about_developer", "تطوير", "Developed by");

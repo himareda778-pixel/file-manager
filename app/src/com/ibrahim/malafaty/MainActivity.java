@@ -222,7 +222,7 @@ public class MainActivity extends Activity {
             LinearLayout col = Ui.column(this);
             col.setGravity(Ui.grav());
             col.addView(Ui.text(this, S.t("storage_title"), 15f, th.text, true));
-            storageLine = Ui.text(this, "…", 13f, th.text, true);
+            storageLine = Ui.text(this, "", 13f, th.text, true);
             col.addView(storageLine);
             storageLine2 = Ui.text(this, "", 12f, th.sub, false);
             col.addView(storageLine2);
@@ -240,7 +240,7 @@ public class MainActivity extends Activity {
         head.addView(storagePercent);
         card.addView(head);
 
-        storageLine = Ui.text(this, "…", 15f, th.text, true);
+        storageLine = Ui.text(this, "", 15f, th.text, true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = Ui.dp(this, 10);
         card.addView(storageLine, lp);
@@ -314,7 +314,7 @@ public class MainActivity extends Activity {
         LinearLayout col = Ui.column(this);
         col.setGravity(Ui.grav());
         col.addView(Ui.text(this, S.t("trash_title"), 15f, th.text, true));
-        trashSub = Ui.text(this, "…", 11f, th.sub, false);
+        trashSub = Ui.text(this, "", 11f, th.sub, false);
         col.addView(trashSub);
         card.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
         card.setOnClickListener(v -> startActivity(new Intent(this, TrashActivity.class)));
@@ -396,6 +396,12 @@ public class MainActivity extends Activity {
     }
 
     private void refresh() {
+        // the volume numbers are a cheap StatFs read: fill the card before the slow scan reports
+        try {
+            Scan boot = Scan.quick(this);
+            if (boot != null && !boot.volumes.isEmpty()) { scan = boot; hasFull = false; applyScan(); }
+        } catch (Throwable ignored) { }
+
         new Thread(() -> {
             Scan quick = null;
             try { quick = Scan.quick(getApplicationContext()); } catch (Exception ignored) { }
@@ -441,11 +447,10 @@ public class MainActivity extends Activity {
         if (storageBar != null) storageBar.set(th.track, new float[]{frac, 1f}, new int[]{th.accent, Color.TRANSPARENT});
         if (storageRing != null) storageRing.setFraction(frac);
 
-        if (!hasFull) return;
-
         for (int i = 0; i < 6; i++) {
             if (tileSizes[i] != null) tileSizes[i].setText(StorageUtils.formatSize(scan.size[TILE_CAT[i]]));
         }
+        if (!hasFull) return;
         trashSub.setText(scan.trashCount == 0 ? S.t("trash_empty") : S.t("trash_items", scan.trashCount));
 
         long appsRaw = scan.size[StorageUtils.CAT_APPS];

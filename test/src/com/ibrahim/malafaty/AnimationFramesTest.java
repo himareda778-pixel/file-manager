@@ -63,18 +63,72 @@ public class AnimationFramesTest {
                 bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
             }
         }
-        // the frame pair half a cycle apart must differ, otherwise the motion is invisible
+        // two seconds of drift must be visible, but still calm: measure it instead of eyeballing.
+        // The cards cover part of the wash, so the motion is measured against the background that is
+        // actually visible: render the same screen once with the bubbles switched off to get that mask.
         Bitmap first = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         bg.setPhase(0f);
         decor.draw(new Canvas(first));
-        Bitmap half = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
-        bg.setPhase(0.5f);
-        decor.draw(new Canvas(half));
-        long diff = 0;
-        for (int y = 0; y < H; y += 4)
-            for (int x = 0; x < W; x += 4)
-                if (first.getPixel(x, y) != half.getPixel(x, y)) diff++;
-        if (diff < 1500) throw new AssertionError("background barely moves: " + diff);
+        Bitmap later = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+        bg.setPhase(2f / 26f);   // two seconds into the 26 second drift
+        decor.draw(new Canvas(later));
+        bg.setBubblesVisible(false);
+        bg.setPhase(0f);
+        Bitmap wash = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+        decor.draw(new Canvas(wash));
+        bg.setBubblesVisible(true);
+        // and once with the wash itself hidden: what is left is the cards and text on top of it
+        bg.setVisibility(View.INVISIBLE);
+        Bitmap uiOnly = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+        decor.draw(new Canvas(uiOnly));
+        bg.setVisibility(View.VISIBLE);
+
+        long sampled = 0, changed = 0, bgPixels = 0, bgChanged = 0;
+        int maxDiff = 0;
+        for (int y = 0; y < H; y += 2) {
+            for (int x = 0; x < W; x += 2) {
+                int p1 = first.getPixel(x, y), p2 = later.getPixel(x, y);
+                sampled++;
+                boolean isBg = wash.getPixel(x, y) != uiOnly.getPixel(x, y);
+                if (isBg) bgPixels++;
+                int d = Math.max(Math.abs(((p1 >> 16) & 255) - ((p2 >> 16) & 255)),
+                        Math.max(Math.abs(((p1 >> 8) & 255) - ((p2 >> 8) & 255)),
+                                Math.abs((p1 & 255) - (p2 & 255))));
+                if (d >= 8) { changed++; if (isBg) bgChanged++; }
+                if (d > maxDiff) maxDiff = d;
+            }
+        }
+        double pct = 100.0 * changed / sampled;
+        double bgPct = bgPixels == 0 ? 0 : 100.0 * bgChanged / bgPixels;
+        System.out.println("ANIMATION frame=" + Math.round(pct) + "% of all pixels, "
+                + Math.round(bgPct) + "% of the visible background ("
+                + Math.round(100.0 * bgPixels / sampled) + "% of the screen is background), maxDiff="
+                + maxDiff + "/255, bubbles=20 r=12-14dp 18-20dp/s alpha 8-12%");
+        if (bgPct < 3.0) throw new AssertionError("motion invisible: only " + Math.round(bgPct) + "% of the visible background moved");
+        if (maxDiff < 40) throw new AssertionError("motion too faint: max channel difference " + maxDiff + "/255");
+        if (maxDiff > 62) throw new AssertionError("motion too strong: max channel difference " + maxDiff + "/255");
+
+        // the animation must come from the current build: the approved tile colour has to be in the frame
+        int tile = Theme.current(org.robolectric.RuntimeEnvironment.getApplication()).tileBase;
+        int tileHits = 0;
+        for (int y = 0; y < H; y += 3)
+            for (int x = 0; x < W; x += 3) {
+                int px = first.getPixel(x, y);
+                if (Math.abs(((px >> 16) & 255) - ((tile >> 16) & 255)) <= 2
+                        && Math.abs(((px >> 8) & 255) - ((tile >> 8) & 255)) <= 2
+                        && Math.abs((px & 255) - (tile & 255)) <= 2) tileHits++;
+            }
+        System.out.printf("ANIMATION tile=%06X hits=%d%n", tile & 0xFFFFFF, tileHits);
+        if (tileHits < 500) throw new AssertionError("frames do not carry the current tile colour " + Integer.toHexString(tile & 0xFFFFFF));
+
+        // and the permission banner must not be on the home screen at all
+        String perm = S.t("perm_all_files"), media = S.t("perm_media");
+        java.util.List<String> texts = new java.util.ArrayList<>();
+        collectText(decor, texts);
+        for (String t : texts) {
+            if (t != null && (t.equals(perm) || t.equals(media)))
+                throw new AssertionError("permission banner is still on the home screen: " + t);
+        }
         a.finish();
     }
 
@@ -100,5 +154,13 @@ public class AnimationFramesTest {
             }
         }
         return null;
+    }
+
+    private void collectText(View v, java.util.List<String> out) {
+        if (v instanceof android.widget.TextView) out.add(((android.widget.TextView) v).getText().toString());
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collectText(g.getChildAt(i), out);
+        }
     }
 }

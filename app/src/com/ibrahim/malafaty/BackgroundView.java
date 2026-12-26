@@ -19,7 +19,7 @@ public class BackgroundView extends View {
 
     private static final int FRAME_MS = 90;
     private static final long CYCLE_MS = 26000L;
-    private static final int BUBBLES = 14;
+    private static final int BUBBLES = 20;
 
     private int bg1 = 0xFF08222F, bg2 = 0xFF0F3B52, blob1 = 0xFF1F7FA8, blob2 = 0xFF28A7C9;
     private final Paint base = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -30,17 +30,18 @@ public class BackgroundView extends View {
     private float forcedPhase = -1f;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
-    // fixed, hand-picked layout so the drift looks the same every launch
-    private static final float[] BX = {0.08f, 0.19f, 0.31f, 0.42f, 0.55f, 0.64f, 0.73f, 0.86f,
-            0.13f, 0.27f, 0.48f, 0.60f, 0.79f, 0.93f};
-    private static final float[] BY = {0.10f, 0.72f, 0.35f, 0.88f, 0.18f, 0.58f, 0.94f, 0.44f,
-            0.52f, 0.05f, 0.66f, 0.29f, 0.80f, 0.62f};
-    private static final float[] BS = {38f, 24f, 46f, 28f, 18f, 42f, 26f, 34f,
-            20f, 30f, 44f, 22f, 40f, 28f};   // size in dp
-    private static final float[] BV = {0.030f, 0.045f, 0.022f, 0.038f, 0.050f, 0.026f, 0.034f, 0.020f,
-            0.042f, 0.028f, 0.024f, 0.046f, 0.032f, 0.036f}; // screens per cycle
-    private static final float[] BA = {0.12f, 0.09f, 0.11f, 0.08f, 0.10f, 0.12f, 0.07f, 0.11f,
-            0.09f, 0.08f, 0.12f, 0.10f, 0.07f, 0.12f};
+    // fixed, hand-picked layout so the drift looks the same every launch.
+    // 18 bubbles, radius 8-14dp, 8-12% body opacity, rising 10-20dp per second.
+    private static final float[] BX = {0.06f, 0.17f, 0.28f, 0.38f, 0.49f, 0.58f, 0.68f, 0.79f, 0.90f,
+            0.11f, 0.23f, 0.34f, 0.44f, 0.55f, 0.65f, 0.74f, 0.85f, 0.95f, 0.31f, 0.72f};
+    private static final float[] BY = {0.12f, 0.68f, 0.33f, 0.86f, 0.20f, 0.55f, 0.92f, 0.41f, 0.75f,
+            0.48f, 0.07f, 0.62f, 0.27f, 0.80f, 0.16f, 0.71f, 0.36f, 0.58f, 0.44f, 0.03f};
+    private static final float[] BR = {12f, 14f, 13f, 14f, 12f, 14f, 13f, 12f, 14f,
+            14f, 13f, 12f, 14f, 13f, 14f, 12f, 13f, 14f, 12f, 14f};
+    private static final float[] BSPD = {20f, 20f, 19f, 20f, 20f, 19f, 20f, 20f, 19f,
+            20f, 20f, 19f, 20f, 20f, 19f, 20f, 20f, 19f, 20f, 20f};
+    private static final float[] BA = {0.10f, 0.12f, 0.08f, 0.11f, 0.09f, 0.12f, 0.10f, 0.08f, 0.11f,
+            0.12f, 0.09f, 0.10f, 0.12f, 0.08f, 0.11f, 0.10f, 0.09f, 0.12f, 0.10f, 0.11f};
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -81,6 +82,11 @@ public class BackgroundView extends View {
     }
 
     /** 0..1 position in the drift, or a negative value to follow the clock again. */
+    /** Test hook: draw the wash with no bubbles, so a test can tell the background from the UI on top. */
+    public void setBubblesVisible(boolean visible) { bubblesVisible = visible; invalidate(); }
+
+    private boolean bubblesVisible = true;
+
     public void setPhase(float p) {
         forcedPhase = p;
         invalidate();
@@ -109,23 +115,34 @@ public class BackgroundView extends View {
         }
         canvas.drawRect(0, 0, w, h, base);
 
-        float phase = forcedPhase >= 0f ? forcedPhase
-                : (startedAt == 0 ? 0f : ((System.currentTimeMillis() - startedAt) % CYCLE_MS) / (float) CYCLE_MS);
+        float elapsedSec = (forcedPhase >= 0f ? forcedPhase : (startedAt == 0 ? 0f
+                : ((System.currentTimeMillis() - startedAt) % CYCLE_MS) / (float) CYCLE_MS)) * (CYCLE_MS / 1000f);
 
+        if (!bubblesVisible) return;
         for (int i = 0; i < BUBBLES; i++) {
-            float r = Ui.dp(getContext(), BS[i]);
-            int tint = (i % 3 == 0) ? blob2 : blob1;
-            int alpha = (int) (255 * BA[i]);
+            float r = Ui.dp(getContext(), BR[i]);
+            int tint = lighten((i % 3 == 0) ? blob2 : blob1, 0.45f);
+            float body = BA[i];
             bubbleShader = new RadialGradient(0, 0, r,
-                    new int[]{Ui.alpha(tint, alpha / 255f), Ui.alpha(tint, 0f)}, null, Shader.TileMode.CLAMP);
+                    new int[]{Ui.alpha(0xFFFFFFFF, 0.20f), Ui.alpha(tint, body), Ui.alpha(tint, 0f)},
+                    new float[]{0f, 0.72f, 1f}, Shader.TileMode.CLAMP);
             bubble.setShader(bubbleShader);
-            float y = (BY[i] - phase * BV[i] * 6f) % 1f;
-            if (y < 0) y += 1f;
-            float x = (float) (BX[i] + 0.012 * Math.sin((phase * 6.28) + i));
+            float span = h + 2f * r;
+            float y = BY[i] * h - Ui.dp(getContext(), BSPD[i]) * elapsedSec;
+            y = ((y + r) % span + span) % span - r;
+            float x = (float) (BX[i] + 0.010 * Math.sin((elapsedSec * 0.35) + i));
             canvas.save();
-            canvas.translate(w * x, h * (1.15f - y * 1.3f));
+            canvas.translate(w * x, y);
             canvas.drawCircle(0, 0, r, bubble);
             canvas.restore();
         }
+    }
+
+    /** Pull a colour toward white, so a 8-12% bubble still reads against the wash behind it. */
+    private static int lighten(int c, float f) {
+        int r = Math.round(((c >> 16) & 255) * (1 - f) + 255 * f);
+        int g = Math.round(((c >> 8) & 255) * (1 - f) + 255 * f);
+        int b = Math.round((c & 255) * (1 - f) + 255 * f);
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 }

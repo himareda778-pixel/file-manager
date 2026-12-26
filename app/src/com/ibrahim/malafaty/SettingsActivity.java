@@ -133,7 +133,7 @@ public class SettingsActivity extends Activity {
         page.addView(gap(16));
 
         page.addView(sectionTitle(S.t("settings_info")));
-        page.addView(row(LineIcon.INFO, S.t("settings_about"), S.t("settings_about_sub"),
+        page.addView(row(LineIcon.INFO, S.t("settings_about"), S.t("settings_about_sub", Ui.versionName(this)),
                 () -> startActivity(new Intent(this, AboutActivity.class))));
     }
 

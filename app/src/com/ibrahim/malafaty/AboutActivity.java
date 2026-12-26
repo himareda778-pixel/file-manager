@@ -67,7 +67,7 @@ public class AboutActivity extends Activity {
         card.addView(iconBox, new LinearLayout.LayoutParams(Ui.dp(this, 84), Ui.dp(this, 84)));
         card.addView(Ui.space(this, 1, Ui.dp(this, 12)));
         card.addView(Ui.text(this, S.t("app_name"), 22f, th.text, true));
-        card.addView(Ui.text(this, S.t("about_version"), 12f, th.sub, false));
+        card.addView(Ui.text(this, S.t("about_version", Ui.versionName(this)), 12f, th.sub, false));
         card.addView(Ui.space(this, 1, Ui.dp(this, 10)));
         TextView desc = Ui.text(this, S.t("about_desc"), 12f, th.sub, false);
         desc.setGravity(Gravity.CENTER);

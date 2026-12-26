@@ -253,4 +253,15 @@ public class Ui {
         t.setOnClickListener(v -> onClick.run());
         return t;
     }
+
+    /** The version the running package actually carries, read from the package manager. */
+    public static String versionName(android.content.Context c) {
+        try {
+            android.content.pm.PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            if (pi.versionName != null && !pi.versionName.isEmpty()) return pi.versionName;
+            return String.valueOf(pi.versionCode);
+        } catch (Exception e) {
+            return "?";
+        }
+    }
 }
