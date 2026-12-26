@@ -35,7 +35,7 @@ public class Theme {
     // derived tokens used across the screens
     public final int bg1, bg2, blob1, blob2;
     public final int card, cardStroke, tile, badge, text, sub, accent, secondary, line, track;
-    public final int tileTop, tileBottom, tileBase, tileInner;
+    public final int tileTop, tileBottom, tileBase, tileInner, plateTop, plateBottom;
     public final int[] shades;
 
     private Theme(String id, boolean dark, boolean shown, String twinId,
@@ -77,7 +77,12 @@ public class Theme {
         this.tileBase = hslToColor(tileHue, tileSat, tileLight);
         this.tileTop = hslToColor(tileHue, tileSat, tileLight + 0.04f);
         this.tileBottom = hslToColor(tileHue, tileSat, tileLight - 0.04f);
-        this.tileInner = hslToColor(tileHue, tileSat, tileLight - 0.10f);
+        // the icon plate is pressed in by six points at its top and ten at its bottom, never more
+        float fillAtPlateTop = rgbToHsl(mix(tileBase, 0xFFFFFFFF, 0.35f * (1f - 0.33f)))[2];
+        float fillAtPlateBottom = rgbToHsl(mix(tileBase, 0xFFFFFFFF, 0.35f * (1f - 0.67f)))[2];
+        this.plateTop = hslToColor(tileHue, tileSat, fillAtPlateTop - 0.06f);
+        this.plateBottom = hslToColor(tileHue, tileSat, fillAtPlateBottom - 0.10f);
+        this.tileInner = plateTop;
         // the square that holds the icon: the same colour lifted by ten percent
         this.badge = hslToColor(tileHue, tileSat, tileLight + 0.10f);
 

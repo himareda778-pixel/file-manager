@@ -280,7 +280,8 @@ public class MainActivity extends Activity {
         Ui.addRipple(this, t, th, 20);
 
         FrameLayout badge = new FrameLayout(this);
-        badge.setBackground(new BadgeDrawable(Ui.dp(this, 11), th.tileInner));
+        badge.setBackground(new BadgeDrawable(Ui.dp(this, 11), th.plateTop, th.plateBottom));
+        badge.setElevation(Ui.dp(this, 4));
         LineIcon icon = new LineIcon(this).kind(TILE_ICON[idx]).color(0xEBFFFFFF);
         badge.addView(icon, new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
         t.addView(badge, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
@@ -307,7 +308,7 @@ public class MainActivity extends Activity {
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
-        card.addView(Ui.iconBadge(this, LineIcon.TRASH, 42, th.badge, 0xEBFFFFFF, 12),
+        card.addView(Ui.iconBadge(this, LineIcon.TRASH, 42, th.plateTop, 0xEBFFFFFF, 12),
                 new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42)));
         card.addView(Ui.space(this, Ui.dp(this, 12), 1));
         LinearLayout col = Ui.column(this);
