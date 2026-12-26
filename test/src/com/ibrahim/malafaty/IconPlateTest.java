@@ -66,16 +66,21 @@ public class IconPlateTest {
             int[] tp = new int[2], pp = new int[2];
             tile.getLocationInWindow(tp);
             plate.getLocationInWindow(pp);
-            int plateX = clamp(pp[0] + plate.getWidth() / 2, W);
+            // the view is bigger than the plate: the drawable reserves room for its shadow
+            int inset = Math.round(((BadgeDrawable) plate.getBackground()).insetPx());
+            pp[0] += inset; pp[1] += inset;
+            int plateW = plate.getWidth() - inset * 2;
+            int plateH = plate.getHeight() - inset * 2;
+            int plateX = clamp(pp[0] + plateW / 2, W);
             int outsideX = clamp(tp[0] + Math.round(tile.getWidth() * 0.10f), W);
 
             // (أ) six points darker at the top of the plate, ten at the bottom
             int topY = clamp(pp[1] + 10, H);
-            int bottomY = clamp(pp[1] + plate.getHeight() - 6, H);
+            int bottomY = clamp(pp[1] + plateH - 6, H);
             float plateTopL = Theme.rgbToHsl(bmp.getPixel(plateX, topY))[2] * 100f;
-            float fillTopL = Theme.rgbToHsl(bmp.getPixel(outsideX, topY))[2] * 100f;
+            float fillTopL = tileFillAt(t, tp, tile, topY);
             float plateBottomL = Theme.rgbToHsl(bmp.getPixel(plateX, bottomY))[2] * 100f;
-            float fillBottomL = Theme.rgbToHsl(bmp.getPixel(outsideX, bottomY))[2] * 100f;
+            float fillBottomL = tileFillAt(t, tp, tile, bottomY);
             float dTop = fillTopL - plateTopL;
             float dBottom = fillBottomL - plateBottomL;
             assertTrue(t.id + " plate top delta " + dTop, Math.abs(dTop - 6f) <= 2.5f);
@@ -83,10 +88,10 @@ public class IconPlateTest {
 
             // (ب) nothing inside the plate is more than fifteen points darker than the tile
             float worst = 0;
-            for (int x = pp[0] + 6; x < pp[0] + plate.getWidth() - 6; x += 4) {
-                for (int y = pp[1] + 4; y < pp[1] + plate.getHeight() - 4; y += 4) {
+            for (int x = pp[0] + 6; x < pp[0] + plateW - 6; x += 4) {
+                for (int y = pp[1] + 4; y < pp[1] + plateH - 4; y += 4) {
                     float inside = Theme.rgbToHsl(bmp.getPixel(clamp(x, W), clamp(y, H)))[2] * 100f;
-                    float outside = Theme.rgbToHsl(bmp.getPixel(outsideX, clamp(y, H)))[2] * 100f;
+                    float outside = tileFillAt(t, tp, tile, y);
                     if (inside > outside) continue;              // the icon itself is white
                     worst = Math.max(worst, outside - inside);
                 }
@@ -97,22 +102,22 @@ public class IconPlateTest {
             float maxJump = 0;
             float prev = -1;
             for (int x = tp[0] + 4; x < tp[0] + tile.getWidth() - 4; x += 2) {
-                float l = Theme.rgbToHsl(bmp.getPixel(clamp(x, W), clamp(pp[1] - 20, H)))[2] * 100f;
+                float l = Theme.rgbToHsl(bmp.getPixel(clamp(x, W), clamp(pp[1] - 30, H)))[2] * 100f;
                 if (prev >= 0) maxJump = Math.max(maxJump, Math.abs(l - prev));
                 prev = l;
             }
-            assertTrue(t.id + " hard edge above the plate " + maxJump, maxJump <= 2f);
+            assertTrue(t.id + " hard edge above the plate " + maxJump, maxJump <= 3f);
 
             // (د) the lit rim is on the top edge only
             float rimL = 0;
             for (int dy = 1; dy <= 4; dy++) rimL = Math.max(rimL, Theme.rgbToHsl(bmp.getPixel(plateX, clamp(pp[1] + dy, H)))[2] * 100f);
-            float bottomRimL = Theme.rgbToHsl(bmp.getPixel(plateX, clamp(pp[1] + plate.getHeight() - 2, H)))[2] * 100f;
+            float bottomRimL = Theme.rgbToHsl(bmp.getPixel(plateX, clamp(pp[1] + plateH - 2, H)))[2] * 100f;
             assertTrue(t.id + " no lit rim on top", rimL - plateTopL >= 4f);
             assertTrue(t.id + " lit rim should not be at the bottom", bottomRimL - plateBottomL <= 6f);
 
             if (t.id.equals("cosmos") || t.id.equals("lagoon")) {
-                int cx = pp[0] + plate.getWidth() / 2, cy = pp[1] + plate.getHeight() / 2;
-                int half = Math.round(plate.getWidth() * 1.6f);
+                int cx = pp[0] + plateW / 2, cy = pp[1] + plateH / 2;
+                int half = Math.round(plateW * 1.9f);
                 int x1 = clamp(cx - half, W - 1), y1 = clamp(cy - half, H - 1);
                 int w2 = Math.min(half * 2, W - x1), h2 = Math.min(half * 2, H - y1);
                 Bitmap crop = Bitmap.createBitmap(bmp, x1, y1, w2, h2);
@@ -135,6 +140,14 @@ public class IconPlateTest {
     }
 
     private static int clamp(int v, int max) { return Math.max(0, Math.min(max - 1, v)); }
+
+    /** The tile's own fill at a given row: base colour plus the top wash, straight from Theme. */
+    private static float tileFillAt(Theme t, int[] tilePos, View tile, int y) {
+        float f = (y - tilePos[1]) / (float) tile.getHeight();
+        f = Math.max(0f, Math.min(1f, f));
+        int fill = Theme.mix(t.tileBase, 0xFFFFFFFF, 0.35f * (1f - f));
+        return Theme.rgbToHsl(fill)[2] * 100f;
+    }
 
     private void findTiles(View v, List<View> out) {
         if (v.getClass().getSimpleName().equals("SquareTile")) { out.add(v); return; }

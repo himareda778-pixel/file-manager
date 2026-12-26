@@ -36,7 +36,9 @@ public class SettingsStressTest {
             ViewGroup page = (ViewGroup) ((ViewGroup) a.findViewById(android.R.id.content)).getChildAt(0);
             List<View> rows = new ArrayList<>();
             collect(page, rows);
+            System.out.println("== settings stress, pass " + (pass + 1) + " ==");
             for (View v : rows) {
+                System.out.println("row: " + describe(v));
                 for (int press = 0; press < 2; press++) {
                     try {
                         v.performClick();
@@ -45,10 +47,14 @@ public class SettingsStressTest {
                     }
                     idle();
                     android.app.Dialog d = ShadowAlertDialog.getLatestAlertDialog();
-                    if (d != null && d.isShowing()) d.dismiss();
+                    boolean open = d != null && d.isShowing();
+                    if (open) d.dismiss();
                     idle();
+                    System.out.println("   press " + (press + 1) + ": ok, dialog=" + open
+                            + ", activity alive=" + !a.isFinishing());
                 }
             }
+            System.out.println("pass " + (pass + 1) + " finished with no crash");
             a.finish();
         }
     }
@@ -67,7 +73,26 @@ public class SettingsStressTest {
     }
 
     private String describe(View v) {
-        if (v instanceof android.widget.TextView) return "text:" + ((android.widget.TextView) v).getText();
+        if (v instanceof android.widget.TextView) return ((android.widget.TextView) v).getText().toString();
+        if (v instanceof ViewGroup) {
+            String t = firstText((ViewGroup) v);
+            if (t != null && !t.isEmpty()) return t;
+        }
         return v.getClass().getSimpleName();
+    }
+
+    private String firstText(ViewGroup g) {
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View c = g.getChildAt(i);
+            if (c instanceof android.widget.TextView) {
+                CharSequence cs = ((android.widget.TextView) c).getText();
+                if (cs != null && cs.length() > 0) return cs.toString();
+            }
+            if (c instanceof ViewGroup) {
+                String t = firstText((ViewGroup) c);
+                if (t != null && !t.isEmpty()) return t;
+            }
+        }
+        return null;
     }
 }

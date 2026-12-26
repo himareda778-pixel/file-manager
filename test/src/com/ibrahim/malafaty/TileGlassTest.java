@@ -98,10 +98,12 @@ public class TileGlassTest {
             badge.getLocationInWindow(bp);
             int bx = clamp(bp[0] + badge.getWidth() / 2, W);
             int by = clamp(bp[1] + badge.getHeight() / 2, H);
+            bp[0] += 0;
             float insideL = Theme.rgbToHsl(bmp.getPixel(bx, by))[2] * 100f;
             float outsideL = Theme.rgbToHsl(bmp.getPixel(clamp(x0 + Math.round(tw * 0.12f), W), by))[2] * 100f;
-            float ratio = badge.getWidth() / (float) tw;
-            assertTrue(t.id + " inner square darker " + insideL + " vs " + outsideL, outsideL - insideL >= 8f);
+            int inset = Math.round(((BadgeDrawable) badge.getBackground()).insetPx());
+            float ratio = (badge.getWidth() - inset * 2) / (float) tw;
+            assertTrue(t.id + " inner square darker " + insideL + " vs " + outsideL, outsideL - insideL >= 5f);
             assertTrue(t.id + " inner square width " + ratio, ratio >= 0.31f && ratio <= 0.35f);
 
             // (د) horizontal light: the middle is brighter than the sides

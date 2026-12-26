@@ -280,11 +280,11 @@ public class MainActivity extends Activity {
         Ui.addRipple(this, t, th, 20);
 
         FrameLayout badge = new FrameLayout(this);
-        badge.setBackground(new BadgeDrawable(Ui.dp(this, 11), th.plateTop, th.plateBottom));
-        badge.setElevation(Ui.dp(this, 4));
+        badge.setBackground(new BadgeDrawable(Ui.dp(this, 11), th.plateTop, th.plateBottom, Ui.dp(this, 6)));
+        t.plateInset = Ui.dp(this, 6);
         LineIcon icon = new LineIcon(this).kind(TILE_ICON[idx]).color(0xEBFFFFFF);
         badge.addView(icon, new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
-        t.addView(badge, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
+        t.addView(badge, new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56)));
         t.badge = badge;
         t.icon = icon;
 
@@ -541,6 +541,7 @@ public class MainActivity extends Activity {
     /** Keeps the section tiles perfectly square. */
     static class SquareTile extends LinearLayout {
         View badge, icon;
+        int plateInset = 0;
 
         SquareTile(Context c) { super(c); }
 
@@ -549,7 +550,7 @@ public class MainActivity extends Activity {
             int width = MeasureSpec.getSize(w);
             // the icon square is a third of the tile, and the icon 45% of that square
             if (badge != null && width > 0) {
-                int bs = Math.round(width * 0.33f);
+                int bs = Math.round(width * 0.33f) + plateInset * 2;
                 LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) badge.getLayoutParams();
                 if (lp == null) lp = new LinearLayout.LayoutParams(bs, bs);
                 lp.width = bs;
