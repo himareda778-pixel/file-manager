@@ -1,14 +1,16 @@
 #!/bin/bash
 set -e
-ROOT=/workspace/malafaty
-SDK=/workspace/sdk
-BT=$SDK/android-14
-PLAT=$SDK/android-34/android.jar
-J=$SDK/jdk-17.0.21.1+2/bin
+# Paths can be overridden from the environment.
+ROOT=${PROJECT_ROOT:-$(cd "$(dirname "$0")" && pwd)}
+SDK=${SDK_DIR:-/workspace/sdk}
+BT=${BUILD_TOOLS:-$SDK/android-14}
+PLAT=${PLATFORM_JAR:-$SDK/android-34/android.jar}
+J=${JAVA_BIN:-${JAVA_HOME:+$JAVA_HOME/bin}}
+[ -z "$J" ] && J=$SDK/jdk-17.0.21.1+2/bin
 APP=$ROOT/app
 OUT=$ROOT/out
-KS=$ROOT/keys/malafaty.jks
-KS_PASS=$(cat $ROOT/keys/pass.txt)
+KS=${KEYSTORE:-$ROOT/keys/malafaty.jks}
+KS_PASS=${KEYSTORE_PASS:-$(cat $ROOT/keys/pass.txt 2>/dev/null)}
 rm -rf $OUT
 mkdir -p $OUT/classes $OUT/dex $OUT/gen
 # every Activity class must be declared, otherwise it crashes when opened
