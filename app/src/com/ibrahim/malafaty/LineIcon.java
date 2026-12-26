@@ -13,7 +13,7 @@ public class LineIcon extends View {
     public static final int FOLDER = 0, IMAGE = 1, VIDEO = 2, AUDIO = 3, DOC = 4, DOWNLOAD = 5,
             APPS = 6, TRASH = 7, GEAR = 8, BACK = 9, SHARE = 10, SORT = 11, PLUS = 12, EYE = 13,
             MOON = 14, SUN = 15, LOCK = 16, BELL = 17, INFO = 18, PALETTE = 19, FONT = 20,
-            STORAGE = 21, GRID = 22, LIST = 23, CLOCK = 24, SLIDERS = 25, LAYERS = 26, SEARCH = 27, MENU = 28, GLOBE = 29;
+            STORAGE = 21, GRID = 22, LIST = 23, CLOCK = 24, SLIDERS = 25, LAYERS = 26, SEARCH = 27, MENU = 28, GLOBE = 29, PLAY = 30, PAUSE = 31;
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -313,6 +313,22 @@ public class LineIcon extends View {
                 line(c, 4, 7, 20, 7);
                 line(c, 4, 12, 20, 12);
                 line(c, 4, 17, 20, 17);
+                break;
+            case PLAY:
+                path.reset();
+                path.moveTo(8, 5);
+                path.lineTo(19, 12);
+                path.lineTo(8, 19);
+                path.close();
+                p.setStyle(Paint.Style.FILL_AND_STROKE);
+                c.drawPath(path, p);
+                p.setStyle(Paint.Style.STROKE);
+                break;
+            case PAUSE:
+                p.setStyle(Paint.Style.FILL);
+                c.drawRect(7.5f, 5, 10.5f, 19, p);
+                c.drawRect(13.5f, 5, 16.5f, 19, p);
+                p.setStyle(Paint.Style.STROKE);
                 break;
             case SEARCH:
                 circle(c, 11, 11, 6.5f);

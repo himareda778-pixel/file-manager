@@ -26,6 +26,8 @@ public class SettingsActivity extends Activity {
 
     private Theme th;
     private LinearLayout page;
+    private FrameLayout root;
+    private BackgroundView bg;
     private static final int REQ_SAVE_FOLDER = 611;
 
     @Override
@@ -39,8 +41,8 @@ public class SettingsActivity extends Activity {
         th = Theme.current(this);
         Ui.edgeToEdge(this, th);
 
-        FrameLayout root = new FrameLayout(this);
-        BackgroundView bg = new BackgroundView(this);
+        root = new FrameLayout(this);
+        bg = new BackgroundView(this);
         bg.setColors(th.bg1, th.bg2, th.blob1, th.blob2);
         root.addView(bg, new FrameLayout.LayoutParams(-1, -1));
 
@@ -52,6 +54,18 @@ public class SettingsActivity extends Activity {
         root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         root.setLayoutDirection(Ui.dir());
+        buildPage();
+    }
+
+    /**
+     * Applies a setting without tearing the screen down: the palette, the strings and the
+     * page are rebuilt in place, so Settings stays open and the change shows where it was made.
+     */
+    private void restartUi() {
+        th = Theme.current(this);
+        Ui.edgeToEdge(this, th);
+        if (bg != null) bg.setColors(th.bg1, th.bg2, th.blob1, th.blob2);
+        if (root != null) root.setLayoutDirection(Ui.dir());
         buildPage();
     }
 
@@ -87,6 +101,12 @@ public class SettingsActivity extends Activity {
         page.addView(row(LineIcon.STORAGE, S.t("settings_storage_style"), "circle".equals(Prefs.storageStyle(this)) ? S.t("style_circle") : S.t("style_bar"), this::storageStyleDialog));
         page.addView(gap(8));
         page.addView(row(LineIcon.GLOBE, S.t("settings_language"), languageLabel(), this::languageDialog));
+        page.addView(gap(8));
+        page.addView(row(LineIcon.IMAGE, S.t("viewer_image"), viewerLabel("image"), () -> viewerDialog("image")));
+        page.addView(gap(8));
+        page.addView(row(LineIcon.VIDEO, S.t("viewer_video"), viewerLabel("video"), () -> viewerDialog("video")));
+        page.addView(gap(8));
+        page.addView(row(LineIcon.AUDIO, S.t("viewer_audio"), viewerLabel("audio"), () -> viewerDialog("audio")));
         page.addView(gap(16));
 
         page.addView(sectionTitle(S.t("settings_protection")));
@@ -220,7 +240,7 @@ public class SettingsActivity extends Activity {
             String p = data.getStringExtra("path");
             if (p != null) {
                 Prefs.setSaveFolder(this, p);
-                recreate();
+                restartUi();
             }
         }
     }
@@ -238,7 +258,7 @@ public class SettingsActivity extends Activity {
                 case 5: Prefs.setSortBy(this, "size"); Prefs.setSortAsc(this, true); break;
                 default: Prefs.setSortBy(this, "type"); Prefs.setSortAsc(this, true); break;
             }
-            recreate();
+            restartUi();
         }).show();
     }
 
@@ -246,7 +266,25 @@ public class SettingsActivity extends Activity {
         final String[] names = {S.t("view_grid"), S.t("view_list")};
         dlg().setTitle(S.t("settings_view")).setItems(names, (d, w) -> {
             Prefs.setGridView(this, w == 0);
-            recreate();
+            restartUi();
+        }).show();
+    }
+
+    private String viewerLabel(String kind) {
+        String v = Prefs.viewerFor(this, kind);
+        if (v.isEmpty()) return S.t("viewer_ask_short");
+        return "app".equals(v) ? S.t("viewer_app") : S.t("viewer_device");
+    }
+
+    private void viewerDialog(String kind) {
+        final String[] names = {S.t("viewer_app"), S.t("viewer_device")};
+        final String[] values = {"app", "device"};
+        String cur = Prefs.viewerFor(this, kind);
+        int checked = "device".equals(cur) ? 1 : 0;
+        dlg().setTitle(S.t("viewer_choose")).setSingleChoiceItems(names, checked, (d, w) -> {
+            Prefs.setViewerFor(this, kind, values[w]);
+            d.dismiss();
+            restartUi();
         }).show();
     }
 
@@ -255,7 +293,7 @@ public class SettingsActivity extends Activity {
         final String[] values = {"bar", "circle"};
         dlg().setTitle(S.t("settings_storage_style")).setItems(names, (d, w) -> {
             Prefs.setStorageStyle(this, values[w]);
-            recreate();
+            restartUi();
         }).show();
     }
 
@@ -265,7 +303,7 @@ public class SettingsActivity extends Activity {
         dlg().setTitle(S.t("settings_language")).setItems(names, (d, w) -> {
             Prefs.setLanguage(this, values[w]);
             S.setLang(values[w]);
-            recreate();
+            restartUi();
         }).show();
     }
 
@@ -274,7 +312,7 @@ public class SettingsActivity extends Activity {
         final String[] names = {"5%", "10%", "15%", "20%"};
         dlg().setTitle(S.t("settings_threshold")).setItems(names, (d, w) -> {
             Prefs.setStorageThreshold(this, values[w]);
-            recreate();
+            restartUi();
         }).show();
     }
 
@@ -293,13 +331,13 @@ public class SettingsActivity extends Activity {
             if (Prefs.lockHash(this).isEmpty()) setupPassword();
             else {
                 Prefs.setLockEnabled(this, true);
-                recreate();
+                restartUi();
             }
             return false;
         }
         askPassword(S.t("lock_unlock_title"), () -> {
             Prefs.setLockEnabled(this, false);
-            recreate();
+            restartUi();
         });
         return false;
     }
@@ -326,7 +364,7 @@ public class SettingsActivity extends Activity {
                     if (!a.equals(b)) { Ui.toast(this, S.t("password_mismatch")); return; }
                     savePassword(this, a);
                     Prefs.setLockEnabled(this, true);
-                    if (hasBiometric()) lockModeDialog(); else recreate();
+                    if (hasBiometric()) lockModeDialog(); else restartUi();
                 })
                 .setNegativeButton(S.t("common_cancel"), null)
                 .show();
@@ -336,7 +374,7 @@ public class SettingsActivity extends Activity {
         final String[] names = {S.t("lock_password"), S.t("lock_biometric_sub")};
         dlg().setTitle(S.t("lock_type_title")).setItems(names, (d, w) -> {
             Prefs.setLockMode(this, w == 1 ? "biometric" : "password");
-            recreate();
+            restartUi();
         }).show();
     }
 
@@ -399,7 +437,7 @@ public class SettingsActivity extends Activity {
             Prefs.setStorageNotify(this, false);
             StorageJobService.cancel(this);
         }
-        recreate();
+        restartUi();
         return true;
     }
 }

@@ -78,7 +78,7 @@ public class BrowserActivity extends Activity {
         path = getIntent().getStringExtra(EXTRA_PATH);
         title = getIntent().getStringExtra(EXTRA_TITLE);
         if (title == null) title = S.t("browser_default_title");
-        themeKey = String.valueOf(th.dark);
+        themeKey = th.id;
         hadMediaPerm = hasMediaPermission();
         grid = Prefs.gridView(this);
         sortBy = Prefs.sortBy(this);
@@ -91,7 +91,7 @@ public class BrowserActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (!themeKey.equals(String.valueOf(Theme.current(this).dark))) {
+        if (!themeKey.equals(Theme.current(this).id)) {
             recreate();
             return;
         }
@@ -495,6 +495,52 @@ public class BrowserActivity extends Activity {
     }
 
     private void openFile(FileItem it) {
+        String kind = viewerKind(it);
+        if (kind != null) {
+            String pref = Prefs.viewerFor(this, kind);
+            if (pref.isEmpty()) { askViewer(it, kind); return; }
+            openWithViewer(it, pref);
+            return;
+        }
+        openExternally(it);
+    }
+
+    /** image | video | audio, or null when the file is not something a viewer shows. */
+    private String viewerKind(FileItem it) {
+        if (it.kind == FileItem.KIND_IMAGE) return "image";
+        if (it.kind == FileItem.KIND_VIDEO) return "video";
+        if (it.kind == FileItem.KIND_AUDIO) return "audio";
+        return null;
+    }
+
+    /** First time a file is opened the app asks which viewer to use, then remembers it. */
+    private void askViewer(final FileItem it, final String kind) {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(S.t("viewer_ask_title"))
+                .setPositiveButton(S.t("viewer_app"), (d, w) -> {
+                    Prefs.setViewerFor(this, kind, "app");
+                    openWithViewer(it, "app");
+                })
+                .setNegativeButton(S.t("viewer_device"), (d, w) -> {
+                    Prefs.setViewerFor(this, kind, "device");
+                    openWithViewer(it, "device");
+                })
+                .show();
+    }
+
+    private void openWithViewer(FileItem it, String which) {
+        if ("app".equals(which)) {
+            try {
+                ViewerActivity.open(this, it.uri != null ? it.uri.toString() : it.path, it.mime, it.name);
+            } catch (Exception e) {
+                Ui.toast(this, S.t("cannot_open"));
+            }
+            return;
+        }
+        openExternally(it);
+    }
+
+    private void openExternally(FileItem it) {
         try {
             if (it.kind == FileItem.KIND_APP) {
                 Intent launch = getPackageManager().getLaunchIntentForPackage(it.packageName);

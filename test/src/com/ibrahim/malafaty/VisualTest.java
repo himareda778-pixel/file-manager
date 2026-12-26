@@ -126,6 +126,25 @@ public class VisualTest {
     }
 
     @Test
+    public void viewerImageRtl() throws Exception {
+        java.io.File f = new java.io.File(org.robolectric.RuntimeEnvironment.getApplication().getCacheDir(), "sample.png");
+        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(600, 400, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(bmp);
+        cv.drawColor(0xFF2E7D8A);
+        android.graphics.Paint pt = new android.graphics.Paint();
+        pt.setColor(0xFFFFD166);
+        cv.drawCircle(300, 200, 120, pt);
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); }
+        android.content.Intent i = new android.content.Intent(
+                org.robolectric.RuntimeEnvironment.getApplication(), ViewerActivity.class);
+        i.putExtra(ViewerActivity.EXTRA_PATH, f.getAbsolutePath());
+        i.putExtra(ViewerActivity.EXTRA_MIME, "image/png");
+        i.putExtra(ViewerActivity.EXTRA_NAME, "صورة تجربة.png");
+        android.app.Activity a = Robolectric.buildActivity(ViewerActivity.class, i).setup().get();
+        shot(a, "viewer_image");
+    }
+
+    @Test
     public void themeScreenRtl() throws Exception {
         Activity a = Robolectric.buildActivity(ThemeActivity.class).setup().get();
         shot(a, "themes_rtl");

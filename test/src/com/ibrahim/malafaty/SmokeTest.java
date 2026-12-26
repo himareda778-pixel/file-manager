@@ -64,8 +64,9 @@ public class SmokeTest {
     public void paletteHasTwelveReadableThemes() {
         android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();
         Theme.init(c);
-        java.util.List<Theme> all = Theme.all();
+        java.util.List<Theme> all = Theme.shown();
         assertEquals(12, all.size());
+        assertEquals(22, Theme.all().size());
         int dark = 0, light = 0;
         java.util.HashSet<String> ids = new java.util.HashSet<>();
         for (Theme t : all) {

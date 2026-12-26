@@ -196,6 +196,7 @@ public class FlowTest {
     public void themeChoicePersists() {
         Context c = RuntimeEnvironment.getApplication();
         Prefs.setThemeId(c, "cosmos");
+        Prefs.setNightMode(c, "auto");
         ActivityController<ThemeActivity> ctl = Robolectric.buildActivity(ThemeActivity.class).setup();
         Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
         ThemeActivity a = ctl.get();
@@ -203,16 +204,67 @@ public class FlowTest {
         assertNotNull(sv);
         android.widget.LinearLayout page = (android.widget.LinearLayout) sv.getChildAt(0);
         // row 0 holds the first two palettes
-        android.widget.LinearLayout row = (android.widget.LinearLayout) page.getChildAt(2);
+        android.widget.LinearLayout row = (android.widget.LinearLayout) page.getChildAt(6);
         assertEquals(2, row.getChildCount());
         row.getChildAt(1).performClick();
         Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-        String second = Theme.all().get(1).id;
+        String second = Theme.shown().get(1).id;
         assertEquals(second, Prefs.themeId(c));
-        assertEquals(second, Theme.current(c).id);
-        assertEquals(Theme.all().get(1).dark, Theme.current(c).dark);
+        assertTrue(Theme.current(c).id.startsWith(second));
+
         ctl.pause().stop().destroy();
         Prefs.setThemeId(c, "cosmos");
+    }
+
+    @Test
+    public void forcingLightUsesTheFamilyTwin() {
+        Context c = RuntimeEnvironment.getApplication();
+        Prefs.setThemeId(c, "cosmos");            // a dark palette
+        Prefs.setNightMode(c, "dark");
+        assertEquals("cosmos", Theme.current(c).id);
+        assertTrue(Theme.current(c).dark);
+        Prefs.setNightMode(c, "light");
+        Theme light = Theme.current(c);
+        assertEquals("cosmos_light", light.id);
+        assertFalse(light.dark);
+        assertTrue(Theme.contrast(light.text, light.bg1) >= 7.0);
+        // a light palette forced to dark goes the other way
+        Prefs.setThemeId(c, "lagoon");
+        Prefs.setNightMode(c, "dark");
+        assertEquals("lagoon_dark", Theme.current(c).id);
+        assertTrue(Theme.current(c).dark);
+        Prefs.setNightMode(c, "auto");
+        Prefs.setThemeId(c, "cosmos");
+    }
+
+    @Test
+    public void storagePartsAlwaysAddUp() {
+        long[][] cases = {
+                {8_000_000_000L, 2_000_000_000L, 1_000_000_000L, 500_000_000L},
+                {0, 0, 0, 0},
+                {100, 500, 500, 500},          // media index larger than the disk
+                {1_000, 0, 1_000, 5_000},
+                {5_000_000_000L, 4_999_999_999L, 10, 3_000_000_000L},
+        };
+        for (long[] k : cases) {
+            long[] p = StorageUtils.parts(k[0], k[1], k[2], k[3]);
+            long sum = p[0] + p[1] + p[2] + p[3];
+            assertEquals("sum for used=" + k[0], Math.max(0, k[0]), sum);
+            for (long v : p) assertTrue("negative part", v >= 0);
+        }
+    }
+
+    @Test
+    public void viewerChoiceIsRemembered() {
+        Context c = RuntimeEnvironment.getApplication();
+        assertTrue(Prefs.viewerFor(c, "image").isEmpty());
+        Prefs.setViewerFor(c, "image", "app");
+        assertEquals("app", Prefs.viewerFor(c, "image"));
+        Prefs.setViewerFor(c, "video", "device");
+        assertEquals("device", Prefs.viewerFor(c, "video"));
+        assertEquals(4, SectionColors.BAR.length);
+        java.util.HashSet<Integer> uniq = new java.util.HashSet<>();
+        for (int col : SectionColors.BAR) assertTrue("duplicate section colour", uniq.add(col));
     }
 
     @Test

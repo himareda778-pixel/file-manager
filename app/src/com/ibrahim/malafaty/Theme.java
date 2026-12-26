@@ -24,6 +24,10 @@ public class Theme {
 
     public final String id;
     public final boolean dark;
+    /** True for the twelve palettes the picker shows; false for their opposite-mode twins. */
+    public final boolean shown;
+    /** The same family in the opposite mode, used when the user forces light or dark. */
+    public final String twinId;
 
     // the six tokens, exactly as they appear in themes.json
     public final int bgToken, cardToken, primaryToken, secondaryToken, textToken, borderToken;
@@ -34,10 +38,12 @@ public class Theme {
     public final int tileTop, tileBottom;
     public final int[] shades;
 
-    private Theme(String id, boolean dark, int bg, int card, int primary, int secondary,
-                  int textColor, int border) {
+    private Theme(String id, boolean dark, boolean shown, String twinId,
+                  int bg, int card, int primary, int secondary, int textColor, int border) {
         this.id = id;
         this.dark = dark;
+        this.shown = shown;
+        this.twinId = twinId;
         this.bgToken = bg;
         this.cardToken = card;
         this.primaryToken = primary;
@@ -109,6 +115,8 @@ public class Theme {
                 list.add(new Theme(
                         o.getString("id"),
                         "dark".equals(o.optString("mode", "dark")),
+                        o.optBoolean("shown", true),
+                        o.optString("twin", ""),
                         Color.parseColor(o.getString("bg")),
                         Color.parseColor(o.getString("card")),
                         Color.parseColor(o.getString("primary")),
@@ -121,7 +129,7 @@ public class Theme {
         }
         if (list.isEmpty()) {
             // never ship an app without a palette
-            list.add(new Theme("cosmos", true,
+            list.add(new Theme("cosmos", true, true, "",
                     Color.parseColor("#090E1A"), Color.parseColor("#131C31"),
                     Color.parseColor("#0EA5E9"), Color.parseColor("#6366F1"),
                     Color.parseColor("#F8FAFC"), Color.parseColor("#1E293B")));
@@ -135,17 +143,53 @@ public class Theme {
     }
 
     public static Theme byId(Context c, String id) {
+        Theme t = find(c, id);
+        return t == null ? all().get(0) : t;
+    }
+
+    /** Look one palette up, or null when there is no such id. */
+    public static Theme find(Context c, String id) {
         init(c);
         if (all != null) {
             for (Theme t : all) if (t.id.equals(id)) return t;
         }
-        return all().get(0);
+        return null;
     }
 
-    /** The theme in use right now. Each palette carries its own light or dark tokens. */
+    /** The twelve palettes the picker offers. */
+    public static List<Theme> shown() {
+        List<Theme> out = new ArrayList<>();
+        for (Theme t : all()) if (t.shown) out.add(t);
+        return out;
+    }
+
+    /**
+     * The theme in use right now. The user picks a palette and, separately, whether the app
+     * follows the system, light or dark; when the palette's own mode does not match, its twin
+     * from the same colour family is used instead of switching the choice off.
+     */
     public static Theme current(Context c) {
         init(c);
-        return byId(c, Prefs.themeId(c));
+        Theme base = byId(c, Prefs.themeId(c));
+        String mode = Prefs.nightMode(c);
+        boolean wantDark;
+        if ("dark".equals(mode)) wantDark = true;
+        else if ("light".equals(mode)) wantDark = false;
+        else wantDark = systemDark(c);
+        if (base.dark == wantDark) return base;
+        Theme twin = find(c, base.twinId);
+        if (twin != null && twin.dark == wantDark) return twin;
+        return base;
+    }
+
+    /** Whether the phone itself is in night mode right now. */
+    public static boolean systemDark(Context c) {
+        try {
+            int mask = c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+            return mask == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     // ---- colour helpers ----

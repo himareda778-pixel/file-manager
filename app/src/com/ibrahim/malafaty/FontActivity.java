@@ -14,6 +14,8 @@ import android.widget.TextView;
 public class FontActivity extends Activity {
 
     private Theme th;
+    private FrameLayout root;
+    private BackgroundView bg;
     private LinearLayout page;
 
     private static final String[] FAMILY_IDS = {"default", "sans-serif-light", "sans-serif-condensed", "serif", "monospace"};
@@ -31,8 +33,8 @@ public class FontActivity extends Activity {
         super.onCreate(b);
         th = Theme.current(this);
         Ui.edgeToEdge(this, th);
-        FrameLayout root = new FrameLayout(this);
-        BackgroundView bg = new BackgroundView(this);
+        root = new FrameLayout(this);
+        bg = new BackgroundView(this);
         bg.setColors(th.bg1, th.bg2, th.blob1, th.blob2);
         root.addView(bg, new FrameLayout.LayoutParams(-1, -1));
         ScrollView sv = new ScrollView(this);
@@ -43,6 +45,15 @@ public class FontActivity extends Activity {
         root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         root.setLayoutDirection(Ui.dir());
+        build();
+    }
+
+    private void restartUi() {
+        th = Theme.current(this);
+        Ui.edgeToEdge(this, th);
+        if (bg != null) bg.setColors(th.bg1, th.bg2, th.blob1, th.blob2);
+        if (root != null) root.setLayoutDirection(Ui.dir());
+        page.removeAllViews();
         build();
     }
 
@@ -70,7 +81,7 @@ public class FontActivity extends Activity {
             if (selected) row.addView(Ui.text(this, S.t("selected"), 10f, th.accent, true));
             row.setOnClickListener(v -> {
                 Prefs.setFontFamily(this, id);
-                recreate();
+                restartUi();
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.topMargin = Ui.dp(this, 8);
@@ -89,7 +100,7 @@ public class FontActivity extends Activity {
             lp.leftMargin = i == 0 ? 0 : Ui.dp(this, 6);
             chip.setOnClickListener(x -> {
                 Prefs.setFontScale(this, v);
-                recreate();
+                restartUi();
             });
             sizes.addView(chip, lp);
         }

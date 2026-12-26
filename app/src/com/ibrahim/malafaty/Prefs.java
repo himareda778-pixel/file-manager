@@ -31,6 +31,14 @@ public class Prefs {
     }
     public static void setThemeId(Context c, String id) { sp(c).edit().putString("theme", id).apply(); }
 
+    // ---- which viewer opens a file: "" (not asked yet) | app | device ----
+    public static String viewerFor(Context c, String kind) { return sp(c).getString("viewer_" + kind, ""); }
+    public static void setViewerFor(Context c, String kind, String v) { sp(c).edit().putString("viewer_" + kind, v).apply(); }
+
+    // ---- light / dark / follow system ----
+    public static String nightMode(Context c) { return sp(c).getString("night", "auto"); }
+    public static void setNightMode(Context c, String v) { sp(c).edit().putString("night", v).apply(); }
+
     // ---- storage card style: bar | circle ----
     public static String storageStyle(Context c) { return sp(c).getString("storageStyle", "bar"); }
     public static void setStorageStyle(Context c, String v) { sp(c).edit().putString("storageStyle", v).apply(); }

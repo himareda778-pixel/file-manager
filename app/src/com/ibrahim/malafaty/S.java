@@ -60,7 +60,7 @@ public class S {
         p("trash_title", "سلة المهملات", "Trash");
         p("trash_empty", "السلة فارغة", "Trash is empty");
         p("trash_items", "%d عنصر", "%d items");
-        p("parts_title", "مساحة التخزين", "Storage");
+        p("parts_title", "تفاصيل المساحة", "Storage details");
         p("parts_hint", "اضغط على أي قسم لعرض ملفاته", "Tap a part to open its files");
         p("parts_system", "النظام", "System");
         p("parts_apps", "التطبيقات", "Apps");
@@ -93,6 +93,19 @@ public class S {
 
         // themes
         p("themes_title", "الثيمات", "Themes");
+        p("viewer_ask_title", "بأي عارض تفتح هذا الملف؟", "Open this file with?");
+        p("viewer_ask_short", "لم يُحدد بعد", "Not set yet");
+        p("viewer_choose", "اختر العارض", "Choose the viewer");
+        p("viewer_app", "عارض البرنامج", "In-app viewer");
+        p("viewer_device", "عارض الجهاز", "Device app");
+        p("viewer_image", "عارض الصور", "Image viewer");
+        p("viewer_video", "مشغّل الفيديو", "Video player");
+        p("viewer_audio", "مشغّل الصوت", "Audio player");
+        p("viewer_error", "تعذّر عرض هذا الملف", "Can\'t show this file");
+        p("themes_mode", "الوضع", "Mode");
+        p("mode_auto", "اتبع النظام", "Follow system");
+        p("mode_light", "فاتح", "Light");
+        p("mode_dark", "غامق", "Dark");
         p("selected", "مُختار", "Selected");
 
         // font

@@ -8,6 +8,7 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.TextView;
 
 import java.util.List;
 
@@ -19,6 +20,8 @@ public class ThemeActivity extends Activity {
 
     private Theme th;
     private LinearLayout page;
+    private FrameLayout root;
+    private BackgroundView bg;
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -31,8 +34,8 @@ public class ThemeActivity extends Activity {
         Theme.init(this);
         th = Theme.current(this);
         Ui.edgeToEdge(this, th);
-        FrameLayout root = new FrameLayout(this);
-        BackgroundView bg = new BackgroundView(this);
+        root = new FrameLayout(this);
+        bg = new BackgroundView(this);
         bg.setColors(th.bg1, th.bg2, th.blob1, th.blob2);
         root.addView(bg, new FrameLayout.LayoutParams(-1, -1));
         ScrollView sv = new ScrollView(this);
@@ -46,6 +49,14 @@ public class ThemeActivity extends Activity {
         build();
     }
 
+    private void restartUi() {
+        th = Theme.current(this);
+        Ui.edgeToEdge(this, th);
+        if (bg != null) bg.setColors(th.bg1, th.bg2, th.blob1, th.blob2);
+        if (root != null) root.setLayoutDirection(Ui.dir());
+        build();
+    }
+
     private void build() {
         page.removeAllViews();
         LinearLayout bar = Ui.row(this);
@@ -53,9 +64,29 @@ public class ThemeActivity extends Activity {
         bar.addView(Ui.space(this, Ui.dp(this, 10), 1));
         bar.addView(Ui.text(this, S.t("themes_title"), 20f, th.text, true), new LinearLayout.LayoutParams(0, -2, 1f));
         page.addView(bar);
-        page.addView(Ui.space(this, 1, Ui.dp(this, 16)));
+        page.addView(Ui.space(this, 1, Ui.dp(this, 14)));
 
-        List<Theme> all = Theme.all();
+        page.addView(Ui.text(this, S.t("themes_mode"), 12f, th.accent, true));
+        page.addView(Ui.space(this, 1, Ui.dp(this, 8)));
+        LinearLayout modes = Ui.row(this);
+        String[] names = {S.t("mode_auto"), S.t("mode_light"), S.t("mode_dark")};
+        String[] values = {"auto", "light", "dark"};
+        for (int i = 0; i < 3; i++) {
+            final String v = values[i];
+            boolean selected = v.equals(Prefs.nightMode(this));
+            TextView chip = Ui.chip(this, th, names[i], selected);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            lp.leftMargin = i == 0 ? 0 : Ui.dp(this, 6);
+            chip.setOnClickListener(x -> {
+                Prefs.setNightMode(this, v);
+                restartUi();
+            });
+            modes.addView(chip, lp);
+        }
+        page.addView(modes);
+        page.addView(Ui.space(this, 1, Ui.dp(this, 18)));
+
+        List<Theme> all = Theme.shown();
         for (int i = 0; i < all.size(); i += 2) {
             LinearLayout row = Ui.row(this);
             for (int j = 0; j < 2; j++) {
@@ -119,7 +150,7 @@ public class ThemeActivity extends Activity {
 
         box.setOnClickListener(v -> {
             Prefs.setThemeId(this, t.id);
-            recreate();
+            restartUi();
         });
         return box;
     }

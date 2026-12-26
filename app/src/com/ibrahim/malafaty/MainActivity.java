@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         th = Theme.current(this);
-        themeKey = Prefs.themeId(this) + "|" + th.dark;
+        themeKey = Prefs.themeId(this) + "|" + th.id;
         Ui.edgeToEdge(this, th);
         build();
         permState = permissionFingerprint();
@@ -54,8 +54,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (!themeKey.equals(Prefs.themeId(this) + "|" + Theme.current(this).dark)) {
-            recreate();
+        if (!themeKey.equals(Prefs.themeId(this) + "|" + Theme.current(this).id)) {
+            // the palette or the mode changed elsewhere: rebuild here instead of restarting
+            th = Theme.current(this);
+            themeKey = Prefs.themeId(this) + "|" + th.id;
+            Ui.edgeToEdge(this, th);
+            build();
+            refresh();
             return;
         }
         if (bg != null) bg.resume();
@@ -278,26 +283,11 @@ public class MainActivity extends Activity {
         SquareTile t = new SquareTile(this);
         t.setOrientation(LinearLayout.VERTICAL);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
         t.setBackground(Ui.gradient(this, th.tileTop, th.tileBottom, 20));
         Ui.addRipple(this, t, th, 20);
 
-        FrameLayout badge = new FrameLayout(this);
-        badge.setBackground(Ui.round(this, th.badge, 12));
-        LineIcon ic = new LineIcon(this).kind(TILE_ICON[idx]).color(0xFFFFFFFF);
-        badge.addView(ic, new FrameLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22), Gravity.CENTER));
-        t.addView(badge, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
-
-        TextView label = Ui.text(this, label(idx), 13f, 0xFFFFFFFF, true);
-        label.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = Ui.dp(this, 8);
-        t.addView(label, lp);
-
-        TextView size = Ui.text(this, "…", 10f, 0xCCFFFFFF, false);
-        size.setGravity(Gravity.CENTER);
-        tileSizes[idx] = size;
-        t.addView(size);
+        LineIcon icon = new LineIcon(this).kind(TILE_ICON[idx]).color(0xFFFFFFFF);
+        t.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
 
         t.setOnClickListener(v -> openTile(idx));
         return t;
@@ -375,7 +365,16 @@ public class MainActivity extends Activity {
     }
 
     private void showMenu() {
-        MenuSheet.show(this, th, () -> recreate());
+        MenuSheet.show(this, th, this::rebuild);
+    }
+
+    /** Rebuilds the home screen in place after a look-and-feel change. */
+    private void rebuild() {
+        th = Theme.current(this);
+        themeKey = Prefs.themeId(this) + "|" + th.id;
+        Ui.edgeToEdge(this, th);
+        build();
+        refresh();
     }
 
     private void openTile(int idx) {
@@ -450,14 +449,14 @@ public class MainActivity extends Activity {
         }
         trashSub.setText(scan.trashCount == 0 ? S.t("trash_empty") : S.t("trash_items", scan.trashCount));
 
-        long apps = scan.size[StorageUtils.CAT_APPS];
-        long images = scan.size[StorageUtils.CAT_IMAGES];
-        long other = scan.size[StorageUtils.CAT_VIDEO] + scan.size[StorageUtils.CAT_AUDIO] + scan.size[StorageUtils.CAT_DOCS] + scan.size[StorageUtils.CAT_DOWNLOADS];
-        long system = Math.max(0, used - apps - images - other);
-        long[] vals = {system, apps, images, other};
+        long appsRaw = scan.size[StorageUtils.CAT_APPS];
+        long imagesRaw = scan.size[StorageUtils.CAT_IMAGES];
+        long restRaw = scan.size[StorageUtils.CAT_VIDEO] + scan.size[StorageUtils.CAT_AUDIO]
+                + scan.size[StorageUtils.CAT_DOCS] + scan.size[StorageUtils.CAT_DOWNLOADS];
+        long[] vals = StorageUtils.parts(used, appsRaw, imagesRaw, restRaw);
         float denom = Math.max(1, used);
         partsBar.set(th.track, new float[]{vals[0] / denom, vals[1] / denom, vals[2] / denom, vals[3] / denom},
-                new int[]{th.shades[0], th.shades[1], th.shades[2], th.shades[3]});
+                SectionColors.BAR);
 
         partsRow.removeAllViews();
         String[] names = {S.t("parts_system"), S.t("parts_apps"), S.t("parts_images"), S.t("parts_other")};

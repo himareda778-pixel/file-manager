@@ -52,12 +52,20 @@ public class StorageUtils {
         p.uuid = null;
         p.removable = false;
         p.root = primaryRoot;
+        // StatFs on internal storage is what the phone's own settings screen shows
         try {
-            if (ssm != null) {
-                p.total = ssm.getTotalBytes(StorageManager.UUID_DEFAULT);
-                p.free = ssm.getFreeBytes(StorageManager.UUID_DEFAULT);
-            }
+            android.os.StatFs st = new android.os.StatFs(primaryRoot.getAbsolutePath());
+            p.total = st.getTotalBytes();
+            p.free = st.getAvailableBytes();
         } catch (Exception ignored) { }
+        if (p.total <= 0) {
+            try {
+                if (ssm != null) {
+                    p.total = ssm.getTotalBytes(StorageManager.UUID_DEFAULT);
+                    p.free = ssm.getFreeBytes(StorageManager.UUID_DEFAULT);
+                }
+            } catch (Exception ignored) { }
+        }
         if (p.total <= 0) {
             p.total = primaryRoot.getTotalSpace();
             p.free = primaryRoot.getFreeSpace();
@@ -90,6 +98,20 @@ public class StorageUtils {
             } catch (Exception ignored) { }
         }
         return out;
+    }
+
+    /**
+     * Splits the used space into system / apps / photos / other so the four always add up to
+     * exactly the used figure, even when the media index reports more than the disk holds.
+     */
+    public static long[] parts(long used, long appsRaw, long imagesRaw, long restRaw) {
+        long u = Math.max(0, used);
+        long apps = Math.min(Math.max(0, appsRaw), u);
+        long images = Math.min(Math.max(0, imagesRaw), Math.max(0, u - apps));
+        long rest = Math.max(0, u - apps - images);
+        long other = Math.min(Math.max(0, restRaw), rest);
+        long system = rest - other;
+        return new long[]{system, apps, images, other};
     }
 
     /** Size in bytes of one category of the primary volume. */

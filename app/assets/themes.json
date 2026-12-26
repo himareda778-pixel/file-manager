@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "themes": [
     {
       "id": "cosmos",
@@ -10,6 +10,8 @@
       "secondary": "#6366F1",
       "text": "#F8FAFC",
       "border": "#1E293B",
+      "shown": true,
+      "twin": "cosmos_light",
       "source": "كوزموس أزرق"
     },
     {
@@ -21,6 +23,8 @@
       "secondary": "#00C853",
       "text": "#E8F5E9",
       "border": "#1B5E20",
+      "shown": true,
+      "twin": "matrix_light",
       "source": "ماتريكس تقني"
     },
     {
@@ -32,6 +36,8 @@
       "secondary": "#E879F9",
       "text": "#FDF4FF",
       "border": "#4A235A",
+      "shown": true,
+      "twin": "plum_light",
       "source": "برقوقي عميق"
     },
     {
@@ -43,6 +49,8 @@
       "secondary": "#EC4899",
       "text": "#FFF1F2",
       "border": "#4A2130",
+      "shown": true,
+      "twin": "crimson_light",
       "source": "قرمزي ليلي"
     },
     {
@@ -54,6 +62,8 @@
       "secondary": "#FACC15",
       "text": "#FEFCE8",
       "border": "#423A24",
+      "shown": true,
+      "twin": "gold_light",
       "source": "ذهب ملكي"
     },
     {
@@ -65,6 +75,8 @@
       "secondary": "#A3A3A3",
       "text": "#F5F5F5",
       "border": "#333333",
+      "shown": true,
+      "twin": "graphite_light",
       "source": "جرافيت نقي"
     },
     {
@@ -76,6 +88,8 @@
       "secondary": "#65A30D",
       "text": "#1A2E05",
       "border": "#D9F99D",
+      "shown": true,
+      "twin": "olive_dark",
       "source": "زيتون هادئ"
     },
     {
@@ -87,6 +101,8 @@
       "secondary": "#F59E0B",
       "text": "#451A03",
       "border": "#FDE68A",
+      "shown": true,
+      "twin": "honey_dark",
       "source": "عسل صافي"
     },
     {
@@ -98,6 +114,8 @@
       "secondary": "#A67B5B",
       "text": "#3C2A21",
       "border": "#E3DCD2",
+      "shown": true,
+      "twin": "linen_dark",
       "source": "كتان طبيعي"
     },
     {
@@ -109,6 +127,8 @@
       "secondary": "#00ACC1",
       "text": "#00363A",
       "border": "#B2EBF2",
+      "shown": true,
+      "twin": "lagoon_dark",
       "source": "ماء عذب"
     },
     {
@@ -120,6 +140,8 @@
       "secondary": "#F59E0B",
       "text": "#111827",
       "border": "#D1D5DB",
+      "shown": true,
+      "twin": "pop_dark",
       "source": "بوب أرت"
     },
     {
@@ -131,7 +153,139 @@
       "secondary": "#B45309",
       "text": "#1F161F",
       "border": "#DFD9D1",
+      "shown": true,
+      "twin": "palace_dark",
       "source": "قصر ملكي"
+    },
+    {
+      "id": "cosmos_light",
+      "mode": "light",
+      "bg": "#F0F6FF",
+      "card": "#FFFFFF",
+      "primary": "#1D4ED8",
+      "secondary": "#3B82F6",
+      "text": "#0F172A",
+      "border": "#CBD5E1",
+      "shown": false,
+      "twin": "cosmos",
+      "source": "سماء صافية"
+    },
+    {
+      "id": "matrix_light",
+      "mode": "light",
+      "bg": "#F0FDF4",
+      "card": "#FFFFFF",
+      "primary": "#15803D",
+      "secondary": "#22C55E",
+      "text": "#14532D",
+      "border": "#BBF7D0",
+      "shown": false,
+      "twin": "matrix",
+      "source": "نعناع منعش"
+    },
+    {
+      "id": "plum_light",
+      "mode": "light",
+      "bg": "#F5F3FF",
+      "card": "#FFFFFF",
+      "primary": "#7C3AED",
+      "secondary": "#A78BFA",
+      "text": "#2E1065",
+      "border": "#DDD6FE",
+      "shown": false,
+      "twin": "plum",
+      "source": "الفندر ناعم"
+    },
+    {
+      "id": "crimson_light",
+      "mode": "light",
+      "bg": "#FFF1F2",
+      "card": "#FFFFFF",
+      "primary": "#BE123C",
+      "secondary": "#F43F5E",
+      "text": "#4C0519",
+      "border": "#FECDD3",
+      "shown": false,
+      "twin": "crimson",
+      "source": "وردي ناعم"
+    },
+    {
+      "id": "graphite_light",
+      "mode": "light",
+      "bg": "#F1F5F9",
+      "card": "#FFFFFF",
+      "primary": "#334155",
+      "secondary": "#64748B",
+      "text": "#0F172A",
+      "border": "#CBD5E1",
+      "shown": false,
+      "twin": "graphite",
+      "source": "رمادي بارد"
+    },
+    {
+      "id": "olive_dark",
+      "mode": "dark",
+      "bg": "#13170F",
+      "card": "#1F2618",
+      "primary": "#84CC16",
+      "secondary": "#A3E635",
+      "text": "#F7FEE7",
+      "border": "#365314",
+      "shown": false,
+      "twin": "olive",
+      "source": "طحلب"
+    },
+    {
+      "id": "linen_dark",
+      "mode": "dark",
+      "bg": "#17120F",
+      "card": "#261E19",
+      "primary": "#C08552",
+      "secondary": "#D4A373",
+      "text": "#FAF5F0",
+      "border": "#45362D",
+      "shown": false,
+      "twin": "linen",
+      "source": "إسبريسو"
+    },
+    {
+      "id": "lagoon_dark",
+      "mode": "dark",
+      "bg": "#07191E",
+      "card": "#0E2C34",
+      "primary": "#0891B2",
+      "secondary": "#06B6D4",
+      "text": "#ECFEFF",
+      "border": "#164652",
+      "shown": false,
+      "twin": "lagoon",
+      "source": "بترول ليلي"
+    },
+    {
+      "id": "pop_dark",
+      "mode": "dark",
+      "bg": "#090B10",
+      "card": "#141824",
+      "primary": "#3A86FF",
+      "secondary": "#FFBE0B",
+      "text": "#F8FAFC",
+      "border": "#252C42",
+      "shown": false,
+      "twin": "pop",
+      "source": "كوميت أزرق"
+    },
+    {
+      "id": "palace_dark",
+      "mode": "dark",
+      "bg": "#140B1A",
+      "card": "#24142E",
+      "primary": "#D4AF37",
+      "secondary": "#9D4EDD",
+      "text": "#F8F0FC",
+      "border": "#422654",
+      "shown": false,
+      "twin": "palace",
+      "source": "أرجواني ملكي"
     }
   ]
 }

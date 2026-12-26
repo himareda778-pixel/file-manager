@@ -105,11 +105,20 @@ public class Ui {
         return d;
     }
 
-    /** Card container with ripple feedback. */
+    /** Glass body: gradient, light top edge, soft bottom shadow, hairline border. */
+    public static GlassDrawable glass(Context c, Theme th, int top, int bottom, int border, float radiusDp) {
+        int hi = th.dark ? 0x40FFFFFF : 0x66FFFFFF;
+        int lo = th.dark ? 0x33000000 : 0x1A000000;
+        return new GlassDrawable(dp(c, radiusDp), top, bottom, border, hi, lo);
+    }
+
+    /** Card container with the glass body and ripple feedback. */
     public static LinearLayout card(Context c, Theme th, float radiusDp, boolean clickable) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(round(c, th.card, radiusDp));
+        int top = Theme.mix(th.card, 0xFFFFFFFF, th.dark ? 0.08f : 0.35f);
+        l.setBackground(glass(c, th, top, th.card, th.cardStroke, radiusDp));
+        l.setElevation(dp(c, 5));
         if (clickable) addRipple(c, l, th, radiusDp);
         return l;
     }
@@ -172,6 +181,9 @@ public class Ui {
 
     public static TextView chip(Context c, Theme th, String label, boolean selected) {
         TextView t = text(c, label, 13f, selected ? (th.dark ? 0xFF08222F : 0xFFFFFFFF) : th.text, false);
+        t.setBackground(glass(c, th, selected ? Theme.lighten(th.accent, 0.12f) : Theme.mix(th.card, 0xFFFFFFFF, th.dark ? 0.10f : 0.5f),
+                selected ? th.accent : th.card, th.cardStroke, 16));
+        t.setElevation(dp(c, 2));
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(c, 14), dp(c, 8), dp(c, 14), dp(c, 8));
         if (selected) t.setBackground(round(c, th.accent, 18));
@@ -207,7 +219,8 @@ public class Ui {
     /** Rounded square button with a line icon. */
     public static FrameLayout iconButton(Context c, Theme th, int kind, Runnable onClick) {
         FrameLayout f = new FrameLayout(c);
-        f.setBackground(round(c, th.tile, 14));
+        f.setBackground(glass(c, th, Theme.mix(th.card, 0xFFFFFFFF, th.dark ? 0.12f : 0.55f), th.card, th.cardStroke, 14));
+        f.setElevation(dp(c, 3));
         int s = dp(c, 22);
         LineIcon ic = new LineIcon(c).kind(kind).color(th.text);
         f.addView(ic, new FrameLayout.LayoutParams(s, s, Gravity.CENTER));
