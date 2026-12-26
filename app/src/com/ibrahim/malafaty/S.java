@@ -100,6 +100,7 @@ public class S {
 
         // themes
         p("themes_title", "الثيمات", "Themes");
+        p("settings_perms", "الصلاحيات", "Permissions");
         p("viewer_ask_title", "بأي عارض تفتح هذا الملف؟", "Open this file with?");
         p("viewer_ask_short", "لم يُحدد بعد", "Not set yet");
         p("viewer_choose", "اختر العارض", "Choose the viewer");

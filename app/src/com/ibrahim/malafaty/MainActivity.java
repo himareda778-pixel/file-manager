@@ -167,8 +167,6 @@ public class MainActivity extends Activity {
 
         page.addView(header());
         page.addView(gap(14));
-        page.addView(permissionStrip());
-        page.addView(gap(8));
         page.addView(storageCard());
         page.addView(gap(12));
         page.addView(tileGrid());
@@ -278,15 +276,16 @@ public class MainActivity extends Activity {
         SquareTile t = new SquareTile(this);
         t.setOrientation(LinearLayout.VERTICAL);
         t.setGravity(Gravity.CENTER);
-        t.setBackground(Ui.glass(this, th, th.tileTop, th.tileBottom, th.cardStroke, 20, true));
-        t.setElevation(Ui.dp(this, 6));
+        t.setBackground(new TileDrawable(Ui.dp(this, 20), th.tileBase, Ui.dp(this, 1.5f)));
         Ui.addRipple(this, t, th, 20);
 
         FrameLayout badge = new FrameLayout(this);
-        badge.setBackground(Ui.round(this, th.badge, 12));
-        badge.addView(new LineIcon(this).kind(TILE_ICON[idx]).color(0xEBFFFFFF),
-                new FrameLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24), Gravity.CENTER));
+        badge.setBackground(new BadgeDrawable(Ui.dp(this, 11), th.tileInner));
+        LineIcon icon = new LineIcon(this).kind(TILE_ICON[idx]).color(0xEBFFFFFF);
+        badge.addView(icon, new FrameLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20), Gravity.CENTER));
         t.addView(badge, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
+        t.badge = badge;
+        t.icon = icon;
 
         t.setOnClickListener(v -> openTile(idx));
         return t;
@@ -540,11 +539,31 @@ public class MainActivity extends Activity {
 
     /** Keeps the section tiles perfectly square. */
     static class SquareTile extends LinearLayout {
+        View badge, icon;
+
         SquareTile(Context c) { super(c); }
 
         @Override
         protected void onMeasure(int w, int h) {
             int width = MeasureSpec.getSize(w);
+            // the icon square is a third of the tile, and the icon 45% of that square
+            if (badge != null && width > 0) {
+                int bs = Math.round(width * 0.33f);
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) badge.getLayoutParams();
+                if (lp == null) lp = new LinearLayout.LayoutParams(bs, bs);
+                lp.width = bs;
+                lp.height = bs;
+                badge.setLayoutParams(lp);
+                if (icon != null) {
+                    FrameLayout.LayoutParams ip = (FrameLayout.LayoutParams) icon.getLayoutParams();
+                    if (ip == null) ip = new FrameLayout.LayoutParams(bs, bs, Gravity.CENTER);
+                    int is = Math.round(bs * 0.45f);
+                    ip.width = is;
+                    ip.height = is;
+                    ip.gravity = Gravity.CENTER;
+                    icon.setLayoutParams(ip);
+                }
+            }
             super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY));
         }

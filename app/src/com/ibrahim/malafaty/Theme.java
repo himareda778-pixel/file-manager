@@ -35,7 +35,7 @@ public class Theme {
     // derived tokens used across the screens
     public final int bg1, bg2, blob1, blob2;
     public final int card, cardStroke, tile, badge, text, sub, accent, secondary, line, track;
-    public final int tileTop, tileBottom;
+    public final int tileTop, tileBottom, tileBase, tileInner;
     public final int[] shades;
 
     private Theme(String id, boolean dark, boolean shown, String twinId,
@@ -72,10 +72,12 @@ public class Theme {
         // a distinct surface against both the card and the background.
         float[] ph = rgbToHsl(primary);
         float tileHue = ph[0];
-        float tileSat = Math.max(0.23f, Math.min(0.47f, ph[1] * 0.52f));
+        float tileSat = Math.max(0.26f, Math.min(0.47f, ph[1] * 0.52f));
         float tileLight = 0.30f;
+        this.tileBase = hslToColor(tileHue, tileSat, tileLight);
         this.tileTop = hslToColor(tileHue, tileSat, tileLight + 0.04f);
         this.tileBottom = hslToColor(tileHue, tileSat, tileLight - 0.04f);
+        this.tileInner = hslToColor(tileHue, tileSat, tileLight - 0.10f);
         // the square that holds the icon: the same colour lifted by ten percent
         this.badge = hslToColor(tileHue, tileSat, tileLight + 0.10f);
 

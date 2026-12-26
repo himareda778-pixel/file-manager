@@ -102,6 +102,8 @@ public class SettingsActivity extends Activity {
         page.addView(gap(8));
         page.addView(row(LineIcon.GLOBE, S.t("settings_language"), languageLabel(), this::languageDialog));
         page.addView(gap(8));
+        page.addView(row(LineIcon.LOCK, S.t("settings_perms"), "", this::openPermissions));
+        page.addView(gap(8));
         page.addView(row(LineIcon.IMAGE, S.t("viewer_image"), viewerLabel("image"), () -> viewerDialog("image")));
         page.addView(gap(8));
         page.addView(row(LineIcon.VIDEO, S.t("viewer_video"), viewerLabel("video"), () -> viewerDialog("video")));
@@ -268,6 +270,25 @@ public class SettingsActivity extends Activity {
             Prefs.setGridView(this, w == 0);
             restartUi();
         }).show();
+    }
+
+    /** Grants live here once the first-run dialog has been answered. */
+    private void openPermissions() {
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                requestPermissions(new String[]{"android.permission.READ_MEDIA_IMAGES",
+                        "android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_AUDIO",
+                        "android.permission.POST_NOTIFICATIONS"}, 91);
+            } else {
+                requestPermissions(new String[]{"android.permission.READ_EXTERNAL_STORAGE",
+                        "android.permission.POST_NOTIFICATIONS"}, 91);
+            }
+        } catch (Exception ignored) { }
+        try {
+            Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+            i.setData(android.net.Uri.parse("package:" + getPackageName()));
+            startActivity(i);
+        } catch (Exception ignored) { }
     }
 
     private String viewerLabel(String kind) {

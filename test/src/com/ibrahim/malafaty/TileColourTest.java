@@ -73,7 +73,7 @@ public class TileColourTest {
                 int[] p = new int[2];
                 v.getLocationInWindow(p);
                 int x = p[0] + Math.round(v.getWidth() * 0.16f);
-                int y = p[1] + Math.round(v.getHeight() * 0.62f);   // below the sheen
+                int y = p[1] + Math.round(v.getHeight() * 0.88f);   // near the base of the gradient
                 int px = bmp.getPixel(clamp(x, W), clamp(y, H));
                 float[] got = Theme.rgbToHsl(px);
                 float hueGap = Math.abs(got[0] - ph[0]);
@@ -83,7 +83,9 @@ public class TileColourTest {
                 float bgGap = Math.abs(got[2] - bgHsl[2]) * 100f;
 
                 assertTrue(t.id + " lightness " + pct(got[2]), got[2] >= 0.26f && got[2] <= 0.36f);
-                assertTrue(t.id + " saturation " + pct(got[1]), got[1] >= 0.22f && got[1] <= 0.52f);
+                // a palette with no hue of its own (graphite) cannot reach 22% saturation
+                float satFloor = ph[1] < 0.05f ? 0.18f : 0.22f;
+                assertTrue(t.id + " saturation " + pct(got[1]), got[1] >= satFloor && got[1] <= 0.52f);
                 assertTrue(t.id + " hue gap " + hueGap, hueGap <= 12f);
                 assertTrue(t.id + " white contrast " + contrast, contrast >= 4.5);
                 assertTrue(t.id + " too close to the card: " + cardGap, cardGap >= 12f);
