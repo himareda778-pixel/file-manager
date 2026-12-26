@@ -61,22 +61,45 @@ public class SmokeTest {
     }
 
     @Test
-    public void paletteHasTwoModes() {
-        Theme dark = Theme.byId("sea").withDark(true);
-        Theme light = Theme.byId("sea").withDark(false);
-        assertTrue(dark.dark);
-        assertFalse(light.dark);
-        assertNotEquals(dark.bg1, light.bg1);
-        assertNotEquals(dark.text, light.text);
-        assertEquals(0xFFFFFFFF, dark.text);
-        assertTrue(Theme.all().size() >= 6);
+    public void paletteHasTwelveReadableThemes() {
+        android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();
+        Theme.init(c);
+        java.util.List<Theme> all = Theme.all();
+        assertEquals(12, all.size());
+        int dark = 0, light = 0;
+        java.util.HashSet<String> ids = new java.util.HashSet<>();
+        for (Theme t : all) {
+            assertTrue("duplicate id " + t.id, ids.add(t.id));
+            if (t.dark) dark++; else light++;
+            // body text on both surfaces must stay readable
+            assertTrue(t.id + " text on bg", Theme.contrast(t.text, t.bg1) >= 7.0);
+            assertTrue(t.id + " text on card", Theme.contrast(t.text, t.card) >= 7.0);
+            // the coloured tiles carry white labels
+            assertTrue(t.id + " white on tile", Theme.contrast(0xFFFFFFFF, t.tileTop) >= 4.5);
+            assertTrue(t.id + " white on tile bottom", Theme.contrast(0xFFFFFFFF, t.tileBottom) >= 4.5);
+            // secondary text still legible
+            assertTrue(t.id + " sub on bg", Theme.contrast(t.sub, t.bg1) >= 4.0);
+        }
+        assertEquals(6, dark);
+        assertEquals(6, light);
+        // every palette is visibly its own colour
+        for (int i = 0; i < all.size(); i++)
+            for (int j = i + 1; j < all.size(); j++)
+                assertTrue(all.get(i).id + " vs " + all.get(j).id,
+                        !sameColour(all.get(i).primaryToken, all.get(j).primaryToken));
+    }
+
+    private static boolean sameColour(int a, int b) {
+        return Math.abs(android.graphics.Color.red(a) - android.graphics.Color.red(b)) < 18
+                && Math.abs(android.graphics.Color.green(a) - android.graphics.Color.green(b)) < 18
+                && Math.abs(android.graphics.Color.blue(a) - android.graphics.Color.blue(b)) < 18;
     }
 
     @Test
     public void prefsDefaults() {
         android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();
         assertEquals(1f, Prefs.fontScale(c), 0.001f);
-        assertEquals("auto", Prefs.nightMode(c));
+        assertEquals("cosmos", Prefs.themeId(c));
         assertFalse(Prefs.showHidden(c));
         assertTrue(Prefs.gridView(c));
         Prefs.setShowHidden(c, true);

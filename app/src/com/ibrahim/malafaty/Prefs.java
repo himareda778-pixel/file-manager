@@ -12,7 +12,23 @@ public class Prefs {
     }
 
     // ---- theme ----
-    public static String themeId(Context c) { return sp(c).getString("theme", "sea"); }
+    public static String themeId(Context c) {
+        String v = sp(c).getString("theme", "cosmos");
+        String m = migrateTheme(v);
+        if (!m.equals(v)) sp(c).edit().putString("theme", m).apply();
+        return m;
+    }
+
+    /** Palettes from the first builds map onto the new ones so nobody loses their choice. */
+    private static String migrateTheme(String v) {
+        if ("sea".equals(v)) return "lagoon";
+        if ("emerald".equals(v)) return "matrix";
+        if ("night".equals(v)) return "cosmos";
+        if ("sunset".equals(v)) return "gold";
+        if ("lilac".equals(v)) return "plum";
+        if ("sand".equals(v)) return "linen";
+        return v;
+    }
     public static void setThemeId(Context c, String id) { sp(c).edit().putString("theme", id).apply(); }
 
     // ---- storage card style: bar | circle ----
@@ -34,26 +50,6 @@ public class Prefs {
     // ---- font size (multiplier) ----
     public static float fontScale(Context c) { return sp(c).getFloat("font", 1f); }
     public static void setFontScale(Context c, float v) { sp(c).edit().putFloat("font", v).apply(); }
-
-    // ---- night mode: auto | light | dark ----
-    public static String nightMode(Context c) { return sp(c).getString("night", "auto"); }
-    public static void setNightMode(Context c, String v) { sp(c).edit().putString("night", v).apply(); }
-    public static int nightStart(Context c) { return sp(c).getInt("nightStart", 19); }
-    public static void setNightStart(Context c, int v) { sp(c).edit().putInt("nightStart", v).apply(); }
-    public static int nightEnd(Context c) { return sp(c).getInt("nightEnd", 7); }
-    public static void setNightEnd(Context c, int v) { sp(c).edit().putInt("nightEnd", v).apply(); }
-
-    /** True when the UI should be dark right now. */
-    public static boolean isDark(Context c) {
-        String m = nightMode(c);
-        if ("dark".equals(m)) return true;
-        if ("light".equals(m)) return false;
-        int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        int s = nightStart(c), e = nightEnd(c);
-        if (s == e) return false;
-        if (s < e) return h >= s && h < e;
-        return h >= s || h < e;
-    }
 
     // ---- files ----
     public static boolean showHidden(Context c) { return sp(c).getBoolean("showHidden", false); }
@@ -85,6 +81,9 @@ public class Prefs {
     public static void setStorageNotify(Context c, boolean v) { sp(c).edit().putBoolean("stNotify", v).apply(); }
     public static int storageThreshold(Context c) { return sp(c).getInt("stThreshold", 10); }
     public static void setStorageThreshold(Context c, int v) { sp(c).edit().putInt("stThreshold", v).apply(); }
+
+    public static boolean permsAsked(Context c) { return sp(c).getBoolean("permsAsked", false); }
+    public static void setPermsAsked(Context c, boolean v) { sp(c).edit().putBoolean("permsAsked", v).apply(); }
 
     public static boolean askedNotif(Context c) { return sp(c).getBoolean("askedNotif", false); }
     public static void setAskedNotif(Context c, boolean v) { sp(c).edit().putBoolean("askedNotif", v).apply(); }

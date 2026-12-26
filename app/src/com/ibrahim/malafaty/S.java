@@ -75,6 +75,12 @@ public class S {
         p("perm_all_files", "الوصول إلى كل الملفات مطلوب لتصفح الهاتف", "All files access is needed to browse the phone");
         p("perm_media", "صلاحية الصور والفيديو والصوت مطلوبة", "Photos, video and audio permission is needed");
         p("common_allow", "السماح", "Allow");
+        p("perm_title", "صلاحيات الوصول", "Access permissions");
+        p("perm_body", "لكي يعمل التطبيق على ملفاتك:\n• «الوصول إلى كل الملفات» لتصفح مجلدات الهاتف.\n• صلاحية الصور والفيديو والصوت لعرض الأقسام.\n• صلاحية الإشعارات لتنبيه امتلاء التخزين.\nيمكنك منحها الآن، أو لاحقاً من الإعدادات.", "For the app to work with your files:\n• All files access to browse the phone folders.\n• Photos, video and audio permission for the sections.\n• Notifications for the storage alert.\nYou can grant them now or later from Settings.");
+        p("perm_continue", "متابعة", "Continue");
+        p("perm_later", "لاحقاً", "Later");
+        p("perm_all_files_title", "الوصول إلى كل الملفات", "All files access");
+        p("perm_all_files_body", "سيُفتح إعدادات النظام. اختر «ملفاتي» ثم فعّل «السماح بإدارة كل الملفات»، ثم ارجع للتطبيق.", "The system settings will open. Choose Malafaty, turn on \"Allow management of all files\", then come back.");
 
         // menu
         p("menu", "القائمة", "Menu");
@@ -87,11 +93,6 @@ public class S {
 
         // themes
         p("themes_title", "الثيمات", "Themes");
-        p("themes_mode", "الوضع", "Mode");
-        p("mode_auto", "تلقائي", "Automatic");
-        p("mode_light", "فاتح", "Light");
-        p("mode_dark", "غامق", "Dark");
-        p("themes_color", "اللون", "Colour");
         p("selected", "مُختار", "Selected");
 
         // font
@@ -265,11 +266,5 @@ public class S {
         p("settings_storage_style", "شكل كارت التخزين", "Storage card style");
         p("style_bar", "شريط", "Bar");
         p("style_circle", "دائرة", "Circle");
-        p("theme_sea", "بحر", "Sea");
-        p("theme_emerald", "زمرد", "Emerald");
-        p("theme_night", "ليل", "Night");
-        p("theme_sunset", "غروب", "Sunset");
-        p("theme_lilac", "ليلك", "Lilac");
-        p("theme_sand", "رمل", "Sand");
     }
 }

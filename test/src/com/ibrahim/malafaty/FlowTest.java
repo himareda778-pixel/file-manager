@@ -192,6 +192,42 @@ public class FlowTest {
         ctl.pause().stop().destroy();
     }
 
+    @Test
+    public void themeChoicePersists() {
+        Context c = RuntimeEnvironment.getApplication();
+        Prefs.setThemeId(c, "cosmos");
+        ActivityController<ThemeActivity> ctl = Robolectric.buildActivity(ThemeActivity.class).setup();
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        ThemeActivity a = ctl.get();
+        android.widget.ScrollView sv = find(a.getWindow().getDecorView(), android.widget.ScrollView.class);
+        assertNotNull(sv);
+        android.widget.LinearLayout page = (android.widget.LinearLayout) sv.getChildAt(0);
+        // row 0 holds the first two palettes
+        android.widget.LinearLayout row = (android.widget.LinearLayout) page.getChildAt(2);
+        assertEquals(2, row.getChildCount());
+        row.getChildAt(1).performClick();
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        String second = Theme.all().get(1).id;
+        assertEquals(second, Prefs.themeId(c));
+        assertEquals(second, Theme.current(c).id);
+        assertEquals(Theme.all().get(1).dark, Theme.current(c).dark);
+        ctl.pause().stop().destroy();
+        Prefs.setThemeId(c, "cosmos");
+    }
+
+    @Test
+    public void firstRunAsksForPermissions() {
+        Context c = RuntimeEnvironment.getApplication();
+        Prefs.setPermsAsked(c, false);
+        ActivityController<MainActivity> ctl = Robolectric.buildActivity(MainActivity.class).setup();
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        android.app.AlertDialog d = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull(d);
+        assertTrue(d.isShowing());
+        ctl.pause().stop().destroy();
+        Prefs.setPermsAsked(c, true);
+    }
+
     @SuppressWarnings("unchecked")
     private <T extends android.view.View> T find(android.view.View v, Class<T> cls) {
         if (cls.isInstance(v)) return (T) v;

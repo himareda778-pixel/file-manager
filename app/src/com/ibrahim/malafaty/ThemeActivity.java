@@ -8,11 +8,13 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.TextView;
 
 import java.util.List;
 
-/** Theme picker: six palettes plus light / dark / automatic. */
+/**
+ * Theme picker. Twelve palettes from assets/themes.json, shown as live previews.
+ * No names: the colours are the label.
+ */
 public class ThemeActivity extends Activity {
 
     private Theme th;
@@ -26,6 +28,7 @@ public class ThemeActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Theme.init(this);
         th = Theme.current(this);
         Ui.edgeToEdge(this, th);
         FrameLayout root = new FrameLayout(this);
@@ -50,77 +53,74 @@ public class ThemeActivity extends Activity {
         bar.addView(Ui.space(this, Ui.dp(this, 10), 1));
         bar.addView(Ui.text(this, S.t("themes_title"), 20f, th.text, true), new LinearLayout.LayoutParams(0, -2, 1f));
         page.addView(bar);
-        page.addView(Ui.space(this, 1, Ui.dp(this, 14)));
-
-        page.addView(Ui.text(this, S.t("themes_mode"), 12f, th.accent, true));
-        page.addView(Ui.space(this, 1, Ui.dp(this, 8)));
-        LinearLayout modes = Ui.row(this);
-        String[] names = {S.t("mode_auto"), S.t("mode_light"), S.t("mode_dark")};
-        String[] values = {"auto", "light", "dark"};
-        for (int i = 0; i < 3; i++) {
-            final String v = values[i];
-            boolean selected = v.equals(Prefs.nightMode(this));
-            TextView chip = Ui.chip(this, th, names[i], selected);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-            lp.leftMargin = i == 0 ? 0 : Ui.dp(this, 6);
-            chip.setOnClickListener(x -> {
-                Prefs.setNightMode(this, v);
-                recreate();
-            });
-            modes.addView(chip, lp);
-        }
-        page.addView(modes);
         page.addView(Ui.space(this, 1, Ui.dp(this, 16)));
-
-        page.addView(Ui.text(this, S.t("themes_color"), 12f, th.accent, true));
-        page.addView(Ui.space(this, 1, Ui.dp(this, 8)));
 
         List<Theme> all = Theme.all();
         for (int i = 0; i < all.size(); i += 2) {
             LinearLayout row = Ui.row(this);
             for (int j = 0; j < 2; j++) {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-                lp.leftMargin = j == 0 ? 0 : Ui.dp(this, 5);
-                lp.rightMargin = j == 1 ? 0 : Ui.dp(this, 5);
-                if (i + j < all.size()) row.addView(themeCard(all.get(i + j)), lp);
+                lp.leftMargin = j == 0 ? 0 : Ui.dp(this, 6);
+                lp.rightMargin = j == 1 ? 0 : Ui.dp(this, 6);
+                if (i + j < all.size()) row.addView(preview(all.get(i + j)), lp);
                 else row.addView(new View(this), lp);
             }
             LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-            rp.topMargin = Ui.dp(this, 10);
+            rp.topMargin = Ui.dp(this, 12);
             page.addView(row, rp);
         }
     }
 
-    private View themeCard(final Theme t) {
-        boolean selected = t.id.equals(Prefs.themeId(this));
-        LinearLayout card = Ui.column(this);
-        card.setBackground(Ui.gradient(this, t.tileTop, t.tileBottom, 18));
-        card.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
-        card.setGravity(Ui.grav());
-        Ui.addRipple(this, card, th, 18);
+    /** One palette drawn as a tiny screen: background, a card with text lines, and the accent dots. */
+    private View preview(final Theme t) {
+        final boolean selected = t.id.equals(Prefs.themeId(this));
 
-        TextView name = Ui.text(this, t.name, 15f, 0xFFFFFFFF, true);
-        card.addView(name);
-        TextView mark = Ui.text(this, selected ? S.t("selected") : " ", 10f, 0xD9FFFFFF, false);
-        card.addView(mark);
+        LinearLayout box = Ui.column(this);
+        box.setBackground(Ui.roundStroke(this, t.bgToken,
+                selected ? th.accent : t.borderToken, 20, selected ? 2.5f : 1f));
+        box.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10));
+        Ui.addRipple(this, box, th, 20);
+
+        LinearLayout inner = Ui.column(this);
+        inner.setBackground(Ui.roundStroke(this, t.cardToken, t.borderToken, 14, 1));
+        inner.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10));
+
+        View titleLine = new View(this);
+        titleLine.setBackground(Ui.round(this, t.textToken, 3));
+        inner.addView(titleLine, new LinearLayout.LayoutParams(Ui.dp(this, 78), Ui.dp(this, 7)));
+
+        View subLine = new View(this);
+        subLine.setBackground(Ui.round(this, Theme.alpha(t.textToken, 0.45f), 3));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(Ui.dp(this, 54), Ui.dp(this, 5));
+        sp.topMargin = Ui.dp(this, 6);
+        inner.addView(subLine, sp);
+
+        View pill = new View(this);
+        pill.setBackground(Ui.round(this, t.primaryToken, 6));
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 12));
+        pp.topMargin = Ui.dp(this, 9);
+        inner.addView(pill, pp);
+
+        box.addView(inner, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout dots = Ui.row(this);
-        int[] dotsColors = {t.accent, Theme.lighten(t.accent, 0.5f), 0xFFFFFFFF};
-        for (int i = 0; i < dotsColors.length; i++) {
+        dots.setGravity(Gravity.CENTER_VERTICAL);
+        int[] dotColors = {t.primaryToken, t.secondaryToken, t.textToken, t.borderToken};
+        for (int i = 0; i < dotColors.length; i++) {
             View dot = new View(this);
-            dot.setBackground(Ui.round(this, dotsColors[i], 6));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 12), Ui.dp(this, 12));
-            lp.leftMargin = i == 0 ? 0 : Ui.dp(this, 6);
-            dots.addView(dot, lp);
+            dot.setBackground(Ui.round(this, dotColors[i], 6));
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(this, 12), Ui.dp(this, 12));
+            dl.leftMargin = i == 0 ? 0 : Ui.dp(this, 6);
+            dots.addView(dot, dl);
         }
         LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, -2);
         dp.topMargin = Ui.dp(this, 10);
-        card.addView(dots, dp);
+        box.addView(dots, dp);
 
-        card.setOnClickListener(v -> {
+        box.setOnClickListener(v -> {
             Prefs.setThemeId(this, t.id);
             recreate();
         });
-        return card;
+        return box;
     }
 }

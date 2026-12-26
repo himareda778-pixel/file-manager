@@ -3,119 +3,196 @@ package com.ibrahim.malafaty;
 import android.content.Context;
 import android.graphics.Color;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 /**
- * Colour tokens for one screen. Every colour the UI draws comes from here, so a theme can change
- * without touching any screen code.
+ * Colour tokens for one screen. Every colour the UI draws comes from here.
+ *
+ * <p>The palettes are not written in code: the app reads the twelve themes from
+ * {@code assets/themes.json}, each one carrying the six tokens the design file defines:
+ * background (BG), surface (Card), primary, secondary, text and border.
+ * Everything else the UI needs (soft background wash, secondary text, tile gradients,
+ * chart shades) is derived from those six so a theme can never drift out of tune.
  */
 public class Theme {
-    public final String id;
-    public final String name;
-    public final boolean dark;
-    public final boolean darkTheme;   // theme's own default mode
 
+    public final String id;
+    public final boolean dark;
+
+    // the six tokens, exactly as they appear in themes.json
+    public final int bgToken, cardToken, primaryToken, secondaryToken, textToken, borderToken;
+
+    // derived tokens used across the screens
     public final int bg1, bg2, blob1, blob2;
-    public final int card, cardStroke, tile, badge, text, sub, accent, line, track;
+    public final int card, cardStroke, tile, badge, text, sub, accent, secondary, line, track;
     public final int tileTop, tileBottom;
     public final int[] shades;
 
-    private Theme(String id, String name, boolean darkTheme, int accent, int tileTop, int tileBottom, boolean dark) {
+    private Theme(String id, boolean dark, int bg, int card, int primary, int secondary,
+                  int textColor, int border) {
         this.id = id;
-        this.name = name;
-        this.darkTheme = darkTheme;
         this.dark = dark;
-        this.accent = accent;
-        this.tileTop = tileTop;
-        this.tileBottom = tileBottom;
+        this.bgToken = bg;
+        this.cardToken = card;
+        this.primaryToken = primary;
+        this.secondaryToken = secondary;
+        this.textToken = textColor;
+        this.borderToken = border;
 
-        if (dark) {
-            bg1 = darken(accent, 0.90f);
-            bg2 = darken(accent, 0.80f);
-            blob1 = alpha(accent, 0.22f);
-            blob2 = alpha(accent, 0.14f);
-            card = 0x1FFFFFFF;
-            cardStroke = 0x26FFFFFF;
-            tile = 0x1FFFFFFF;
-            badge = 0x33FFFFFF;
-            text = 0xFFFFFFFF;
-            sub = 0xB3FFFFFF;
-            line = 0x1FFFFFFF;
-            track = 0x1FFFFFFF;
-            shades = new int[]{tileTop, tileBottom, darken(accent, 0.55f), darken(accent, 0.35f), 0x4E5A66, 0x6B7885};
-        } else {
-            bg1 = lighten(accent, 0.93f);
-            bg2 = lighten(accent, 0.84f);
-            blob1 = alpha(accent, 0.16f);
-            blob2 = alpha(accent, 0.10f);
-            card = 0xE6FFFFFF;
-            cardStroke = 0x14000000;
-            tile = 0xB3FFFFFF;
-            badge = 0x33FFFFFF;
-            text = 0xFF16211E;
-            sub = 0x9916211E;
-            line = 0x14000000;
-            track = 0x1A000000;
-            shades = new int[]{tileTop, tileBottom, darken(accent, 0.25f), darken(accent, 0.45f), 0x5F6B78, 0x7C8894};
-        }
+        this.bg1 = bg;
+        this.bg2 = mix(bg, primary, dark ? 0.14f : 0.08f);
+        this.blob1 = alpha(primary, 0.18f);
+        this.blob2 = alpha(secondary, 0.12f);
+
+        this.card = card;
+        this.cardStroke = border;
+        this.tile = card;
+        this.badge = 0x33FFFFFF;
+        this.text = textColor;
+        this.sub = mix(textColor, bg, 0.36f);
+        this.accent = primary;
+        this.secondary = secondary;
+        this.line = border;
+        this.track = mix(card, border, 0.6f);
+
+        int top = readable(primary, 6.5);
+        int bottom = readable(secondary, 6.5);
+        this.tileTop = top;
+        this.tileBottom = mix(top, bottom, 0.45f);
+
+        this.shades = new int[]{
+                primary,
+                secondary,
+                mix(primary, secondary, 0.5f),
+                mix(primary, textColor, 0.25f),
+                mix(secondary, textColor, 0.35f),
+                mix(textColor, bg, 0.45f)
+        };
     }
 
+    // ---- loading ----
+
     private static List<Theme> all;
+    private static Context appContext;
+
+    /** Reads the palettes from assets/themes.json. Safe to call more than once. */
+    public static synchronized void init(Context c) {
+        if (c != null) appContext = c.getApplicationContext();
+        if (all != null || appContext == null) return;
+        List<Theme> list = new ArrayList<>();
+        try {
+            InputStream in = null;
+            try {
+                in = appContext.getAssets().open("themes.json");
+            } catch (Exception ignored) { }
+            if (in == null) {
+                // same file, read from the classpath (used by the test runner)
+                in = Theme.class.getClassLoader().getResourceAsStream("themes.json");
+            }
+            if (in == null) throw new java.io.IOException("themes.json not found");
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            in.close();
+            JSONObject root = new JSONObject(new String(bo.toByteArray(), "UTF-8"));
+            JSONArray arr = root.getJSONArray("themes");
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                list.add(new Theme(
+                        o.getString("id"),
+                        "dark".equals(o.optString("mode", "dark")),
+                        Color.parseColor(o.getString("bg")),
+                        Color.parseColor(o.getString("card")),
+                        Color.parseColor(o.getString("primary")),
+                        Color.parseColor(o.getString("secondary")),
+                        Color.parseColor(o.getString("text")),
+                        Color.parseColor(o.getString("border"))));
+            }
+        } catch (Exception e) {
+            list.clear();
+        }
+        if (list.isEmpty()) {
+            // never ship an app without a palette
+            list.add(new Theme("cosmos", true,
+                    Color.parseColor("#090E1A"), Color.parseColor("#131C31"),
+                    Color.parseColor("#0EA5E9"), Color.parseColor("#6366F1"),
+                    Color.parseColor("#F8FAFC"), Color.parseColor("#1E293B")));
+        }
+        all = list;
+    }
 
     public static List<Theme> all() {
-        if (all == null) {
-            all = new ArrayList<>();
-            all.add(new Theme("sea", S.t("theme_sea"), true, c("#7FD3E0"), c("#2E6472"), c("#1B414D"), true));
-            all.add(new Theme("emerald", S.t("theme_emerald"), false, c("#2F7A55"), c("#3F7253"), c("#22452F"), false));
-            all.add(new Theme("night", S.t("theme_night"), true, c("#9AA0DA"), c("#3C3F60"), c("#23253A"), true));
-            all.add(new Theme("sunset", S.t("theme_sunset"), false, c("#B45C33"), c("#7E472B"), c("#4C2A19"), false));
-            all.add(new Theme("lilac", S.t("theme_lilac"), false, c("#8A6A96"), c("#644E70"), c("#3B2E45"), false));
-            all.add(new Theme("sand", S.t("theme_sand"), false, c("#967F55"), c("#6E5C3E"), c("#453A26"), false));
-        }
+        if (all == null) init(null);
         return all;
     }
 
-    public static Theme byId(String id) {
-        for (Theme t : all()) if (t.id.equals(id)) return t;
+    public static Theme byId(Context c, String id) {
+        init(c);
+        if (all != null) {
+            for (Theme t : all) if (t.id.equals(id)) return t;
+        }
         return all().get(0);
     }
 
-    /** The theme in use right now, honouring the theme choice and the light/dark setting. */
+    /** The theme in use right now. Each palette carries its own light or dark tokens. */
     public static Theme current(Context c) {
-        Theme base = byId(Prefs.themeId(c));
-        String mode = Prefs.nightMode(c); // auto | light | dark
-        boolean dark;
-        if ("dark".equals(mode)) dark = true;
-        else if ("light".equals(mode)) dark = false;
-        else dark = Prefs.isDark(c);
-        return base.withDark(dark);
+        init(c);
+        return byId(c, Prefs.themeId(c));
     }
 
-    public Theme withDark(boolean dark) {
-        if (dark == this.dark) return this;
-        return new Theme(id, name, darkTheme, accent, tileTop, tileBottom, dark);
+    // ---- colour helpers ----
+
+    /** Blends a toward b by f (0..1). */
+    public static int mix(int a, int b, float f) {
+        int r = (int) (Color.red(a) + (Color.red(b) - Color.red(a)) * f);
+        int g = (int) (Color.green(a) + (Color.green(b) - Color.green(a)) * f);
+        int bl = (int) (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f);
+        return Color.rgb(clamp(r), clamp(g), clamp(bl));
     }
 
-    public static int lighten(int color, float f) {
-        int r = (int) (Color.red(color) + (255 - Color.red(color)) * f);
-        int g = (int) (Color.green(color) + (255 - Color.green(color)) * f);
-        int b = (int) (Color.blue(color) + (255 - Color.blue(color)) * f);
-        return Color.rgb(clamp(r), clamp(g), clamp(b));
-    }
+    public static int lighten(int color, float f) { return mix(color, 0xFFFFFFFF, f); }
 
-    public static int darken(int color, float f) {
-        int r = (int) (Color.red(color) * (1 - f));
-        int g = (int) (Color.green(color) * (1 - f));
-        int b = (int) (Color.blue(color) * (1 - f));
-        return Color.rgb(clamp(r), clamp(g), clamp(b));
-    }
+    public static int darken(int color, float f) { return mix(color, 0xFF000000, f); }
 
     public static int alpha(int color, float a) {
         return Color.argb((int) (255 * a), Color.red(color), Color.green(color), Color.blue(color));
     }
 
-    private static int clamp(int v) { return Math.max(0, Math.min(255, v)); }
+    /** WCAG relative luminance. */
+    private static double lum(int c) {
+        double r = channel(Color.red(c)), g = channel(Color.green(c)), b = channel(Color.blue(c));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
 
-    private static int c(String hex) { return Color.parseColor(hex); }
+    private static double channel(int v) {
+        double s = v / 255.0;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    }
+
+    /** Contrast ratio between two colours, 1..21. */
+    public static double contrast(int a, int b) {
+        double la = lum(a), lb = lum(b);
+        double hi = Math.max(la, lb), lo = Math.min(la, lb);
+        return (hi + 0.05) / (lo + 0.05);
+    }
+
+    /** Darkens a fill until white text sits on it comfortably (used for the coloured tiles). */
+    private static int readable(int color, double target) {
+        int c = color;
+        int guard = 0;
+        while (contrast(0xFFFFFFFF, c) < target && guard < 40) {
+            c = darken(c, 0.08f);
+            guard++;
+        }
+        return c;
+    }
+
+    private static int clamp(int v) { return Math.max(0, Math.min(255, v)); }
 }

@@ -17,6 +17,7 @@ public class App extends Application implements Application.ActivityLifecycleCal
     public void onCreate() {
         super.onCreate();
         try { S.setLang(Prefs.language(this)); } catch (Exception ignored) { }
+        try { Theme.init(this); } catch (Exception ignored) { }
         try { java.util.Locale.setDefault(new java.util.Locale(S.lang())); } catch (Exception ignored) { }
         registerActivityLifecycleCallbacks(this);
         try { StorageJobService.schedule(this); } catch (Exception ignored) { }

@@ -45,17 +45,91 @@ public class MainActivity extends Activity {
         themeKey = Prefs.themeId(this) + "|" + th.dark;
         Ui.edgeToEdge(this, th);
         build();
+        permState = permissionFingerprint();
+        askPermissionsFirstRun();
     }
+
+    private String permState = "";
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (!themeKey.equals(Prefs.themeId(this) + "|" + Prefs.isDark(this))) {
+        if (!themeKey.equals(Prefs.themeId(this) + "|" + Theme.current(this).dark)) {
             recreate();
             return;
         }
         if (bg != null) bg.resume();
+        String now = permissionFingerprint();
+        if (!now.equals(permState)) {
+            permState = now;
+            Scan.invalidate();
+            hasFull = false;
+        }
+        updatePermissionBar();
         refresh();
+    }
+
+    private String permissionFingerprint() {
+        StringBuilder sb = new StringBuilder();
+        boolean all;
+        try { all = Build.VERSION.SDK_INT >= 30 ? Environment.isExternalStorageManager() : true; }
+        catch (Throwable t) { all = true; }
+        sb.append(all ? '1' : '0');
+        for (String p : new String[]{"android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO", "android.permission.READ_MEDIA_AUDIO"}) {
+            sb.append(Build.VERSION.SDK_INT >= 33
+                    ? (checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED ? '1' : '0')
+                    : '1');
+        }
+        return sb.toString();
+    }
+
+    /** First launch: explain and ask for the three access permissions. */
+    private void askPermissionsFirstRun() {
+        if (Prefs.permsAsked(this)) return;
+        Prefs.setPermsAsked(this, true);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(S.t("perm_title"))
+                .setMessage(S.t("perm_body"))
+                .setPositiveButton(S.t("perm_continue"), (d, w) -> requestAccess())
+                .setNegativeButton(S.t("perm_later"), null)
+                .show();
+    }
+
+    private void requestAccess() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            requestPermissions(new String[]{
+                    "android.permission.READ_MEDIA_IMAGES",
+                    "android.permission.READ_MEDIA_VIDEO",
+                    "android.permission.READ_MEDIA_AUDIO",
+                    "android.permission.POST_NOTIFICATIONS"}, 91);
+        } else {
+            requestPermissions(new String[]{"android.permission.READ_EXTERNAL_STORAGE", "android.permission.POST_NOTIFICATIONS"}, 91);
+        }
+        openAllFilesIfNeeded();
+    }
+
+    private void openAllFilesIfNeeded() {
+        boolean need;
+        try { need = Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager(); }
+        catch (Throwable t) { need = false; }
+        if (!need) return;
+        try {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(S.t("perm_all_files_title"))
+                    .setMessage(S.t("perm_all_files_body"))
+                    .setPositiveButton(S.t("common_allow"), (d, w) -> {
+                        try {
+                            Intent i = new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+                            i.setData(android.net.Uri.parse("package:" + getPackageName()));
+                            startActivity(i);
+                        } catch (Exception e) {
+                            try { startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)); }
+                            catch (Exception e2) { Ui.toast(this, S.t("perm_all_files_title")); }
+                        }
+                    })
+                    .setNegativeButton(S.t("perm_later"), null)
+                    .show();
+        } catch (Exception ignored) { }
     }
 
     @Override
@@ -346,8 +420,11 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
         super.onRequestPermissionsResult(req, perms, results);
+        Scan.invalidate();
+        permState = permissionFingerprint();
         updatePermissionBar();
         refresh();
+        openAllFilesIfNeeded();
     }
 
     private void applyScan() {

@@ -59,6 +59,9 @@ public class BrowserActivity extends Activity {
 
     private String sortBy;
     private boolean sortAsc;
+    private final java.util.ArrayList<String> stack = new java.util.ArrayList<>();
+    private boolean hadMediaPerm = true;
+    private android.view.View backButton;
     private String themeKey = "";
 
     @Override
@@ -76,19 +79,26 @@ public class BrowserActivity extends Activity {
         title = getIntent().getStringExtra(EXTRA_TITLE);
         if (title == null) title = S.t("browser_default_title");
         themeKey = String.valueOf(th.dark);
+        hadMediaPerm = hasMediaPermission();
         grid = Prefs.gridView(this);
         sortBy = Prefs.sortBy(this);
         sortAsc = Prefs.sortAsc(this);
         build();
+        updateBackVisibility();
         load();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (!themeKey.equals(String.valueOf(Prefs.isDark(this)))) {
+        if (!themeKey.equals(String.valueOf(Theme.current(this).dark))) {
             recreate();
             return;
+        }
+        boolean now = hasMediaPermission();
+        if (now != hadMediaPerm) {
+            hadMediaPerm = now;
+            Scan.invalidate();
         }
         load();
     }
@@ -105,8 +115,8 @@ public class BrowserActivity extends Activity {
 
         // top bar
         LinearLayout bar = Ui.row(this);
-        android.view.View back = Ui.iconButton(this, th, LineIcon.BACK, this::finish);
-        bar.addView(back);
+        backButton = Ui.iconButton(this, th, LineIcon.BACK, this::goUp);
+        bar.addView(backButton);
         bar.addView(Ui.space(this, Ui.dp(this, 10), 1));
         LinearLayout titles = Ui.column(this);
         TextView t1 = Ui.text(this, title, 18f, th.text, true);
@@ -233,6 +243,13 @@ public class BrowserActivity extends Activity {
                 updateSubtitle();
                 empty.setText(emptyText());
                 empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+                boolean needsPerm = items.isEmpty() && mode != MODE_DIR && mode != MODE_PICK && mode != MODE_APPS && !hasMediaPermission();
+                empty.setOnClickListener(needsPerm ? v -> requestPermissions(new String[]{
+                        "android.permission.READ_MEDIA_IMAGES",
+                        "android.permission.READ_MEDIA_VIDEO",
+                        "android.permission.READ_MEDIA_AUDIO"}, 92) : null);
+                empty.setClickable(needsPerm);
+                if (needsPerm) empty.setText(emptyText() + "\n" + S.t("common_allow"));
             });
         }).start();
     }
@@ -439,12 +456,42 @@ public class BrowserActivity extends Activity {
         FileItem it = items.get(pos);
         if (it.dir) {
             if (mode == MODE_PICK || mode == MODE_DIR) {
+                if (path != null) stack.add(path);
                 path = it.path;
+                updateBackVisibility();
                 load();
             }
             return;
         }
         openFile(it);
+    }
+
+    /** One level up at a time; at the top level the arrow is hidden and back leaves the screen. */
+    private void goUp() {
+        if (!stack.isEmpty()) {
+            path = stack.remove(stack.size() - 1);
+            updateBackVisibility();
+            load();
+            return;
+        }
+        finish();
+    }
+
+    private void updateBackVisibility() {
+        if (backButton == null) return;
+        boolean show;
+        if (mode == MODE_PICK || mode == MODE_DIR) show = !stack.isEmpty();
+        else show = true;
+        backButton.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if ((mode == MODE_PICK || mode == MODE_DIR) && !stack.isEmpty()) {
+            goUp();
+            return;
+        }
+        super.onBackPressed();
     }
 
     private void openFile(FileItem it) {
@@ -497,7 +544,14 @@ public class BrowserActivity extends Activity {
         final String[] arr = opts.toArray(new String[0]);
         dlg().setTitle(it.name).setItems(arr, (d, which) -> {
             String a = arr[which];
-            if (a.equals(S.t("action_open"))) { if (it.dir) { path = it.path; load(); } else openFile(it); }
+            if (a.equals(S.t("action_open"))) {
+                if (it.dir) {
+                    if (path != null) stack.add(path);
+                    path = it.path;
+                    updateBackVisibility();
+                    load();
+                } else openFile(it);
+            }
             else if (a.equals(S.t("action_share"))) shareItem(it);
             else if (a.equals(S.t("action_rename"))) renameDialog(it);
             else if (a.equals(S.t("action_copy"))) pickDestination(it, false);

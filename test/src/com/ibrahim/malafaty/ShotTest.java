@@ -63,13 +63,13 @@ public class ShotTest {
         Ui.PREVIEW_RTL = true;
         try {
             android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();
-            Prefs.setNightMode(c, "dark");
+            Prefs.setThemeId(c, "cosmos");
             Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
             shot(a, "home_rtl_dark");
-            Prefs.setNightMode(c, "light");
+            Prefs.setThemeId(c, "lagoon");
             Activity b = Robolectric.buildActivity(MainActivity.class).setup().get();
             shot(b, "home_rtl_light");
-            Prefs.setNightMode(c, "auto");
+            Prefs.setThemeId(c, "cosmos");
         } finally {
             Ui.PREVIEW_RTL = false;
         }
@@ -112,7 +112,7 @@ public class ShotTest {
     @Test
     public void homeLightShot() throws Exception {
         android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();
-        Prefs.setNightMode(c, "light");
+        Prefs.setThemeId(c, "lagoon");
         Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         shot(a, "home_light");
     }
@@ -120,10 +120,10 @@ public class ShotTest {
     @Test
     public void homeDarkShot() throws Exception {
         android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();
-        Prefs.setNightMode(c, "dark");
+        Prefs.setThemeId(c, "cosmos");
         Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         shot(a, "home_dark2");
-        Prefs.setNightMode(c, "auto");
+        Prefs.setThemeId(c, "cosmos");
     }
 
     @Test

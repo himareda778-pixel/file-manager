@@ -22,7 +22,7 @@ for f in $APP/src/com/ibrahim/malafaty/*Activity.java; do
   fi
 done
 $BT/aapt2 compile --dir $APP/res -o $OUT/res.zip
-$BT/aapt2 link -o $OUT/base.apk -I $PLAT --manifest $APP/AndroidManifest.xml $OUT/res.zip \
+$BT/aapt2 link -o $OUT/base.apk -I $PLAT --manifest $APP/AndroidManifest.xml $OUT/res.zip -A $APP/assets \
   --java $OUT/gen --min-sdk-version 26 --target-sdk-version 34 \
   --version-code ${VCODE:-1} --version-name ${VNAME:-1.0.0}
 $J/javac -source 8 -target 8 -nowarn -encoding UTF-8 -bootclasspath $PLAT \
