@@ -8,5 +8,6 @@ CP=$(cat /workspace/malafaty/test/cp2.txt)
 javac -nowarn -encoding UTF-8 -d classes -cp "$CP:/workspace/malafaty/out/classes:/workspace/sdk/android-34/android.jar" src/com/ibrahim/malafaty/*.java
 java -Xmx900m --add-opens java.base/java.io=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED -Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8 \
   -Dandroid_merged_assets=/workspace/malafaty/app/assets -Dandroid_assets_dir=/workspace/malafaty/app/assets \
+  -Dmalafaty.assets=/workspace/malafaty/app/assets \
   -cp "$CP:classes:/workspace/malafaty/out/classes:/workspace/sdk/android-34/android.jar:/workspace/malafaty/app/assets" \
   org.junit.runner.JUnitCore "$@"

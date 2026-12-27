@@ -104,7 +104,8 @@ public class UseCaseTest {
         idle();
         List<String> texts = new ArrayList<>();
         collectStrings(a.getWindow().getDecorView(), texts);
-        boolean ok = texts.contains("Ibrahim Reda") && texts.contains("himareda778-pixel")
+        boolean ok = (texts.contains("IBRAHIM REDA") || texts.contains("Ibrahim Reda"))
+                && texts.contains("himareda778-pixel")
                 && texts.contains("ibrahimreda2215") && texts.contains("himareda660");
         a.finish();
         return ok;

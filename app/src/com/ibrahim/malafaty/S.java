@@ -300,6 +300,21 @@ public class S {
 
         // about
         p("about_title", "عن التطبيق", "About");
+        p("about_dedication", "إلى صاحبي إبراهيم، الذي بنى هذا التطبيق معي سطرًا بسطر.", "To my friend Ibrahim, who built this app with me line by line.");
+        p("about_from", "— من صاحبك", "— from your friend");
+        p("about_wanted", "مطلوب", "WANTED");
+        p("about_wanted_charges", "بناء تطبيقات، وترتيب ملفات، وتعديل شريط المهام.", "Building apps, sorting files, and editing the taskbar.");
+        p("about_wanted_reward", "المكافأة: صاحب يقف معك", "Reward: a friend who stands with you");
+        p("about_journey", "الذي بنيناه", "What we built");
+        p("about_built_0", "COLTON", "COLTON");
+        p("about_built_0_sub", "عداد استهلاك الواي فاي واختبار السرعة", "Wi-Fi usage meter and speed test");
+        p("about_built_1", "ملفاتي", "Malafaty");
+        p("about_built_1_sub", "مدير الملفات هذا", "This file manager");
+        p("about_built_2", "Task Edit", "Task Edit");
+        p("about_built_2_sub", "محرر شريط المهام", "Taskbar editor");
+        p("about_accounts", "حساباته", "His accounts");
+        p("about_version_name", "ملفاتي · الإصدار %s", "Malafaty · version %s");
+        p("about_made", "صُنع لإبراهيم، وهذه الصفحة له.", "Made for Ibrahim, and this page is his.");
         p("about_version", "الإصدار %s", "Version %s");
         p("about_desc", "مدير ملفات لهاتفك: تصفح كل المجلدات، وانقل وانسخ ونظّم، واعرف مساحتك الحقيقية.",
                 "A file manager for your phone: browse every folder, move, copy and organise, and see your real storage.");

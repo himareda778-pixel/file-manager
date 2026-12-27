@@ -227,7 +227,8 @@ public class HomeSettingsEffectTest {
         List<String> texts = new ArrayList<>();
         collectLabels(a.getWindow().getDecorView(), texts);
         System.out.println("ABOUT: " + texts);
-        assertTrue("About does not show his name", texts.contains("Ibrahim Reda"));
+        assertTrue("About does not show his name: " + texts,
+                texts.contains("IBRAHIM REDA") || texts.contains("Ibrahim Reda"));
         for (String handle : new String[]{"ibrahimreda2215", "himareda660", "himareda778-pixel"}) {
             assertTrue("About does not show " + handle + ": " + texts, texts.contains(handle));
         }
