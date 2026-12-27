@@ -49,13 +49,35 @@ public class RenderAbout {
                 root = page;
             }
             Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            root.draw(new Canvas(b));
+            Canvas canvas = new Canvas(b);
+            // paint the screen background first: the app draws it behind the page, so a picture of
+            // the page alone says nothing about whether the text is readable on it
+            View bgView = findBackground(a.getWindow().getDecorView());
+            if (bgView != null) {
+                bgView.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+                bgView.layout(0, 0, w, h);
+                bgView.draw(canvas);
+            }
+            root.draw(canvas);
             FileOutputStream out = new FileOutputStream("/workspace/malafaty/shots/about_" + mode + ".png");
             b.compress(Bitmap.CompressFormat.PNG, 100, out);
             out.close();
             a.finish();
         }
         System.out.println("RENDERED about");
+    }
+
+    private View findBackground(View v) {
+        if (v.getClass().getSimpleName().equals("BackgroundView")) return v;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View r = findBackground(g.getChildAt(i));
+                if (r != null) return r;
+            }
+        }
+        return null;
     }
 
     private android.widget.ScrollView find(View v) {

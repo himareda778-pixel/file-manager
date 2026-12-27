@@ -250,6 +250,60 @@ public class HomeSettingsEffectTest {
         a.finish();
     }
 
+    @Test
+    public void theAboutTitleIsReadableInBothThemes() {
+        for (String mode : new String[]{"dark", "light"}) {
+            Prefs.setNightMode(app, mode);
+            Activity a = Robolectric.buildActivity(AboutActivity.class).setup().get();
+            idle();
+            Theme th = Theme.current(a);
+            TextView title = textView(a, S.t("about_title"));
+            assertNotNull("the About screen has no title in the " + mode + " theme", title);
+            int colour = title.getCurrentTextColor();
+            double contrast = Theme.contrast(colour, th.bg1);
+            System.out.println("ABOUT TITLE " + mode + " colour=#" + Integer.toHexString(colour)
+                    + " background=#" + Integer.toHexString(th.bg1) + " contrast=" + contrast);
+
+            // and the pixels: draw the screen the way it is drawn on the phone, background first,
+            // then count how many title pixels actually stand out from that background
+            int lit = litPixels(a, th);
+            System.out.println("ABOUT TITLE " + mode + " visible pixels=" + lit);
+            assertTrue("the About title does not stand out from the background in the " + mode
+                    + " theme: contrast " + contrast + ", visible pixels " + lit,
+                    contrast >= 4.5 && lit >= 200);
+            a.finish();
+        }
+        Prefs.setNightMode(app, "dark");
+    }
+
+    /** Pixels in the title band that are far enough from the background colour to be read. */
+    private int litPixels(Activity a, Theme th) {
+        View decor = a.getWindow().getDecorView();
+        int w = 1080, h = 400;
+        decor.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        decor.layout(0, 0, w, h);
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(b);
+        c.drawColor(th.bg1);
+        decor.draw(c);
+        int lit = 0;
+        for (int y = 0; y < h; y += 2) {
+            for (int x = w / 2; x < w; x += 2) {
+                int px = b.getPixel(x, y);
+                if (Theme.contrast(px, th.bg1) >= 4.5) lit++;
+            }
+        }
+        return lit;
+    }
+
+    private TextView textView(Activity a, String text) {
+        List<TextView> all = new ArrayList<>();
+        collectTextViews(a.getWindow().getDecorView(), all);
+        for (TextView t : all) if (text.equals(t.getText().toString())) return t;
+        return null;
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private void clickRow(Activity a, String label) {
