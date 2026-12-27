@@ -98,6 +98,46 @@ public class UseCaseTest {
     }
 
     /** Taps one settings row by its index, dismisses whatever it opened, and reports if the screen lived. */
+    /** About has to carry his name and the accounts he asked for, GitHub included. */
+    private boolean aboutShowsHisAccounts() {
+        Activity a = Robolectric.buildActivity(AboutActivity.class).setup().get();
+        idle();
+        List<String> texts = new ArrayList<>();
+        collectStrings(a.getWindow().getDecorView(), texts);
+        boolean ok = texts.contains("Ibrahim Reda") && texts.contains("himareda778-pixel")
+                && texts.contains("ibrahimreda2215") && texts.contains("himareda660");
+        a.finish();
+        return ok;
+    }
+
+    /** The storage card style is only real if the home card follows it. */
+    private boolean homeFollowsStorageStyle() {
+        Prefs.setStorageStyle(RuntimeEnvironment.getApplication(), "circle");
+        Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        idle();
+        boolean ring = countNamed(a.getWindow().getDecorView(), "RingView") > 0;
+        a.finish();
+        Prefs.setStorageStyle(RuntimeEnvironment.getApplication(), "bar");
+        return ring;
+    }
+
+    private void collectStrings(View v, List<String> out) {
+        if (v instanceof android.widget.TextView) out.add(((android.widget.TextView) v).getText().toString());
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collectStrings(g.getChildAt(i), out);
+        }
+    }
+
+    private int countNamed(View v, String simpleName) {
+        int n = v.getClass().getSimpleName().equals(simpleName) ? 1 : 0;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) n += countNamed(g.getChildAt(i), simpleName);
+        }
+        return n;
+    }
+
     private boolean tapRow(int index) {
         Activity a = settings();
         List<LinearLayout> r = rows(a);
@@ -172,10 +212,13 @@ public class UseCaseTest {
     @Test
     public void seventyUseCases() {
         // 1-13: every settings row opens, changes nothing it should not, and keeps the screen alive
-        String[] rowNames = {"save folder", "show hidden", "sort", "ascending", "view", "storage card",
-                "language", "permissions", "lock", "notify", "threshold", "motion", "error report"};
+        // the rows of the plain state, in the order they are declared (no lock, no alert yet)
+        String[] rowNames = {"show hidden", "sort", "ascending", "view", "storage card",
+                "language", "permissions", "motion", "error report", "about"};
         for (int i = 0; i < rowNames.length; i++) check("settings row: " + rowNames[i], tapRow(i));
         check("settings row: about", Robolectric.buildActivity(AboutActivity.class).setup().get() != null);
+        check("about shows his name and his GitHub", aboutShowsHisAccounts());
+        check("storage card style reaches the home card", homeFollowsStorageStyle());
 
         // 14-19: preferences survive a restart, which is what "it does not stick" means
         Prefs.setShowHidden(RuntimeEnvironment.getApplication(), true);
@@ -208,7 +251,8 @@ public class UseCaseTest {
 
         // 26-31: each storage section, with the permission granted, opens its folder
         String ext = android.os.Environment.getExternalStorageDirectory().getAbsolutePath();
-        String[] expected = {ext + "/Android", ext + "/Android/data", null, null, null, null};
+        // the apps section is the app list now: Android 11+ hides Android/data from every app
+        String[] expected = {ext + "/Android", null, null, null, null, null};
         for (int i = 0; i < 6; i++) {
             StorageUtils.allFilesOverride = true;
             Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
@@ -223,6 +267,7 @@ public class UseCaseTest {
                 ok = started != null && started.getComponent() != null
                         && started.getComponent().getClassName().contains("BrowserActivity");
                 if (ok && expected[i] != null) ok = expected[i].equals(started.getStringExtra(BrowserActivity.EXTRA_PATH));
+                if (ok && i == 1) ok = started.getIntExtra(BrowserActivity.EXTRA_MODE, -1) == BrowserActivity.MODE_APPS;
             } catch (Throwable t) {
                 ok = false;
             }
