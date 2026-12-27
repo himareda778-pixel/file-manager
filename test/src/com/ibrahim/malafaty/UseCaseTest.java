@@ -265,10 +265,20 @@ public class UseCaseTest {
                 m.invoke(a, i);
                 idle();
                 android.content.Intent started = Shadows.shadowOf(a).getNextStartedActivity();
-                ok = started != null && started.getComponent() != null
-                        && started.getComponent().getClassName().contains("BrowserActivity");
-                if (ok && expected[i] != null) ok = expected[i].equals(started.getStringExtra(BrowserActivity.EXTRA_PATH));
-                if (ok && i == 1) ok = started.getIntExtra(BrowserActivity.EXTRA_MODE, -1) == BrowserActivity.MODE_APPS;
+                if (i == 0) {
+                    // system space is not a folder: it explains itself and opens no browser
+                    android.app.AlertDialog d = ShadowAlertDialog.getLatestAlertDialog();
+                    boolean noBrowser = started == null || started.getComponent() == null
+                            || !started.getComponent().getClassName().contains("BrowserActivity");
+                    ok = noBrowser && d != null && d.isShowing()
+                            && dialogText(d).contains(S.t("system_space_body"));
+                    if (d != null && d.isShowing()) d.dismiss();
+                } else {
+                    ok = started != null && started.getComponent() != null
+                            && started.getComponent().getClassName().contains("BrowserActivity");
+                    if (ok && expected[i] != null) ok = expected[i].equals(started.getStringExtra(BrowserActivity.EXTRA_PATH));
+                    if (ok && i == 1) ok = started.getIntExtra(BrowserActivity.EXTRA_MODE, -1) == BrowserActivity.MODE_APPS;
+                }
             } catch (Throwable t) {
                 ok = false;
             }
@@ -320,8 +330,19 @@ public class UseCaseTest {
                 ctl.resume();
                 idle();
                 android.content.Intent started = Shadows.shadowOf(a).getNextStartedActivity();
-                boolean continued = started != null && started.getComponent() != null
-                        && started.getComponent().getClassName().contains("BrowserActivity");
+                boolean continued;
+                if (i == 0) {
+                    // after the grant the system part explains itself instead of opening a folder
+                    android.app.AlertDialog sd = ShadowAlertDialog.getLatestAlertDialog();
+                    boolean noBrowser = started == null || started.getComponent() == null
+                            || !started.getComponent().getClassName().contains("BrowserActivity");
+                    continued = noBrowser && sd != null && sd.isShowing()
+                            && dialogText(sd).contains(S.t("system_space_body"));
+                    if (sd != null && sd.isShowing()) sd.dismiss();
+                } else {
+                    continued = started != null && started.getComponent() != null
+                            && started.getComponent().getClassName().contains("BrowserActivity");
+                }
                 ok = asked && continued;
                 System.out.println("SECTION " + i + " asked=" + asked + " continued=" + continued
                         + " started=" + started + " text=" + text);

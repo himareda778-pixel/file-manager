@@ -54,7 +54,8 @@ public class BrowserActivity extends Activity {
     private ItemAdapter adapter;
     private GridView gridView;
     private ListView listView;
-    private TextView empty, subtitle, hint;
+    private TextView empty, emptyAction, subtitle, hint;
+    private LinearLayout emptyBox;
     private FrameLayout holder;
 
     private String sortBy;
@@ -165,7 +166,21 @@ public class BrowserActivity extends Activity {
 
         empty = Ui.text(this, "", 14f, th.sub, false);
         empty.setGravity(Gravity.CENTER);
-        empty.setVisibility(View.GONE);
+
+        // the empty screen is a card with a way forward, never a dead end
+        emptyBox = Ui.column(this);
+        emptyBox.setGravity(Gravity.CENTER);
+        emptyBox.setVisibility(View.GONE);
+        emptyBox.addView(empty, new LinearLayout.LayoutParams(-1, -2));
+        emptyAction = Ui.text(this, "", 13f, th.dark ? 0xFF08222F : 0xFFFFFFFF, true);
+        emptyAction.setGravity(Gravity.CENTER);
+        emptyAction.setBackground(Ui.round(this, th.accent, 18));
+        emptyAction.setPadding(Ui.dp(this, 18), Ui.dp(this, 11), Ui.dp(this, 18), Ui.dp(this, 11));
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-2, -2);
+        alp.topMargin = Ui.dp(this, 16);
+        alp.gravity = Gravity.CENTER_HORIZONTAL;
+        emptyAction.setVisibility(View.GONE);
+        emptyBox.addView(emptyAction, alp);
 
         adapter = new ItemAdapter();
         rebuildContent();
@@ -214,7 +229,7 @@ public class BrowserActivity extends Activity {
             listView.setOnItemLongClickListener((p, v, pos, id) -> { showActions(items.get(pos)); return true; });
             holder.addView(listView, new FrameLayout.LayoutParams(-1, -1));
         }
-        holder.addView(empty, new FrameLayout.LayoutParams(-1, -1));
+        holder.addView(emptyBox, new FrameLayout.LayoutParams(-1, -1));
     }
 
     private String hintText() {
@@ -256,27 +271,65 @@ public class BrowserActivity extends Activity {
                 adapter.notifyDataSetChanged();
                 updateSubtitle();
                 empty.setText(emptyText());
-                empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
-                // a folder the system refuses to open is not a dead end: say why, and offer the
-                // folder above it, which is readable
-                if (items.isEmpty() && mode == MODE_DIR && path != null && !new File(path).canRead()) {
-                    File up = new File(path).getParentFile();
-                    if (up != null && up.canRead()) {
-                        empty.setText(emptyText() + "\n" + S.t("browser_unreadable_why") + "\n" + S.t("browser_open_parent"));
-                        empty.setOnClickListener(v -> { path = up.getAbsolutePath(); load(); });
-                        empty.setClickable(true);
-                        return;
-                    }
-                }
-                boolean needsPerm = items.isEmpty() && mode != MODE_DIR && mode != MODE_PICK && mode != MODE_APPS && !hasMediaPermission();
-                empty.setOnClickListener(needsPerm ? v -> requestPermissions(new String[]{
-                        "android.permission.READ_MEDIA_IMAGES",
-                        "android.permission.READ_MEDIA_VIDEO",
-                        "android.permission.READ_MEDIA_AUDIO"}, 92) : null);
-                empty.setClickable(needsPerm);
-                if (needsPerm) empty.setText(emptyText() + "\n" + S.t("common_allow"));
+                empty.setOnClickListener(null);
+                empty.setClickable(false);
+                emptyAction.setOnClickListener(null);
+                emptyAction.setVisibility(View.GONE);
+                emptyBox.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+                if (items.isEmpty()) offerWayForward();
             });
         }).start();
+    }
+
+    /**
+     * What to do about an empty screen. A folder the app may not read because the All-files
+     * permission is missing offers the permission itself; a folder Android protects from every
+     * app offers the folder above it. Nothing here is a card that only says no.
+     */
+    private void offerWayForward() {
+        if (mode == MODE_DIR && path != null && !new File(path).canRead()) {
+            if (!StorageUtils.allFilesGranted(this)) {
+                empty.setText(emptyText() + "\n" + S.t("browser_need_all"));
+                button(S.t("browser_grant_all"), this::openAllFilesSettings);
+                return;
+            }
+            File up = new File(path).getParentFile();
+            if (up != null && up.canRead()) {
+                empty.setText(emptyText() + "\n" + S.t("browser_unreadable_why"));
+                button(S.t("browser_open_parent"), () -> { path = up.getAbsolutePath(); load(); });
+            }
+            return;
+        }
+        boolean needsPerm = mode != MODE_DIR && mode != MODE_PICK && mode != MODE_APPS && !hasMediaPermission();
+        if (needsPerm) {
+            empty.setText(emptyText() + "\n" + S.t("common_allow"));
+            empty.setClickable(true);
+            empty.setOnClickListener(v -> requestPermissions(new String[]{
+                    "android.permission.READ_MEDIA_IMAGES",
+                    "android.permission.READ_MEDIA_VIDEO",
+                    "android.permission.READ_MEDIA_AUDIO"}, 92));
+        }
+    }
+
+    private void button(String label, final Runnable action) {
+        emptyAction.setText(label);
+        emptyAction.setVisibility(View.VISIBLE);
+        emptyAction.setOnClickListener(v -> {
+            Ui.tap(this, label);
+            Ui.guard(this, label, action);
+        });
+    }
+
+    /** The phone's own screen for "All files access", for this app only. */
+    private void openAllFilesSettings() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
+                    .setData(android.net.Uri.parse("package:" + getPackageName())));
+        } catch (Throwable t) {
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+            } catch (Throwable ignored) { }
+        }
     }
 
     private String emptyText() {
@@ -483,6 +536,7 @@ public class BrowserActivity extends Activity {
         if (pos < 0 || pos >= items.size()) return;
         FileItem it = items.get(pos);
         if (it.dir) {
+            if (isProtected(it.path)) { showProtected(); return; }
             if (mode == MODE_PICK || mode == MODE_DIR) {
                 if (path != null) stack.add(path);
                 path = it.path;
@@ -492,6 +546,21 @@ public class BrowserActivity extends Activity {
             return;
         }
         openFile(it);
+    }
+
+    /** Android 11+ keeps these two shut for every app, so a tap explains instead of failing. */
+    private boolean isProtected(String p) {
+        if (p == null) return false;
+        String s = p.replace('\\', '/');
+        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        return s.endsWith("/Android/data") || s.endsWith("/Android/obb");
+    }
+
+    private void showProtected() {
+        dlg().setTitle(S.t("browser_protected_title"))
+                .setMessage(S.t("browser_protected_body"))
+                .setPositiveButton(S.t("common_done"), null)
+                .show();
     }
 
     /** One level up at a time; at the top level the arrow is hidden and back leaves the screen. */

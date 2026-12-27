@@ -635,12 +635,31 @@ public class MainActivity extends Activity {
 
     private void openPartNow(int idx) {
         switch (idx) {
-            case 0: openBrowser(BrowserActivity.MODE_DIR, Environment.getExternalStorageDirectory().getAbsolutePath() + "/Android", S.t("title_system_files")); break;
+            // system space is what Android itself occupies: there is no folder to browse, so the
+            // part explains itself and offers the phone's own storage screen
+            case 0: systemSpaceDialog(); break;
             // Android 11+ hides Android/data from every app, so "apps" opens the app list with
             // its real sizes instead of a folder that can only answer "cannot be read"
             case 1: openBrowser(BrowserActivity.MODE_APPS, null, S.t("tile_apps")); break;
             case 2: openBrowser(BrowserActivity.MODE_IMAGES, null, S.t("tile_images")); break;
             default: openBrowser(BrowserActivity.MODE_DIR, Environment.getExternalStorageDirectory().getAbsolutePath(), S.t("title_other_files")); break;
+        }
+    }
+
+    private void systemSpaceDialog() {
+        try {
+            new android.app.AlertDialog.Builder(Ui.dialogContext(this, th))
+                    .setTitle(S.t("system_space_title"))
+                    .setMessage(S.t("system_space_body"))
+                    .setPositiveButton(S.t("system_space_open"), (d, w) -> {
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS));
+                        } catch (Throwable ignored) { }
+                    })
+                    .setNegativeButton(S.t("common_done"), null)
+                    .show();
+        } catch (Throwable t) {
+            CrashLog.append(this, "systemSpace", t);
         }
     }
 

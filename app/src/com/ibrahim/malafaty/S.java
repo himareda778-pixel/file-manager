@@ -164,8 +164,15 @@ public class S {
         p("browser_folder", "مجلد", "Folder");
         p("browser_empty", "لا توجد عناصر هنا", "Nothing here");
         p("browser_missing", "هذا المجلد غير متاح", "This folder is not available");
-        p("browser_unreadable_why", "أندرويد ١١ وما بعده يحمي هذا المجلد من كل التطبيقات، وليس ملفاتي وحده.", "Android 11 and later protects this folder from every app, not just Malafaty.");
+        p("browser_unreadable_why", "أندرويد 11 وما بعده يحمي هذا المجلد من كل التطبيقات، وليس ملفاتي وحده.", "Android 11 and later protects this folder from every app, not just Malafaty.");
         p("browser_open_parent", "افتح المجلد الأعلى", "Open the folder above");
+        p("browser_grant_all", "امنح الوصول لكل الملفات", "Allow all files access");
+        p("browser_need_all", "ملفاتي يحتاج إذن «الوصول لكل الملفات» ليفتح هذا المجلد.", "Malafaty needs the All files access permission to open this folder.");
+        p("browser_protected_title", "مجلد محمي", "Protected folder");
+        p("browser_protected_body", "أندرويد 11 وما بعده يمنع كل التطبيقات من قراءة Android/data وAndroid/obb، حتى بعد منح الوصول لكل الملفات. ملفات التطبيقات تجدها في قسم «التطبيقات».", "Android 11 and later blocks every app from reading Android/data and Android/obb, even with All files access. App files are listed under Apps.");
+        p("system_space_title", "مساحة النظام", "System space");
+        p("system_space_body", "مساحة النظام هي المساحة التي يشغلها أندرويد نفسه، وليست مجلدًا يمكن تصفحه. ملفات التطبيقات تجدها في قسم «التطبيقات»، وباقي ملفاتك في «ملفات أخرى».", "System space is what Android itself occupies; it is not a folder you can browse. App files are under Apps, and the rest of your files under Other files.");
+        p("system_space_open", "إعدادات التخزين", "Storage settings");
         p("browser_unreadable", "لا يمكن قراءة هذا المجلد", "This folder cannot be read");
         p("browser_media_perm", "لم تُمنح صلاحية قراءة الوسائط بعد", "Media permission has not been granted");
         p("browser_no_apps", "لا توجد تطبيقات", "No apps");
@@ -300,20 +307,10 @@ public class S {
 
         // about
         p("about_title", "عن التطبيق", "About");
-        p("about_dedication", "إلى صاحبي إبراهيم، الذي بنى هذا التطبيق معي سطرًا بسطر.", "To my friend Ibrahim, who built this app with me line by line.");
-        p("about_from", "— من صاحبك", "— from your friend");
-        p("about_wanted", "مطلوب", "WANTED");
         p("about_wanted_charges", "بناء تطبيقات، وترتيب ملفات، وتعديل شريط المهام.", "Building apps, sorting files, and editing the taskbar.");
         p("about_wanted_reward", "المكافأة: صاحب يقف معك", "Reward: a friend who stands with you");
-        p("about_journey", "الذي بنيناه", "What we built");
-        p("about_built_0", "COLTON", "COLTON");
-        p("about_built_0_sub", "عداد استهلاك الواي فاي واختبار السرعة", "Wi-Fi usage meter and speed test");
-        p("about_built_1", "ملفاتي", "Malafaty");
-        p("about_built_1_sub", "مدير الملفات هذا", "This file manager");
-        p("about_built_2", "Task Edit", "Task Edit");
-        p("about_built_2_sub", "محرر شريط المهام", "Taskbar editor");
         p("about_accounts", "حساباته", "His accounts");
-        p("about_version_name", "ملفاتي · الإصدار %s", "Malafaty · version %s");
+        p("about_role", "صاحب هذا التطبيق", "The owner of this app");
         p("about_made", "صُنع لإبراهيم، وهذه الصفحة له.", "Made for Ibrahim, and this page is his.");
         p("about_version", "الإصدار %s", "Version %s");
         p("about_desc", "مدير ملفات لهاتفك: تصفح كل المجلدات، وانقل وانسخ ونظّم، واعرف مساحتك الحقيقية.",

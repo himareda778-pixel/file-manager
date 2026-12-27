@@ -189,34 +189,7 @@ public class HomeSettingsEffectTest {
         home.finish();
     }
 
-    @Test
-    public void aFolderAndroidHidesSaysWhyAndOffersTheWayUp() {
-        File ext = Environment.getExternalStorageDirectory();
-        File androidDir = new File(ext, "Android");
-        androidDir.mkdirs();
-        File hidden = new File(androidDir, "data");          // not there: the system hides it
-        Intent i = new Intent(app, BrowserActivity.class);
-        i.putExtra(BrowserActivity.EXTRA_MODE, BrowserActivity.MODE_DIR);
-        i.putExtra(BrowserActivity.EXTRA_PATH, hidden.getAbsolutePath());
-        i.putExtra(BrowserActivity.EXTRA_TITLE, S.t("title_app_files"));
-        Activity b = Robolectric.buildActivity(BrowserActivity.class, i).setup().get();
-        idle();
-
-        TextView empty = findEmpty(b);
-        assertNotNull("the browser has no message area", empty);
-        String text = empty.getText().toString();
-        System.out.println("UNREADABLE message: " + text.replace('\n', '/'));
-        assertTrue("the message does not explain why the folder cannot be read: " + text,
-                text.contains(S.t("browser_unreadable_why")));
-        assertTrue("the message offers no way out: " + text, text.contains(S.t("browser_open_parent")));
-
-        empty.performClick();
-        idle();
-        assertTrue("tapping the message did not move to the readable folder above", !b.isFinishing());
-        TextView subtitle = findSubtitle(b);
-        if (subtitle != null) System.out.println("UNREADABLE after tap: " + subtitle.getText());
-        b.finish();
-    }
+    // the unreadable-folder behaviour now lives in StorageBrowseTest, which covers both branches
 
     // ---------------------------------------------------------------- about and credits
 
