@@ -78,8 +78,11 @@ public class MainActivity extends Activity {
 
     /** everything that changes how the home screen looks, so a change made in Settings shows here */
     private String lookKey() {
+        // every setting that changes how this screen looks, so a change made in Settings shows
+        // here on the way back instead of waiting for the app to restart
         return Prefs.themeId(this) + "|" + Theme.current(this).id + "|" + Prefs.fontFamily(this) + "|" + Prefs.fontScale(this)
-                + "|" + Prefs.reduceMotion(this);
+                + "|" + Prefs.reduceMotion(this) + "|" + Prefs.storageStyle(this) + "|" + Prefs.gridView(this)
+                + "|" + Prefs.language(this);
     }
 
     @Override
@@ -305,6 +308,16 @@ public class MainActivity extends Activity {
     }
 
     private View tileGrid() {
+        // the shape the owner picked in Settings: squares in a grid, or one wide row per section
+        if (!Prefs.gridView(this)) {
+            LinearLayout list = Ui.column(this);
+            for (int i = 0; i < 6; i++) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+                if (i > 0) lp.topMargin = Ui.dp(this, 8);
+                list.addView(tileRow(i), lp);
+            }
+            return list;
+        }
         LinearLayout grid = Ui.column(this);
         for (int row = 0; row < 2; row++) {
             LinearLayout r = Ui.row(this);
@@ -340,6 +353,25 @@ public class MainActivity extends Activity {
 
         t.setOnClickListener(v -> openTile(idx));
         return t;
+    }
+
+    /** One section as a wide row: the list shape of the same six sections. */
+    private View tileRow(final int idx) {
+        LinearLayout row = Ui.card(this, th, 18, true);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
+        row.addView(Ui.iconBadge(this, TILE_ICON[idx], 40, th.plateTop, 0xEBFFFFFF, 12),
+                new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+        row.addView(Ui.space(this, Ui.dp(this, 12), 1));
+        TextView name = Ui.text(this, label(idx), 15f, th.text, true);
+        row.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+        final TextView size = Ui.text(this, "", 12f, th.sub, false);
+        row.addView(size);
+        row.addView(Ui.space(this, Ui.dp(this, 8), 1));
+        row.addView(Ui.text(this, "\u2039", 18f, th.sub, false));
+        row.setOnClickListener(v -> openTile(idx));
+        return row;
     }
 
     private String label(int idx) {
@@ -604,7 +636,9 @@ public class MainActivity extends Activity {
     private void openPartNow(int idx) {
         switch (idx) {
             case 0: openBrowser(BrowserActivity.MODE_DIR, Environment.getExternalStorageDirectory().getAbsolutePath() + "/Android", S.t("title_system_files")); break;
-            case 1: openBrowser(BrowserActivity.MODE_DIR, Environment.getExternalStorageDirectory().getAbsolutePath() + "/Android/data", S.t("title_app_files")); break;
+            // Android 11+ hides Android/data from every app, so "apps" opens the app list with
+            // its real sizes instead of a folder that can only answer "cannot be read"
+            case 1: openBrowser(BrowserActivity.MODE_APPS, null, S.t("tile_apps")); break;
             case 2: openBrowser(BrowserActivity.MODE_IMAGES, null, S.t("tile_images")); break;
             default: openBrowser(BrowserActivity.MODE_DIR, Environment.getExternalStorageDirectory().getAbsolutePath(), S.t("title_other_files")); break;
         }

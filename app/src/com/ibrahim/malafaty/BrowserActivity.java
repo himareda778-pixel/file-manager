@@ -257,6 +257,17 @@ public class BrowserActivity extends Activity {
                 updateSubtitle();
                 empty.setText(emptyText());
                 empty.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+                // a folder the system refuses to open is not a dead end: say why, and offer the
+                // folder above it, which is readable
+                if (items.isEmpty() && mode == MODE_DIR && path != null && !new File(path).canRead()) {
+                    File up = new File(path).getParentFile();
+                    if (up != null && up.canRead()) {
+                        empty.setText(emptyText() + "\n" + S.t("browser_unreadable_why") + "\n" + S.t("browser_open_parent"));
+                        empty.setOnClickListener(v -> { path = up.getAbsolutePath(); load(); });
+                        empty.setClickable(true);
+                        return;
+                    }
+                }
                 boolean needsPerm = items.isEmpty() && mode != MODE_DIR && mode != MODE_PICK && mode != MODE_APPS && !hasMediaPermission();
                 empty.setOnClickListener(needsPerm ? v -> requestPermissions(new String[]{
                         "android.permission.READ_MEDIA_IMAGES",

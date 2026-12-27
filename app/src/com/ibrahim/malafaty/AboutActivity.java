@@ -21,6 +21,7 @@ public class AboutActivity extends Activity {
             {"f", "Facebook", "Ibrahim Reda", "https://www.facebook.com/share/1Edv6ZFFY3/", "#1877F2"},
             {"ig", "Instagram", "ibrahimreda2215", "https://instagram.com/ibrahimreda2215", "#E1306C"},
             {"\u266A", "TikTok", "himareda660", "https://www.tiktok.com/@himareda660", "#111111"},
+            {"GH", S.t("about_github"), "himareda778-pixel", "https://github.com/himareda778-pixel", "#24292F"},
     };
 
     @Override

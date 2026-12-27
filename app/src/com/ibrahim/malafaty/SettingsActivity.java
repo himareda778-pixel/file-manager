@@ -31,7 +31,6 @@ public class SettingsActivity extends Activity {
     private boolean rebuiltOnce = false;
     /** Test hook: the title of a row whose handler should throw, to prove the diagnostic catches it. */
     static String debugThrowRow = null;
-    private static final int REQ_SAVE_FOLDER = 611;
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -146,8 +145,6 @@ public class SettingsActivity extends Activity {
         final java.util.List<SettingRow> t = new java.util.ArrayList<>();
 
         t.add(SettingRow.section("settings_files"));
-        t.add(SettingRow.action("settings_save_folder", LineIcon.STORAGE,
-                this::saveFolderLabel, S.t("settings_save_folder_none"), this::pickSaveFolder));
         t.add(SettingRow.toggle("settings_show_hidden", "settings_show_hidden_sub", LineIcon.EYE,
                 SettingRow.onOff(() -> Prefs.showHidden(this)), false, on -> {
                     Prefs.setShowHidden(this, on);
@@ -292,13 +289,6 @@ public class SettingsActivity extends Activity {
         return new AlertDialog.Builder(Ui.dialogContext(this, th));
     }
 
-    private String saveFolderLabel() {
-        String p = Prefs.saveFolder(this);
-        if (p == null || p.isEmpty()) return S.t("settings_save_folder_none");
-        int i = p.lastIndexOf('/');
-        return i >= 0 ? p.substring(i + 1) : p;
-    }
-
     private String sortLabel() {
         String s = Prefs.sortBy(this);
         if ("date".equals(s)) return S.t("sort_date_new").split(" \\(")[0];
@@ -309,26 +299,6 @@ public class SettingsActivity extends Activity {
 
     private String languageLabel() {
         return "en".equals(Prefs.language(this)) ? S.t("language_en") : S.t("language_ar");
-    }
-
-    private void pickSaveFolder() {
-        Intent i = new Intent(this, BrowserActivity.class);
-        i.putExtra(BrowserActivity.EXTRA_MODE, BrowserActivity.MODE_PICK);
-        i.putExtra(BrowserActivity.EXTRA_PATH, android.os.Environment.getExternalStorageDirectory().getAbsolutePath());
-        i.putExtra(BrowserActivity.EXTRA_TITLE, S.t("save_folder_pick"));
-        startActivityForResult(i, REQ_SAVE_FOLDER);
-    }
-
-    @Override
-    protected void onActivityResult(int req, int res, Intent data) {
-        super.onActivityResult(req, res, data);
-        if (req == REQ_SAVE_FOLDER && res == RESULT_OK && data != null) {
-            String p = data.getStringExtra("path");
-            if (p != null) {
-                Prefs.setSaveFolder(this, p);
-                restartUi();
-            }
-        }
     }
 
     private void sortDialog() {

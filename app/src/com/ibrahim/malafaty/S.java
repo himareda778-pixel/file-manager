@@ -164,6 +164,8 @@ public class S {
         p("browser_folder", "مجلد", "Folder");
         p("browser_empty", "لا توجد عناصر هنا", "Nothing here");
         p("browser_missing", "هذا المجلد غير متاح", "This folder is not available");
+        p("browser_unreadable_why", "أندرويد ١١ وما بعده يحمي هذا المجلد من كل التطبيقات، وليس ملفاتي وحده.", "Android 11 and later protects this folder from every app, not just Malafaty.");
+        p("browser_open_parent", "افتح المجلد الأعلى", "Open the folder above");
         p("browser_unreadable", "لا يمكن قراءة هذا المجلد", "This folder cannot be read");
         p("browser_media_perm", "لم تُمنح صلاحية قراءة الوسائط بعد", "Media permission has not been granted");
         p("browser_no_apps", "لا توجد تطبيقات", "No apps");
@@ -270,6 +272,7 @@ public class S {
         p("state_on", "مُفعّل", "On");
         p("state_off", "مُتوقف", "Off");
         p("settings_about", "عن التطبيق", "About");
+        p("about_github", "GitHub", "GitHub");
         p("settings_about_sub", "ملفاتي %s", "Malafaty %s");
         p("settings_appearance", "المظهر", "Appearance");
         p("settings_protection", "الحماية", "Protection");
