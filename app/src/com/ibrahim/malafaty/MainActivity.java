@@ -225,14 +225,123 @@ public class MainActivity extends Activity {
         slp.setMargins(pad, 0, pad, Ui.navBarHeight(this) + Ui.dp(this, 12));
         root.addView(search, slp);
 
+        homeRoot = root;
         setContentView(root);
         root.setLayoutDirection(Ui.dir());
+        attachErrorStrip();
         askPermissionsOnce();
     }
 
     private View gap(int dp) { return Ui.space(this, 1, Ui.dp(this, dp)); }
 
+    /**
+     * Shows the last exception on the home screen itself, with nothing to press first, because the
+     * screen where it happened may be the one that does not respond.
+     */
+    private void attachErrorStrip() {
+        try {
+            if (homeRoot == null) return;
+            if (errorStrip != null && errorStrip.getParent() == homeRoot) homeRoot.removeView(errorStrip);
+            String header = CrashLog.lastHeader(this);
+            if (header == null || header.trim().isEmpty()) {
+                errorStrip = null;
+                // no exception, but the settings screen has been opened several times and not one
+                // tap has ever reached a row: that is a touch problem, not a row problem
+                if (Prefs.settingsOpens(this) >= 3 && Prefs.settingsTaps(this) == 0) {
+                    LinearLayout warn = new LinearLayout(this);
+                    warn.setOrientation(LinearLayout.VERTICAL);
+                    warn.setBackground(Ui.round(this, 0xFF8A5A00, 14));
+                    warn.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
+                    Ui.addRipple(this, warn, th, 14);
+                    TextView wl = Ui.text(this, S.t("warn_no_taps", Prefs.settingsOpens(this)), 12f, 0xFFFFFFFF, true);
+                    wl.setMaxLines(3);
+                    warn.addView(wl);
+                    FrameLayout.LayoutParams wp = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
+                    wp.setMargins(Ui.dp(this, 12), Ui.statusBarHeight(this) + Ui.dp(this, 6), Ui.dp(this, 12), 0);
+                    homeRoot.addView(warn, wp);
+                    errorStrip = warn;
+                }
+                return;
+            }
+
+            LinearLayout strip = new LinearLayout(this);
+            strip.setOrientation(LinearLayout.VERTICAL);
+            strip.setBackground(Ui.round(this, 0xFFB3261E, 14));
+            strip.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
+            strip.setElevation(Ui.dp(this, 8));
+            Ui.addRipple(this, strip, th, 14);
+            TextView line = Ui.text(this, S.t("err_strip", header), 12f, 0xFFFFFFFF, true);
+            line.setMaxLines(2);
+            strip.addView(line);
+            strip.addView(Ui.text(this, S.t("err_strip_more"), 10f, 0xFFFFD9D6, false));
+            strip.setOnClickListener(v -> showErrorOverlay());
+
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
+            lp.setMargins(Ui.dp(this, 12), Ui.statusBarHeight(this) + Ui.dp(this, 6), Ui.dp(this, 12), 0);
+            homeRoot.addView(strip, lp);
+            errorStrip = strip;
+        } catch (Throwable t) {
+            try { CrashLog.record(this, "error-strip", "attach", t); } catch (Throwable ignored) { }
+        }
+    }
+
+    /** The full stack, the recent tap trail and a way to clear it. */
+    private void showErrorOverlay() {
+        final FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(0xEE000000);
+        overlay.setClickable(true);
+
+        LinearLayout card = Ui.column(this);
+        card.setBackground(Ui.round(this, th.card, 20));
+        card.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14));
+
+        LinearLayout bar = Ui.row(this);
+        bar.addView(Ui.text(this, S.t("err_title"), 15f, th.text, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        bar.addView(Ui.iconButton(this, th, LineIcon.BACK, () -> homeRoot.removeView(overlay)));
+        card.addView(bar);
+
+        String header = CrashLog.lastHeader(this);
+        String stack = CrashLog.lastStack(this);
+        String trail = CrashLog.trail(this, 12);
+        TextView body = Ui.text(this, (header == null ? "" : header) + "\n\n" + (stack == null ? "" : stack)
+                + "\n" + S.t("err_trail") + "\n" + (trail == null || trail.isEmpty() ? "-" : trail),
+                10f, th.sub, false);
+        body.setTypeface(android.graphics.Typeface.MONOSPACE);
+        body.setTextIsSelectable(true);
+        ScrollView sc = new ScrollView(this);
+        sc.setVerticalScrollBarEnabled(true);
+        sc.addView(body);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        sp.topMargin = Ui.dp(this, 10);
+        card.addView(sc, sp);
+
+        LinearLayout actions = Ui.row(this);
+        TextView clear = Ui.chip(this, th, S.t("err_clear"), false);
+        clear.setOnClickListener(v -> {
+            CrashLog.clear(this);
+            CrashLog.clearTrail(this);
+            homeRoot.removeView(overlay);
+            attachErrorStrip();
+        });
+        TextView close = Ui.chip(this, th, S.t("err_close"), true);
+        close.setOnClickListener(v -> homeRoot.removeView(overlay));
+        actions.addView(clear, new LinearLayout.LayoutParams(0, -2, 1f));
+        actions.addView(Ui.space(this, Ui.dp(this, 8), 1));
+        actions.addView(close, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-1, -2);
+        ap.topMargin = Ui.dp(this, 10);
+        card.addView(actions, ap);
+
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-1, -1);
+        cp.setMargins(Ui.dp(this, 12), Ui.statusBarHeight(this) + Ui.dp(this, 12), Ui.dp(this, 12), Ui.navBarHeight(this) + Ui.dp(this, 12));
+        overlay.addView(card, cp);
+        homeRoot.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
+    }
+
     private LinearLayout permStrip;
+    /** The red strip that shows the last saved exception without the owner doing anything. */
+    private LinearLayout errorStrip;
+    private FrameLayout homeRoot;
 
     private View permissionStrip() {
         permStrip = new LinearLayout(this);

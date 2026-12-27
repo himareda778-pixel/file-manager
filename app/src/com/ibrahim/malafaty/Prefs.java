@@ -60,6 +60,13 @@ public class Prefs {
     public static void setFontScale(Context c, float v) { sp(c).edit().putFloat("font", v).commit(); }
 
     // ---- files ----
+    // ---- diagnostics counters ----
+    public static int settingsOpens(Context c) { return sp(c).getInt("diagOpens", 0); }
+    public static void bumpSettingsOpens(Context c) { sp(c).edit().putInt("diagOpens", settingsOpens(c) + 1).commit(); }
+    public static int settingsTaps(Context c) { return sp(c).getInt("diagTaps", 0); }
+    public static void bumpSettingsTaps(Context c) { sp(c).edit().putInt("diagTaps", settingsTaps(c) + 1).commit(); }
+    public static void clearDiagCounters(Context c) { sp(c).edit().putInt("diagOpens", 0).putInt("diagTaps", 0).commit(); }
+
     // ---- background motion ----
     public static boolean reduceMotion(Context c) { return sp(c).getBoolean("reduceMotion", false); }
     public static void setReduceMotion(Context c, boolean v) { sp(c).edit().putBoolean("reduceMotion", v).commit(); }

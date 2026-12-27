@@ -240,4 +240,11 @@ public class SmokeTest {
         assertTrue(s.volumes.get(0).total >= 0);
         assertTrue(s.other() >= 0);
     }
+
+    /** A guarded tap that threw is a bug, not a warning: a smoke run must not pass with one. */
+    @org.junit.After
+    public void noGuardedTapThrew() {
+        String detail = Ui.guardErrors.isEmpty() ? "" : "\n" + String.join("\n", Ui.guardErrors);
+        org.junit.Assert.assertEquals("a guarded action threw during this run" + detail, 0, Ui.guardFailures);
+    }
 }

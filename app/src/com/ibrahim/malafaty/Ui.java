@@ -301,10 +301,44 @@ public class Ui {
             guardFailures++;
             String trace = android.util.Log.getStackTraceString(t);
             guardErrors.add(where + " → " + t + "\n" + trace);
+            try { CrashLog.record(a, "guard-failed", where, t); } catch (Throwable ignored) { }
             try { CrashLog.append(a, where, t); } catch (Throwable ignored) { }
-            try { CrashLog.save(a, t); } catch (Throwable ignored) { }
             // the owner asked for a usable screen: a failing row logs and carries on, no dialog
         }
+    }
+
+    /**
+     * A context for a dialog or a popup that still carries the Activity's window token.
+     * App.arabic() is a plain configuration context with no window, so a dialog built from it
+     * throws BadTokenException the moment it is shown on a real device.
+     */
+    public static android.content.Context dialogContext(android.app.Activity a, Theme th) {
+        int themeRes = th != null && th.dark
+                ? android.R.style.Theme_Material_Dialog_Alert
+                : android.R.style.Theme_Material_Light_Dialog_Alert;
+        return new android.view.ContextThemeWrapper(a, themeRes);
+    }
+
+    /** Walks a context chain looking for the Activity that owns the window token, or null. */
+    public static android.app.Activity activityOf(android.content.Context c) {
+        android.content.Context x = c;
+        for (int i = 0; i < 20 && x != null; i++) {
+            if (x instanceof android.app.Activity) return (android.app.Activity) x;
+            if (x instanceof android.content.ContextWrapper) x = ((android.content.ContextWrapper) x).getBaseContext();
+            else return null;
+        }
+        return null;
+    }
+
+    /** Leaves a line in the diagnostic trail when the owner taps something, before anything can fail. */
+    public static void tap(android.content.Context c, String label) {
+        try { CrashLog.record(c, "tap", label, null); } catch (Throwable ignored) { }
+        try { Prefs.bumpSettingsTaps(c); } catch (Throwable ignored) { }
+    }
+
+    /** Leaves a line once the tap finished without an exception, so a silent tap is visible too. */
+    public static void done(android.content.Context c, String label) {
+        try { CrashLog.record(c, "tap-ok", label, null); } catch (Throwable ignored) { }
     }
 
     /** A dialog that shows exactly what went wrong and copies it, so it can be sent on. */

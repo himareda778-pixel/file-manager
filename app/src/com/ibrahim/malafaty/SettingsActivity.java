@@ -29,6 +29,8 @@ public class SettingsActivity extends Activity {
     private FrameLayout root;
     private BackgroundView bg;
     private boolean rebuiltOnce = false;
+    /** Test hook: the title of a row whose handler should throw, to prove the diagnostic catches it. */
+    static String debugThrowRow = null;
     private static final int REQ_SAVE_FOLDER = 611;
 
     @Override
@@ -55,6 +57,7 @@ public class SettingsActivity extends Activity {
         root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         root.setLayoutDirection(Ui.dir());
+        Prefs.bumpSettingsOpens(this);
         try {
             buildPage();
         } catch (Throwable t) {
@@ -207,7 +210,15 @@ public class SettingsActivity extends Activity {
         }
         r.addView(Ui.space(this, Ui.dp(this, 6), 1));
         r.addView(Ui.text(this, "\u2039", 18f, th.sub, false));
-        r.setOnClickListener(v -> Ui.guard(this, title, onClick));
+        r.setOnClickListener(v -> {
+            Ui.tap(this, title);
+            Ui.guard(this, title, () -> {
+                if (debugThrowRow != null && debugThrowRow.equals(title))
+                    throw new IllegalStateException("row broken on purpose: " + title);
+                onClick.run();
+                Ui.done(this, title);
+            });
+        });
         return r;
     }
 
@@ -229,25 +240,31 @@ public class SettingsActivity extends Activity {
         sw.setThumbTintList(android.content.res.ColorStateList.valueOf(checked ? th.accent : Ui.alpha(th.sub, 0.8f)));
         sw.setTrackTintList(android.content.res.ColorStateList.valueOf(checked ? Ui.alpha(th.accent, 0.55f) : Ui.alpha(th.sub, 0.28f)));
         r.addView(sw);
-        sw.setOnClickListener(v -> Ui.guard(this, title, () -> {
+        sw.setOnClickListener(v -> {
+            Ui.tap(this, title);
+            Ui.guard(this, title, () -> {
             final boolean on = sw.isChecked();
             boolean keep = cb.onToggle(on);
             if (!keep) sw.setChecked(!on);
-        }));
-        r.setOnClickListener(v -> Ui.guard(this, title, () -> {
-            sw.setChecked(!sw.isChecked());
-            boolean keep = cb.onToggle(sw.isChecked());
-            if (!keep) sw.setChecked(!sw.isChecked());
-        }));
+            Ui.done(this, title);
+            });
+        });
+        r.setOnClickListener(v -> {
+            Ui.tap(this, title);
+            Ui.guard(this, title, () -> {
+                sw.setChecked(!sw.isChecked());
+                boolean keep = cb.onToggle(sw.isChecked());
+                if (!keep) sw.setChecked(!sw.isChecked());
+                Ui.done(this, title);
+            });
+        });
         return r;
     }
 
     private AlertDialog.Builder dlg() {
-        Context base = App.arabic(this);
-        Context ctx = th.dark
-                ? new ContextThemeWrapper(base, android.R.style.Theme_Material_Dialog_Alert)
-                : new ContextThemeWrapper(base, android.R.style.Theme_Material_Light_Dialog_Alert);
-        return new AlertDialog.Builder(ctx);
+        // the Activity already carries the Arabic locale from attachBaseContext, and it is the only
+        // context here that owns a window token: a dialog needs that token to be shown at all
+        return new AlertDialog.Builder(Ui.dialogContext(this, th));
     }
 
     private String saveFolderLabel() {

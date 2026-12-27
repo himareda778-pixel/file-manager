@@ -89,9 +89,9 @@ public class TrashActivity extends Activity {
     }
 
     private AlertDialog.Builder dlg() {
-        android.content.Context base = App.arabic(this);
-        android.content.Context ctx = th.dark ? new ContextThemeWrapper(base, android.R.style.Theme_Material_Dialog_Alert) : new ContextThemeWrapper(base, android.R.style.Theme_Material_Light_Dialog_Alert);
-        return new AlertDialog.Builder(ctx);
+        // the Activity already carries the Arabic locale from attachBaseContext, and it is the only
+        // context here that owns a window token: a dialog needs that token to be shown at all
+        return new AlertDialog.Builder(Ui.dialogContext(this, th));
     }
 
     private void load() {
