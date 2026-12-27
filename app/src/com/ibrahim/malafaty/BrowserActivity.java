@@ -649,18 +649,26 @@ public class BrowserActivity extends Activity {
                     File src = new File(it.path);
                     File dst = new File(src.getParentFile(), name);
                     if (dst.exists()) { Ui.toast(this, S.t("name_exists")); return; }
-                    boolean ok;
-                    try {
-                        ok = src.renameTo(dst);
-                        if (!ok) ok = FileOps.move(src, dst);
-                    } catch (Exception e) { ok = false; }
-                    if (ok) {
-                        FileOps.rescan(this, dst.getAbsolutePath());
-                        Ui.toast(this, S.t("rename_ok"));
-                        load();
-                    } else {
-                        Ui.toast(this, S.t("rename_failed"));
-                    }
+                    final File fsrc = src, fdst = dst;
+                    Ui.toast(this, S.t("working"));
+                    FileTask.run(this, "rename " + it.path, () -> {
+                        boolean ok;
+                        try {
+                            ok = fsrc.renameTo(fdst);
+                            if (!ok) ok = FileOps.move(fsrc, fdst);
+                        } catch (Exception e) {
+                            return FileTask.Result.failed(e.getClass().getSimpleName() + ": " + e.getMessage());
+                        }
+                        return ok ? FileTask.Result.done() : FileTask.Result.failed(S.t("rename_failed"));
+                    }, r -> {
+                        if (r.ok) {
+                            FileOps.rescan(this, fdst.getAbsolutePath());
+                            Ui.toast(this, S.t("rename_ok"));
+                            load();
+                        } else {
+                            Ui.toast(this, r.reason);
+                        }
+                    });
                 })
                 .setNegativeButton(S.t("common_cancel"), null)
                 .show();
@@ -690,9 +698,15 @@ public class BrowserActivity extends Activity {
         if (it.path == null) { Ui.toast(this, S.t("cannot_delete")); return; }
         dlg().setTitle(S.t("delete_title")).setMessage(S.t("delete_message", it.name))
                 .setPositiveButton(S.t("action_delete"), (d, w) -> {
-                    boolean ok = FileOps.moveToTrash(getApplicationContext(), new File(it.path));
-                    Ui.toast(this, ok ? S.t("deleted_ok") : S.t("delete_failed"));
-                    if (ok) load();
+                    final String target = it.path;
+                    Ui.toast(this, S.t("working"));
+                    FileTask.run(this, "delete " + target, () -> {
+                        boolean ok = FileOps.moveToTrash(getApplicationContext(), new File(target));
+                        return ok ? FileTask.Result.done() : FileTask.Result.failed(S.t("delete_failed"));
+                    }, r -> {
+                        Ui.toast(this, r.ok ? S.t("deleted_ok") : r.reason);
+                        if (r.ok) load();
+                    });
                 })
                 .setNegativeButton(S.t("common_cancel"), null)
                 .show();

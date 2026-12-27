@@ -192,6 +192,7 @@ public class S {
         p("common_cancel", "إلغاء", "Cancel");
         p("delete_title", "حذف", "Delete");
         p("delete_message", "سيُنقل «%s» إلى سلة المهملات.", "\"%s\" will be moved to the trash.");
+        p("working", "جارٍ التنفيذ…", "Working…");
         p("deleted_ok", "تم النقل إلى سلة المهملات", "Moved to the trash");
         p("delete_failed", "تعذر الحذف", "Could not delete");
         p("rename_ok", "تمت إعادة التسمية", "Renamed");
