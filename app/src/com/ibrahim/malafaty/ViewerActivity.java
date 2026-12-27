@@ -79,7 +79,7 @@ public class ViewerActivity extends Activity {
         root.addView(bg, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout page = Ui.column(this);
-        page.setPadding(Ui.dp(this, 14), Ui.statusBarHeight(this) + Ui.dp(this, 8), Ui.dp(this, 14), Ui.navBarHeight(this) + Ui.dp(this, 14));
+        Ui.applyInsets(this, page, 14, 8, 14, 14);
 
         LinearLayout bar = Ui.row(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);

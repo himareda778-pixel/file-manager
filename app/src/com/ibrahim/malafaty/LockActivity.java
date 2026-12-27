@@ -38,8 +38,7 @@ public class LockActivity extends Activity {
 
         LinearLayout page = Ui.column(this);
         page.setGravity(Gravity.CENTER_HORIZONTAL);
-        int p = Ui.dp(this, 28);
-        page.setPadding(p, Ui.statusBarHeight(this) + Ui.dp(this, 40), p, p);
+        Ui.applyInsets(this, page, 28, 40, 28, 28);
         root.addView(page, new FrameLayout.LayoutParams(-1, -1));
 
         FrameLayout iconBox = new FrameLayout(this);

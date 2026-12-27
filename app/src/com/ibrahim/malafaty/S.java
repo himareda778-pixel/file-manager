@@ -103,7 +103,7 @@ public class S {
         p("crash_card_sub", "اضغط شوف السبب", "Tap to see the reason");
         p("crash_clear", "مسح", "Clear");
         p("common_copied", "تم النسخ", "Copied");
-        p("error_log_empty", "مفيش أخطاء مسجلة", "No errors logged");
+        p("error_log_empty", "لا توجد أخطاء مسجلة", "No errors logged");
         p("perm_title", "صلاحيات الوصول", "Access permissions");
         p("perm_body", "لكي يعمل التطبيق على ملفاتك:\n• «الوصول إلى كل الملفات» لتصفح مجلدات الهاتف.\n• صلاحية الصور والفيديو والصوت لعرض الأقسام.\n• صلاحية الإشعارات لتنبيه امتلاء التخزين.\nيمكنك منحها الآن، أو لاحقاً من الإعدادات.", "For the app to work with your files:\n• All files access to browse the phone folders.\n• Photos, video and audio permission for the sections.\n• Notifications for the storage alert.\nYou can grant them now or later from Settings.");
         p("perm_continue", "متابعة", "Continue");
@@ -267,6 +267,8 @@ public class S {
         p("settings_notify_sub", "تنبيه عندما تقل المساحة المتاحة", "Alert when free space runs low");
         p("settings_threshold", "حد التنبيه", "Alert threshold");
         p("settings_threshold_value", "%d%% متبقٍ", "%d%% left");
+        p("state_on", "مُفعّل", "On");
+        p("state_off", "مُتوقف", "Off");
         p("settings_about", "عن التطبيق", "About");
         p("settings_about_sub", "ملفاتي %s", "Malafaty %s");
         p("settings_appearance", "المظهر", "Appearance");

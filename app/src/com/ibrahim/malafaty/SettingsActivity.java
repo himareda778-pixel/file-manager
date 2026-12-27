@@ -52,7 +52,7 @@ public class SettingsActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         page = Ui.column(this);
-        page.setPadding(Ui.dp(this, 12), Ui.statusBarHeight(this) + Ui.dp(this, 8), Ui.dp(this, 12), Ui.navBarHeight(this) + Ui.dp(this, 24));
+        Ui.applyInsets(this, page, 12, 8, 12, 24);
         sv.addView(page, new ScrollView.LayoutParams(-1, -2));
         root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
@@ -97,6 +97,11 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    /**
+     * Builds the screen from the declared rows, and from nothing else. There is no second place
+     * where a row is written by hand, so a row that reaches the screen always has a label, a value
+     * reader and an action behind it.
+     */
     private void buildPage() {
         page.removeAllViews();
 
@@ -107,81 +112,100 @@ public class SettingsActivity extends Activity {
         page.addView(bar);
         page.addView(gap(14));
 
-        addRow(() -> sectionTitle(S.t("settings_files")));
-        addRow(() -> row(LineIcon.STORAGE, S.t("settings_save_folder"), saveFolderLabel(), this::pickSaveFolder));
-        page.addView(gap(8));
-        page.addView(switchRow(LineIcon.EYE, S.t("settings_show_hidden"), S.t("settings_show_hidden_sub"),
-                Prefs.showHidden(this), on -> {
+        java.util.List<SettingRow> rows = visibleRows();
+        for (int i = 0; i < rows.size(); i++) {
+            SettingRow r = rows.get(i);
+            if (r.isSection()) {
+                if (i > 0) page.addView(gap(16));
+                page.addView(sectionTitle(r.label()));
+                continue;
+            }
+            try {
+                page.addView(r.isSwitch() ? switchRow(r) : actionRow(r));
+            } catch (Throwable t) {
+                // one row that cannot be drawn costs itself and nothing else
+                CrashLog.append(this, "buildRow", t);
+            }
+            if (i < rows.size() - 1) page.addView(gap(8));
+        }
+    }
+
+    /** The declared table with the rows that do not belong on this screen right now left out. */
+    java.util.List<SettingRow> visibleRows() {
+        java.util.List<SettingRow> out = new java.util.ArrayList<>();
+        for (SettingRow r : rows()) if (r.isVisible()) out.add(r);
+        return out;
+    }
+
+    /**
+     * The Settings screen as data, in the order it appears. Every entry carries a label key, a
+     * type, a value reader, the value it shows before the owner changes anything, and an action;
+     * SettingRow refuses to build one without them.
+     */
+    java.util.List<SettingRow> rows() {
+        final java.util.List<SettingRow> t = new java.util.ArrayList<>();
+
+        t.add(SettingRow.section("settings_files"));
+        t.add(SettingRow.action("settings_save_folder", LineIcon.STORAGE,
+                this::saveFolderLabel, S.t("settings_save_folder_none"), this::pickSaveFolder));
+        t.add(SettingRow.toggle("settings_show_hidden", "settings_show_hidden_sub", LineIcon.EYE,
+                SettingRow.onOff(() -> Prefs.showHidden(this)), false, on -> {
                     Prefs.setShowHidden(this, on);
                     return true;
                 }));
-        page.addView(gap(8));
-        addRow(() -> row(LineIcon.SORT, S.t("settings_sort"), sortLabel(), this::sortDialog));
-        page.addView(gap(8));
-        page.addView(switchRow(LineIcon.SORT, S.t("settings_ascending"), S.t("settings_ascending_sub"),
-                Prefs.sortAsc(this), on -> {
+        t.add(SettingRow.action("settings_sort", LineIcon.SORT,
+                this::sortLabel, S.t("sort_name_asc").split(" \\(")[0], this::sortDialog));
+        t.add(SettingRow.toggle("settings_ascending", "settings_ascending_sub", LineIcon.SORT,
+                SettingRow.onOff(() -> Prefs.sortAsc(this)), true, on -> {
                     Prefs.setSortAsc(this, on);
                     return true;
                 }));
-        page.addView(gap(8));
-        addRow(() -> row(LineIcon.GRID, S.t("settings_view_home"), Prefs.gridView(this) ? S.t("view_grid") : S.t("view_list"), this::viewDialog));
-        page.addView(gap(8));
-        addRow(() -> row(LineIcon.STORAGE, S.t("settings_storage_style"), "circle".equals(Prefs.storageStyle(this)) ? S.t("style_circle") : S.t("style_bar"), this::storageStyleDialog));
-        page.addView(gap(8));
-        addRow(() -> row(LineIcon.GLOBE, S.t("settings_language"), languageLabel(), this::languageDialog));
-        page.addView(gap(8));
-        addRow(() -> row(LineIcon.LOCK, S.t("settings_perms"), "", this::openPermissions));
-        page.addView(gap(8));
-        page.addView(gap(16));
+        t.add(SettingRow.action("settings_view_home", LineIcon.GRID,
+                () -> Prefs.gridView(this) ? S.t("view_grid") : S.t("view_list"),
+                S.t("view_grid"), this::viewDialog));
+        t.add(SettingRow.action("settings_storage_style", LineIcon.STORAGE,
+                () -> "circle".equals(Prefs.storageStyle(this)) ? S.t("style_circle") : S.t("style_bar"),
+                S.t("style_bar"), this::storageStyleDialog));
+        t.add(SettingRow.action("settings_language", LineIcon.GLOBE,
+                this::languageLabel, S.t("language_ar"), this::languageDialog));
+        t.add(SettingRow.action("settings_perms", LineIcon.LOCK,
+                () -> "", null, this::openPermissions));
 
-        addRow(() -> sectionTitle(S.t("settings_protection")));
-        page.addView(switchRow(LineIcon.LOCK, S.t("settings_lock"), S.t("settings_lock_sub"),
-                Prefs.lockEnabled(this), this::onLockToggle));
-        if (Prefs.lockEnabled(this)) {
-            page.addView(gap(8));
-            page.addView(row(LineIcon.LOCK, S.t("settings_lock_type"),
-                    "biometric".equals(Prefs.lockMode(this)) ? S.t("lock_biometric") : S.t("lock_password"), this::lockModeDialog));
-            page.addView(gap(8));
-            addRow(() -> row(LineIcon.LOCK, S.t("settings_change_password"), "", this::changePassword));
-        }
-        page.addView(gap(16));
+        t.add(SettingRow.section("settings_protection"));
+        t.add(SettingRow.toggle("settings_lock", "settings_lock_sub", LineIcon.LOCK,
+                SettingRow.onOff(() -> Prefs.lockEnabled(this)), false, this::onLockToggle));
+        t.add(SettingRow.action("settings_lock_type", LineIcon.LOCK,
+                () -> "biometric".equals(Prefs.lockMode(this)) ? S.t("lock_biometric") : S.t("lock_password"),
+                S.t("lock_password"), this::lockModeDialog).when(() -> Prefs.lockEnabled(this)));
+        t.add(SettingRow.action("settings_change_password", LineIcon.LOCK,
+                () -> "", null, this::changePassword).when(() -> Prefs.lockEnabled(this)));
 
-        addRow(() -> sectionTitle(S.t("settings_alerts")));
-        page.addView(switchRow(LineIcon.BELL, S.t("settings_notify"), S.t("settings_notify_sub"),
-                Prefs.storageNotify(this), this::onNotifyToggle));
-        if (Prefs.storageNotify(this)) {
-            page.addView(gap(8));
-            addRow(() -> row(LineIcon.CLOCK, S.t("settings_threshold"), S.t("settings_threshold_value", Prefs.storageThreshold(this)), this::thresholdDialog));
-        }
-        page.addView(gap(16));
+        t.add(SettingRow.section("settings_alerts"));
+        t.add(SettingRow.toggle("settings_notify", "settings_notify_sub", LineIcon.BELL,
+                SettingRow.onOff(() -> Prefs.storageNotify(this)), false, this::onNotifyToggle));
+        t.add(SettingRow.action("settings_threshold", LineIcon.CLOCK,
+                () -> S.t("settings_threshold_value", Prefs.storageThreshold(this)),
+                S.t("settings_threshold_value", 10), this::thresholdDialog)
+                .when(() -> Prefs.storageNotify(this)));
 
-        addRow(() -> sectionTitle(S.t("settings_motion_section")));
-        page.addView(switchRow(LineIcon.PAUSE, S.t("settings_reduce_motion"), S.t("settings_reduce_motion_sub"),
-                Prefs.reduceMotion(this), on -> {
+        t.add(SettingRow.section("settings_motion_section"));
+        t.add(SettingRow.toggle("settings_reduce_motion", "settings_reduce_motion_sub", LineIcon.PAUSE,
+                SettingRow.onOff(() -> Prefs.reduceMotion(this)), false, on -> {
                     Prefs.setReduceMotion(this, on);
                     if (bg != null) bg.setMotionEnabled(!on);
                     return true;
                 }));
-        page.addView(gap(16));
 
-        addRow(() -> sectionTitle(S.t("settings_info")));
-        addRow(() -> row(LineIcon.INFO, S.t("settings_error_log"), "", this::showErrorLog));
-        page.addView(gap(8));
-        page.addView(row(LineIcon.INFO, S.t("settings_about"), S.t("settings_about_sub", Ui.versionName(this)),
+        t.add(SettingRow.section("settings_info"));
+        t.add(SettingRow.action("settings_error_log", LineIcon.INFO,
+                () -> "", null, this::showErrorLog));
+        t.add(SettingRow.action("settings_about", LineIcon.INFO,
+                () -> S.t("settings_about_sub", Ui.versionName(this)), null,
                 () -> startActivity(new Intent(this, AboutActivity.class))));
+        return t;
     }
 
     private View gap(int dp) { return Ui.space(this, 1, Ui.dp(this, dp)); }
-
-    /** Builds one row; a row that throws costs itself and nothing else. */
-    private void addRow(final java.util.function.Supplier<View> maker) {
-        try {
-            View v = maker.get();
-            if (v != null) page.addView(v);
-        } catch (Throwable t) {
-            CrashLog.append(this, "buildRow", t);
-        }
-    }
 
     private View sectionTitle(String s) {
         TextView t = Ui.text(this, s, 12f, th.accent, true);
@@ -192,72 +216,74 @@ public class SettingsActivity extends Activity {
         return t;
     }
 
-    private LinearLayout row(int iconKind, String title, String value, final Runnable onClick) {
-        LinearLayout r = Ui.row(this);
-        r.setBackground(Ui.round(this, th.card, 16));
-        Ui.addRipple(this, r, th, 16);
-        r.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
-        r.addView(Ui.iconBadge(this, iconKind, 36, th.tileTop, 0xFFFFFFFF, 10),
+    /** A row that opens a dialog or a screen: badge, label, the value it reads, and a chevron. */
+    private LinearLayout actionRow(final SettingRow r) {
+        LinearLayout row = Ui.row(this);
+        row.setBackground(Ui.round(this, th.card, 16));
+        Ui.addRipple(this, row, th, 16);
+        row.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
+        row.addView(Ui.iconBadge(this, r.icon, 36, th.tileTop, 0xFFFFFFFF, 10),
                 new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
-        r.addView(Ui.space(this, Ui.dp(this, 12), 1));
-        r.addView(Ui.text(this, title, 14f, th.text, false), new LinearLayout.LayoutParams(0, -2, 1f));
-        if (value != null && !value.isEmpty()) {
-            r.addView(Ui.space(this, Ui.dp(this, 8), 1));
+        row.addView(Ui.space(this, Ui.dp(this, 12), 1));
+        row.addView(Ui.text(this, r.label(), 14f, th.text, false), new LinearLayout.LayoutParams(0, -2, 1f));
+        String value = r.value();
+        if (!value.isEmpty()) {
+            row.addView(Ui.space(this, Ui.dp(this, 8), 1));
             TextView v = Ui.text(this, value, 12f, th.sub, false);
             v.setMaxLines(1);
-            r.addView(v);
+            row.addView(v);
         }
-        r.addView(Ui.space(this, Ui.dp(this, 6), 1));
-        r.addView(Ui.text(this, "\u2039", 18f, th.sub, false));
-        r.setOnClickListener(v -> {
-            Ui.tap(this, title);
-            Ui.guard(this, title, () -> {
-                if (debugThrowRow != null && debugThrowRow.equals(title))
-                    throw new IllegalStateException("row broken on purpose: " + title);
-                onClick.run();
-                Ui.done(this, title);
+        row.addView(Ui.space(this, Ui.dp(this, 6), 1));
+        row.addView(Ui.text(this, "\u2039", 18f, th.sub, false));
+        row.setOnClickListener(v -> {
+            Ui.tap(this, r.label());
+            Ui.guard(this, r.label(), () -> {
+                if (debugThrowRow != null && debugThrowRow.equals(r.label()))
+                    throw new IllegalStateException("row broken on purpose: " + r.label());
+                r.action.run();
+                Ui.done(this, r.label());
             });
         });
-        return r;
+        return row;
     }
 
-    private interface SwitchCb { boolean onToggle(boolean on); }
-
-    private LinearLayout switchRow(int iconKind, String title, String sub, boolean checked, final SwitchCb cb) {
-        LinearLayout r = Ui.row(this);
-        r.setBackground(Ui.round(this, th.card, 16));
-        r.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
-        r.addView(Ui.iconBadge(this, iconKind, 36, th.tileTop, 0xFFFFFFFF, 10),
+    /** A row that is on or off: the switch is the value, and the whole row flips it. */
+    private LinearLayout switchRow(final SettingRow r) {
+        LinearLayout row = Ui.row(this);
+        row.setBackground(Ui.round(this, th.card, 16));
+        row.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
+        row.addView(Ui.iconBadge(this, r.icon, 36, th.tileTop, 0xFFFFFFFF, 10),
                 new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
-        r.addView(Ui.space(this, Ui.dp(this, 12), 1));
+        row.addView(Ui.space(this, Ui.dp(this, 12), 1));
         LinearLayout col = Ui.column(this);
-        col.addView(Ui.text(this, title, 14f, th.text, false));
-        if (sub != null) col.addView(Ui.text(this, sub, 11f, th.sub, false));
-        r.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+        col.addView(Ui.text(this, r.label(), 14f, th.text, false));
+        if (r.subKey != null) col.addView(Ui.text(this, S.t(r.subKey), 11f, th.sub, false));
+        row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+        final boolean checked = r.isOn();
         final Switch sw = new Switch(this);
         sw.setChecked(checked);
         sw.setThumbTintList(android.content.res.ColorStateList.valueOf(checked ? th.accent : Ui.alpha(th.sub, 0.8f)));
         sw.setTrackTintList(android.content.res.ColorStateList.valueOf(checked ? Ui.alpha(th.accent, 0.55f) : Ui.alpha(th.sub, 0.28f)));
-        r.addView(sw);
+        row.addView(sw);
         sw.setOnClickListener(v -> {
-            Ui.tap(this, title);
-            Ui.guard(this, title, () -> {
-            final boolean on = sw.isChecked();
-            boolean keep = cb.onToggle(on);
-            if (!keep) sw.setChecked(!on);
-            Ui.done(this, title);
+            Ui.tap(this, r.label());
+            Ui.guard(this, r.label(), () -> {
+                final boolean on = sw.isChecked();
+                boolean keep = r.toggle.set(on);
+                if (!keep) sw.setChecked(!on);
+                Ui.done(this, r.label());
             });
         });
-        r.setOnClickListener(v -> {
-            Ui.tap(this, title);
-            Ui.guard(this, title, () -> {
+        row.setOnClickListener(v -> {
+            Ui.tap(this, r.label());
+            Ui.guard(this, r.label(), () -> {
                 sw.setChecked(!sw.isChecked());
-                boolean keep = cb.onToggle(sw.isChecked());
+                boolean keep = r.toggle.set(sw.isChecked());
                 if (!keep) sw.setChecked(!sw.isChecked());
-                Ui.done(this, title);
+                Ui.done(this, r.label());
             });
         });
-        return r;
+        return row;
     }
 
     private AlertDialog.Builder dlg() {

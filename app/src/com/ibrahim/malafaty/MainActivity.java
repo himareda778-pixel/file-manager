@@ -199,7 +199,7 @@ public class MainActivity extends Activity {
         sv.setClipToPadding(false);
         LinearLayout page = Ui.column(this);
         int pad = Ui.dp(this, 16);
-        page.setPadding(pad, Ui.statusBarHeight(this) + Ui.dp(this, 10), pad, Ui.navBarHeight(this) + Ui.dp(this, 96));
+        Ui.applyInsets(this, page, 16, 10, 16, 96);
         sv.addView(page, new ScrollView.LayoutParams(-1, -2));
         root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
 
@@ -222,8 +222,9 @@ public class MainActivity extends Activity {
         // the bottom edge, above the navigation bar inset, and is tappable wherever the page is.
         View search = searchCapsule();
         FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-        slp.setMargins(pad, 0, pad, Ui.navBarHeight(this) + Ui.dp(this, 12));
+        slp.setMargins(pad, 0, pad, Ui.dp(this, 12));
         root.addView(search, slp);
+        Ui.applyInsetsToMargin(this, search, 16, 0, 16, 12);
 
         setContentView(root);
         root.setLayoutDirection(Ui.dir());

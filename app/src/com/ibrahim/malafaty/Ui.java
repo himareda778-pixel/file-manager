@@ -182,7 +182,11 @@ public class Ui {
         } catch (Throwable ignored) { }
     }
 
-    /** Status-bar height so content does not slide under it. */
+    /**
+     * The status-bar height the system reports as a fixed number. Only a placeholder: it knows
+     * nothing about a display cutout, a gesture bar or a window without a bar. Screens get their
+     * real space from {@link #applyInsets}, and nothing outside this class reads it.
+     */
     public static int statusBarHeight(Context c) {
         int id = c.getResources().getIdentifier("status_bar_height", "dimen", "android");
         if (id > 0) return c.getResources().getDimensionPixelSize(id);
@@ -193,6 +197,92 @@ public class Ui {
         int id = c.getResources().getIdentifier("navigation_bar_height", "dimen", "android");
         if (id > 0) return c.getResources().getDimensionPixelSize(id);
         return dp(c, 24);
+    }
+
+    /** Marks the view that owns a screen's insets, so a test can find it and feed it a window. */
+    public static final String INSETS_TAG = "malafaty:insets";
+
+    /** The last insets a screen was given, for the error report. */
+    public static int lastInsetLeft = 0, lastInsetTop = 0, lastInsetRight = 0, lastInsetBottom = 0;
+
+    /**
+     * Gives a screen the window's own insets as padding: status bar, navigation bar and display
+     * cutout, exactly as the device reports them, so nothing slides under a hole or a gesture bar.
+     * The screen keeps the content margins it asked for and gains the insets on top of them.
+     *
+     * Until the window reports its numbers the fixed bar sizes stand in, so the first frame is
+     * never drawn under a bar either. A window that reports nothing at all keeps them, which is
+     * what a preview or a test environment does.
+     */
+    public static void applyInsets(final android.app.Activity a, final View page,
+                                   final int leftDp, final int topDp, final int rightDp, final int bottomDp) {
+        if (a == null || page == null) return;
+        final int l = dp(a, leftDp), t = dp(a, topDp), r = dp(a, rightDp), b = dp(a, bottomDp);
+        page.setTag(INSETS_TAG);
+        page.setPadding(l, t + statusBarHeight(a), r, b + navBarHeight(a));
+        page.setOnApplyWindowInsetsListener((v, insets) -> {
+            int[] i = insetsOf(insets);
+            if (i[0] + i[1] + i[2] + i[3] > 0) {
+                lastInsetLeft = i[0]; lastInsetTop = i[1]; lastInsetRight = i[2]; lastInsetBottom = i[3];
+                v.setPadding(l + i[0], t + i[1], r + i[2], b + i[3]);
+            }
+            return insets;
+        });
+        page.requestApplyInsets();
+    }
+
+    /**
+     * The same insets, applied as the margins of a view pinned to an edge of the screen (the home
+     * screen's search capsule), so it clears the navigation bar and a cutout without guessing.
+     */
+    public static void applyInsetsToMargin(final android.app.Activity a, final View v,
+                                           final int leftDp, final int topDp, final int rightDp, final int bottomDp) {
+        if (a == null || v == null) return;
+        final int l = dp(a, leftDp), t = dp(a, topDp), r = dp(a, rightDp), b = dp(a, bottomDp);
+        v.setTag(INSETS_TAG);
+        setMarginsOf(v, l, t, r, b + navBarHeight(a));
+        v.setOnApplyWindowInsetsListener((view, insets) -> {
+            int[] i = insetsOf(insets);
+            if (i[0] + i[1] + i[2] + i[3] > 0) {
+                lastInsetLeft = i[0]; lastInsetTop = i[1]; lastInsetRight = i[2]; lastInsetBottom = i[3];
+                setMarginsOf(view, l + i[0], t + i[1], r + i[2], b + i[3]);
+            }
+            return insets;
+        });
+        v.requestApplyInsets();
+    }
+
+    /** left, top, right, bottom of the bars plus the cutout, as this platform reports them. */
+    private static int[] insetsOf(android.view.WindowInsets insets) {
+        int left = 0, top = 0, right = 0, bottom = 0;
+        if (insets == null) return new int[]{0, 0, 0, 0};
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.graphics.Insets i = insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+            left = i.left; top = i.top; right = i.right; bottom = i.bottom;
+        } else {
+            left = insets.getSystemWindowInsetLeft();
+            top = insets.getSystemWindowInsetTop();
+            right = insets.getSystemWindowInsetRight();
+            bottom = insets.getSystemWindowInsetBottom();
+            // before API 30 a notch is not part of the system bars, so it is taken separately
+            android.view.DisplayCutout cut = Build.VERSION.SDK_INT >= 28 ? insets.getDisplayCutout() : null;
+            if (cut != null) {
+                left = Math.max(left, cut.getSafeInsetLeft());
+                top = Math.max(top, cut.getSafeInsetTop());
+                right = Math.max(right, cut.getSafeInsetRight());
+                bottom = Math.max(bottom, cut.getSafeInsetBottom());
+            }
+        }
+        return new int[]{left, top, right, bottom};
+    }
+
+    private static void setMarginsOf(View v, int l, int t, int r, int b) {
+        ViewGroup.LayoutParams lp = v.getLayoutParams();
+        if (lp instanceof ViewGroup.MarginLayoutParams) {
+            ((ViewGroup.MarginLayoutParams) lp).setMargins(l, t, r, b);
+            v.setLayoutParams(lp);
+        }
     }
 
     public static void margin(View v, int l, int t, int r, int b) {

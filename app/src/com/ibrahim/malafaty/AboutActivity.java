@@ -42,7 +42,7 @@ public class AboutActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         LinearLayout page = Ui.column(this);
-        page.setPadding(Ui.dp(this, 16), Ui.statusBarHeight(this) + Ui.dp(this, 8), Ui.dp(this, 16), Ui.navBarHeight(this) + Ui.dp(this, 24));
+        Ui.applyInsets(this, page, 16, 8, 16, 24);
         sv.addView(page, new ScrollView.LayoutParams(-1, -2));
         root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);

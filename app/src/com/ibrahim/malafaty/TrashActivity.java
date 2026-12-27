@@ -41,7 +41,7 @@ public class TrashActivity extends Activity {
         root.addView(bg, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout page = Ui.column(this);
-        page.setPadding(Ui.dp(this, 12), Ui.statusBarHeight(this) + Ui.dp(this, 8), Ui.dp(this, 12), Ui.navBarHeight(this) + Ui.dp(this, 12));
+        Ui.applyInsets(this, page, 12, 8, 12, 12);
         root.addView(page, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout bar = Ui.row(this);
