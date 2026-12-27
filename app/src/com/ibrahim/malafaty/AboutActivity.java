@@ -92,13 +92,7 @@ public class AboutActivity extends Activity {
         rule.setBackground(Ui.round(this, Ui.alpha(GOLD, 0.75f), 2));
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 2));
         rlp.topMargin = Ui.dp(this, 12);
-        rlp.bottomMargin = Ui.dp(this, 12);
         card.addView(rule, rlp);
-
-        TextView role = Ui.text(this, S.t("about_role"), 12.5f, th.sub, false);
-        role.setGravity(Gravity.CENTER);
-        role.setLineSpacing(Ui.dp(this, 3), 1f);
-        card.addView(role, new LinearLayout.LayoutParams(-1, -2));
         return card;
     }
 

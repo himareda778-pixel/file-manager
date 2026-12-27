@@ -310,7 +310,6 @@ public class S {
         p("about_wanted_charges", "بناء تطبيقات، وترتيب ملفات، وتعديل شريط المهام.", "Building apps, sorting files, and editing the taskbar.");
         p("about_wanted_reward", "المكافأة: صاحب يقف معك", "Reward: a friend who stands with you");
         p("about_accounts", "حساباته", "His accounts");
-        p("about_role", "صاحب هذا التطبيق", "The owner of this app");
         p("about_made", "صُنع لإبراهيم، وهذه الصفحة له.", "Made for Ibrahim, and this page is his.");
         p("about_version", "الإصدار %s", "Version %s");
         p("about_desc", "مدير ملفات لهاتفك: تصفح كل المجلدات، وانقل وانسخ ونظّم، واعرف مساحتك الحقيقية.",
