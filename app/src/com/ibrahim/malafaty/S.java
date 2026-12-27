@@ -88,13 +88,9 @@ public class S {
         p("common_copy", "نسخ", "Copy");
         p("crash_title", "التطبيق أغلق آخر مرة — التفاصيل", "The app closed last time - details");
         p("crash_card_title", "التطبيق قفل آخر مرة", "The app closed last time");
-        p("warn_no_taps", "فُتحت الإعدادات %d مرات ولم تصل أي لمسة إلى أي صف. السبب أن اللمس لا يصل إلى الشاشة، وليس عطلاً في الأزرار.", "Settings opened %d times and not one tap reached a row: touches are not reaching the screen, the buttons are not broken.");
-        p("err_strip", "خطأ محفوظ: %s", "Saved error: %s");
-        p("err_strip_more", "اضغط لعرض التفاصيل الكاملة", "Tap to see the full details");
-        p("err_title", "تفاصيل آخر خطأ", "Last error details");
-        p("err_trail", "آخر الأحداث:", "Recent events:");
-        p("err_clear", "مسح", "Clear");
-        p("err_close", "إغلاق", "Close");
+        p("error_log_last", "آخر خطأ:", "Last error:");
+        p("error_log_all", "كل الأخطاء المسجلة:", "All logged errors:");
+        p("error_log_trail", "آخر الأحداث:", "Recent events:");
         p("crash_dialog_title", "خطأ: %s", "Error: %s");
         p("settings_error_log", "تقرير الأخطاء", "Error report");
         p("perms_first_title", "الصلاحيات", "Permissions");

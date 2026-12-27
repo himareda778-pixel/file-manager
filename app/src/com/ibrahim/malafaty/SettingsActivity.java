@@ -57,7 +57,6 @@ public class SettingsActivity extends Activity {
         root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         root.setLayoutDirection(Ui.dir());
-        Prefs.bumpSettingsOpens(this);
         try {
             buildPage();
         } catch (Throwable t) {
@@ -523,10 +522,21 @@ public class SettingsActivity extends Activity {
 
     /** Shows everything the guard caught, with a copy button, so a screenshot is enough. */
     private void showErrorLog() {
+        // opt-in only: nothing on the home screen, the owner opens this when he wants it
+        String header = CrashLog.lastHeader(this);
+        String stack = CrashLog.lastStack(this);
         String log = CrashLog.log(this);
-        if (log == null || log.isEmpty()) log = CrashLog.last(this);
-        if (log == null || log.isEmpty()) log = S.t("error_log_empty");
-        final String text = log;
+        String trail = CrashLog.trail(this, 15);
+        StringBuilder sb = new StringBuilder();
+        if (header != null && !header.isEmpty()) {
+            sb.append(S.t("error_log_last")).append('\n').append(header).append('\n')
+              .append(stack == null ? "" : stack).append('\n');
+        }
+        if (log != null && !log.isEmpty()) sb.append('\n').append(S.t("error_log_all")).append('\n').append(log).append('\n');
+        if (trail != null && !trail.isEmpty()) sb.append('\n').append(S.t("error_log_trail")).append('\n').append(trail);
+        String all = sb.length() == 0 ? S.t("error_log_empty") : sb.toString();
+        if (log == null || log.isEmpty()) log = all;
+        final String text = all;
         dlg().setTitle(S.t("settings_error_log"))
                 .setMessage(text.length() > 8000 ? text.substring(0, 8000) : text)
                 .setPositiveButton(S.t("common_copy"), (d, w) -> {

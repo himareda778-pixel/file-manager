@@ -81,36 +81,37 @@ public class DiagnosticsTest {
     }
 
     @Test
-    public void noErrorMeansNoStrip() {
+    public void theHomeScreenShowsNothingEvenWhenAnErrorIsSaved() {
+        CrashLog.record(RuntimeEnvironment.getApplication(), "guard-failed", "الترتيب الافتراضي",
+                new IllegalStateException("row blew up"));
         MainActivity a = home();
-        assertNull("a strip showed with no error saved", findText(a.getWindow().getDecorView(), "خطأ محفوظ"));
+        View decor = a.getWindow().getDecorView();
+        assertNull("an error strip is on the home screen", findText(decor, "خطأ محفوظ"));
+        assertNull("a warning strip is on the home screen", findText(decor, "لم تصل أي لمسة"));
+        // and it is still saved, for the report screen the owner opens himself
+        assertNotNull("the error was not kept for the report screen", CrashLog.lastHeader(a));
         a.finish();
     }
 
     @Test
-    public void aSavedErrorShowsOnTheHomeScreenAndExpandsToTheFullStack() {
+    public void theErrorReportScreenShowsTheLastExceptionInFull() {
         CrashLog.record(RuntimeEnvironment.getApplication(), "guard-failed", "الترتيب الافتراضي",
                 new IllegalStateException("row blew up"));
-        MainActivity a = home();
-        TextView strip = findText(a.getWindow().getDecorView(), "خطأ محفوظ");
-        assertNotNull("the saved error was not shown on the home screen", strip);
-        String line = strip.getText().toString();
-        System.out.println("STRIP " + line);
-        assertTrue("the strip does not name the exception class", line.contains("IllegalStateException"));
-        assertTrue("the strip does not show the first line of the message", line.contains("row blew up"));
-
-        View clickable = strip;
-        while (clickable != null && !clickable.isClickable()) clickable = (View) clickable.getParent();
-        assertNotNull("the strip is not tappable", clickable);
-        clickable.performClick();
+        Activity a = Robolectric.buildActivity(SettingsActivity.class).setup().get();
         idle();
-        TextView detail = findText(a.getWindow().getDecorView(), "تفاصيل آخر خطأ");
-        assertNotNull("tapping the strip opened no details", detail);
-        TextView body = findText(a.getWindow().getDecorView(), "at com.ibrahim.malafaty");
-        assertNotNull("the expanded view has no stack trace", body);
-        TextView trail = findText(a.getWindow().getDecorView(), "الترتيب الافتراضي");
-        assertNotNull("the expanded view does not show which row failed", trail);
-        System.out.println("STRIP detail-lines=" + body.getText().toString().split("\n").length);
+        LinearLayout row = rowByTitle(a, S.t("settings_error_log"));
+        assertNotNull("the error report row is not on the settings screen", row);
+        row.performClick();
+        idle();
+        android.app.AlertDialog d = ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull("the error report did not open", d);
+        String text = dialogText(d);
+        System.out.println("REPORT has-stack=" + text.contains("at com.ibrahim.malafaty")
+                + " has-row=" + text.contains("الترتيب الافتراضي"));
+        assertTrue("the report does not show the exception class", text.contains("IllegalStateException"));
+        assertTrue("the report does not show the stack", text.contains("at com.ibrahim.malafaty"));
+        assertTrue("the report does not name the row", text.contains("الترتيب الافتراضي"));
+        d.dismiss();
         a.finish();
     }
 
@@ -133,10 +134,6 @@ public class DiagnosticsTest {
         assertTrue("the screen closed when a row failed", !a.isFinishing());
         a.finish();
 
-        // and the home screen picks it up with nothing pressed
-        MainActivity h = home();
-        assertNotNull("the home screen did not show the failure", findText(h.getWindow().getDecorView(), "IllegalStateException"));
-        h.finish();
         SettingsActivity.debugThrowRow = null;
     }
 
@@ -186,6 +183,20 @@ public class DiagnosticsTest {
         down.recycle();
         up.recycle();
         return consumedDown && consumedUp;
+    }
+
+    private String dialogText(android.app.Dialog d) {
+        StringBuilder sb = new StringBuilder();
+        collectDialogText(d.getWindow().getDecorView(), sb);
+        return sb.toString();
+    }
+
+    private void collectDialogText(View v, StringBuilder sb) {
+        if (v instanceof TextView) sb.append(((TextView) v).getText()).append('\n');
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collectDialogText(g.getChildAt(i), sb);
+        }
     }
 
     private LinearLayout rowByTitle(Activity a, String title) {

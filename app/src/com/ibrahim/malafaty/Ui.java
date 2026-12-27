@@ -333,7 +333,6 @@ public class Ui {
     /** Leaves a line in the diagnostic trail when the owner taps something, before anything can fail. */
     public static void tap(android.content.Context c, String label) {
         try { CrashLog.record(c, "tap", label, null); } catch (Throwable ignored) { }
-        try { Prefs.bumpSettingsTaps(c); } catch (Throwable ignored) { }
     }
 
     /** Leaves a line once the tap finished without an exception, so a silent tap is visible too. */
