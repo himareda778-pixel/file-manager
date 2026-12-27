@@ -73,11 +73,25 @@ public class SettingsActivity extends Activity {
      * page are rebuilt in place, so Settings stays open and the change shows where it was made.
      */
     private void restartUi() {
-        // rebuild the screen the way the system does it, instead of swapping views by hand
+        // update the screen in place: the activity is never torn down, so a tap can never drop the
+        // owner back to the home screen. recreate() is only the fallback when the rebuild fails.
+        try {
+            th = Theme.current(this);
+            Ui.edgeToEdge(this, th);
+            if (bg != null) bg.setColors(th.bg1, th.bg2, th.blob1, th.blob2);
+            if (root != null) root.setLayoutDirection(Ui.dir());
+            buildPage();
+            Ui.inPlaceUpdates++;
+            return;
+        } catch (Throwable t) {
+            CrashLog.append(this, "restartUi-inplace", t);
+        }
+        Ui.recreateFallbacks++;
         try {
             recreate();
         } catch (Throwable t) {
-            CrashLog.append(this, "restartUi", t);
+            CrashLog.append(this, "restartUi-recreate", t);
+            finish();
         }
     }
 
@@ -91,8 +105,8 @@ public class SettingsActivity extends Activity {
         page.addView(bar);
         page.addView(gap(14));
 
-        page.addView(sectionTitle(S.t("settings_files")));
-        page.addView(row(LineIcon.STORAGE, S.t("settings_save_folder"), saveFolderLabel(), this::pickSaveFolder));
+        addRow(() -> sectionTitle(S.t("settings_files")));
+        addRow(() -> row(LineIcon.STORAGE, S.t("settings_save_folder"), saveFolderLabel(), this::pickSaveFolder));
         page.addView(gap(8));
         page.addView(switchRow(LineIcon.EYE, S.t("settings_show_hidden"), S.t("settings_show_hidden_sub"),
                 Prefs.showHidden(this), on -> {
@@ -100,7 +114,7 @@ public class SettingsActivity extends Activity {
                     return true;
                 }));
         page.addView(gap(8));
-        page.addView(row(LineIcon.SORT, S.t("settings_sort"), sortLabel(), this::sortDialog));
+        addRow(() -> row(LineIcon.SORT, S.t("settings_sort"), sortLabel(), this::sortDialog));
         page.addView(gap(8));
         page.addView(switchRow(LineIcon.SORT, S.t("settings_ascending"), S.t("settings_ascending_sub"),
                 Prefs.sortAsc(this), on -> {
@@ -108,17 +122,17 @@ public class SettingsActivity extends Activity {
                     return true;
                 }));
         page.addView(gap(8));
-        page.addView(row(LineIcon.GRID, S.t("settings_view"), Prefs.gridView(this) ? S.t("view_grid") : S.t("view_list"), this::viewDialog));
+        addRow(() -> row(LineIcon.GRID, S.t("settings_view_home"), Prefs.gridView(this) ? S.t("view_grid") : S.t("view_list"), this::viewDialog));
         page.addView(gap(8));
-        page.addView(row(LineIcon.STORAGE, S.t("settings_storage_style"), "circle".equals(Prefs.storageStyle(this)) ? S.t("style_circle") : S.t("style_bar"), this::storageStyleDialog));
+        addRow(() -> row(LineIcon.STORAGE, S.t("settings_storage_style"), "circle".equals(Prefs.storageStyle(this)) ? S.t("style_circle") : S.t("style_bar"), this::storageStyleDialog));
         page.addView(gap(8));
-        page.addView(row(LineIcon.GLOBE, S.t("settings_language"), languageLabel(), this::languageDialog));
+        addRow(() -> row(LineIcon.GLOBE, S.t("settings_language"), languageLabel(), this::languageDialog));
         page.addView(gap(8));
-        page.addView(row(LineIcon.LOCK, S.t("settings_perms"), "", this::openPermissions));
+        addRow(() -> row(LineIcon.LOCK, S.t("settings_perms"), "", this::openPermissions));
         page.addView(gap(8));
         page.addView(gap(16));
 
-        page.addView(sectionTitle(S.t("settings_protection")));
+        addRow(() -> sectionTitle(S.t("settings_protection")));
         page.addView(switchRow(LineIcon.LOCK, S.t("settings_lock"), S.t("settings_lock_sub"),
                 Prefs.lockEnabled(this), this::onLockToggle));
         if (Prefs.lockEnabled(this)) {
@@ -126,27 +140,46 @@ public class SettingsActivity extends Activity {
             page.addView(row(LineIcon.LOCK, S.t("settings_lock_type"),
                     "biometric".equals(Prefs.lockMode(this)) ? S.t("lock_biometric") : S.t("lock_password"), this::lockModeDialog));
             page.addView(gap(8));
-            page.addView(row(LineIcon.LOCK, S.t("settings_change_password"), "", this::changePassword));
+            addRow(() -> row(LineIcon.LOCK, S.t("settings_change_password"), "", this::changePassword));
         }
         page.addView(gap(16));
 
-        page.addView(sectionTitle(S.t("settings_alerts")));
+        addRow(() -> sectionTitle(S.t("settings_alerts")));
         page.addView(switchRow(LineIcon.BELL, S.t("settings_notify"), S.t("settings_notify_sub"),
                 Prefs.storageNotify(this), this::onNotifyToggle));
         if (Prefs.storageNotify(this)) {
             page.addView(gap(8));
-            page.addView(row(LineIcon.CLOCK, S.t("settings_threshold"), S.t("settings_threshold_value", Prefs.storageThreshold(this)), this::thresholdDialog));
+            addRow(() -> row(LineIcon.CLOCK, S.t("settings_threshold"), S.t("settings_threshold_value", Prefs.storageThreshold(this)), this::thresholdDialog));
         }
         page.addView(gap(16));
 
-        page.addView(sectionTitle(S.t("settings_info")));
-        page.addView(row(LineIcon.INFO, S.t("settings_error_log"), "", this::showErrorLog));
+        addRow(() -> sectionTitle(S.t("settings_motion_section")));
+        page.addView(switchRow(LineIcon.PAUSE, S.t("settings_reduce_motion"), S.t("settings_reduce_motion_sub"),
+                Prefs.reduceMotion(this), on -> {
+                    Prefs.setReduceMotion(this, on);
+                    if (bg != null) bg.setMotionEnabled(!on);
+                    return true;
+                }));
+        page.addView(gap(16));
+
+        addRow(() -> sectionTitle(S.t("settings_info")));
+        addRow(() -> row(LineIcon.INFO, S.t("settings_error_log"), "", this::showErrorLog));
         page.addView(gap(8));
         page.addView(row(LineIcon.INFO, S.t("settings_about"), S.t("settings_about_sub", Ui.versionName(this)),
                 () -> startActivity(new Intent(this, AboutActivity.class))));
     }
 
     private View gap(int dp) { return Ui.space(this, 1, Ui.dp(this, dp)); }
+
+    /** Builds one row; a row that throws costs itself and nothing else. */
+    private void addRow(final java.util.function.Supplier<View> maker) {
+        try {
+            View v = maker.get();
+            if (v != null) page.addView(v);
+        } catch (Throwable t) {
+            CrashLog.append(this, "buildRow", t);
+        }
+    }
 
     private View sectionTitle(String s) {
         TextView t = Ui.text(this, s, 12f, th.accent, true);
@@ -478,7 +511,7 @@ public class SettingsActivity extends Activity {
         if (log == null || log.isEmpty()) log = S.t("error_log_empty");
         final String text = log;
         dlg().setTitle(S.t("settings_error_log"))
-                .setMessage(text.length() > 3000 ? text.substring(0, 3000) : text)
+                .setMessage(text.length() > 8000 ? text.substring(0, 8000) : text)
                 .setPositiveButton(S.t("common_copy"), (d, w) -> {
                     try {
                         android.content.ClipboardManager cm = (android.content.ClipboardManager)

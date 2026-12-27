@@ -80,7 +80,7 @@ public class BrowserActivity extends Activity {
         if (title == null) title = S.t("browser_default_title");
         themeKey = th.id;
         hadMediaPerm = hasMediaPermission();
-        grid = Prefs.gridView(this);
+        grid = "grid".equals(Prefs.viewMode(this, sectionKey()));
         sortBy = Prefs.sortBy(this);
         sortAsc = Prefs.sortAsc(this);
         build();
@@ -101,6 +101,19 @@ public class BrowserActivity extends Activity {
             Scan.invalidate();
         }
         load();
+    }
+
+    /** The section this screen shows, so its view mode is remembered apart from the others. */
+    private String sectionKey() {
+        switch (mode) {
+            case MODE_IMAGES: return "images";
+            case MODE_VIDEO: return "video";
+            case MODE_AUDIO: return "audio";
+            case MODE_DOCS: return "docs";
+            case MODE_APPS: return "apps";
+            case MODE_PICK: return "pick";
+            default: return "folders";
+        }
     }
 
     private void build() {
@@ -128,7 +141,8 @@ public class BrowserActivity extends Activity {
         bar.addView(Ui.space(this, Ui.dp(this, 8), 1));
         bar.addView(Ui.iconButton(this, th, grid ? LineIcon.LIST : LineIcon.GRID, () -> {
             grid = !grid;
-            Prefs.setGridView(this, grid);
+            // saved for this section only: music can stay rows while videos stay a grid
+            Prefs.setViewMode(this, sectionKey(), grid ? "grid" : "list");
             rebuildContent();
             load();
         }));
@@ -481,11 +495,10 @@ public class BrowserActivity extends Activity {
     }
 
     private void updateBackVisibility() {
+        // always visible: the first screen of a section needs a way back to the card it came from,
+        // and at the top of the history it closes the section.
         if (backButton == null) return;
-        boolean show;
-        if (mode == MODE_PICK || mode == MODE_DIR) show = !stack.isEmpty();
-        else show = true;
-        backButton.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
+        backButton.setVisibility(View.VISIBLE);
     }
 
     @Override

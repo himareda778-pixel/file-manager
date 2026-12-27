@@ -167,7 +167,11 @@ public class StorageUtils {
     }
 
     /** True when the app may read per-app storage numbers. Without it they are unknown, not zero. */
+    /** Tests only: pretend usage access is granted or missing. */
+    public static Boolean usageOverride;
+
     public static boolean usageAccessGranted(Context c) {
+        if (usageOverride != null) return usageOverride;
         try {
             android.app.AppOpsManager ops = (android.app.AppOpsManager)
                     c.getApplicationContext().getSystemService(Context.APP_OPS_SERVICE);

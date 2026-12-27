@@ -134,6 +134,66 @@ public class EvidenceShotsTest {
     }
 
     @Test
+    public void sectionShowsItsFilesWhenOpened() throws Exception {
+        // a folder with real files, opened the way the section opens it
+        java.io.File dir2 = new java.io.File(android.os.Environment.getExternalStorageDirectory(), "Android");
+        dir2.mkdirs();
+        for (String name : new String[]{"data", "obb", "media", "AndroidManifest.xml"}) {
+            java.io.File f = new java.io.File(dir2, name);
+            if (name.contains(".")) {
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) { out.write("demo".getBytes("UTF-8")); }
+            } else f.mkdirs();
+        }
+        android.content.Intent i = new android.content.Intent(RuntimeEnvironment.getApplication(), BrowserActivity.class);
+        i.putExtra(BrowserActivity.EXTRA_MODE, BrowserActivity.MODE_DIR);
+        i.putExtra(BrowserActivity.EXTRA_PATH, dir2.getAbsolutePath());
+        i.putExtra(BrowserActivity.EXTRA_TITLE, S.t("title_system_files"));
+        Activity a = Robolectric.buildActivity(BrowserActivity.class, i).setup().get();
+        idle();
+        if (a.getActionBar() != null) a.getActionBar().hide();
+        hideBars(a.getWindow().getDecorView());
+        for (int k = 0; k < 30; k++) { idle(); Thread.sleep(10); }
+        int items = adapterCount(a.getWindow().getDecorView());
+        java.util.List<FileItem> direct = MediaRepo.dir(RuntimeEnvironment.getApplication(), dir2, true);
+        System.out.println("EVIDENCE direct listing=" + direct.size());
+        System.out.println("EVIDENCE folder items=" + items + " path=" + dir2.getAbsolutePath());
+        if (items < 4) throw new AssertionError("the opened folder shows " + items + " items, expected 4");
+        save(render(a), "section_opened_folder");
+        a.finish();
+    }
+
+    private int adapterCount(View v) {
+        if (v instanceof android.widget.ListView) {
+            android.widget.ListAdapter ad = ((android.widget.ListView) v).getAdapter();
+            if (ad != null) return ad.getCount();
+        }
+        if (v instanceof android.widget.GridView) {
+            android.widget.ListAdapter ad = ((android.widget.GridView) v).getAdapter();
+            if (ad != null) return ad.getCount();
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int k = 0; k < g.getChildCount(); k++) {
+                int r = adapterCount(g.getChildAt(k));
+                if (r > 0) return r;
+            }
+        }
+        return 0;
+    }
+
+    private android.widget.ListView findList(View v) {
+        if (v instanceof android.widget.ListView) return (android.widget.ListView) v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int k = 0; k < g.getChildCount(); k++) {
+                android.widget.ListView r = findList(g.getChildAt(k));
+                if (r != null) return r;
+            }
+        }
+        return null;
+    }
+
+    @Test
     public void sectionsOpenWhenThePermissionIsGranted() throws Exception {
         // the same path the app takes when all-files access is there: the section opens its folder
         Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();

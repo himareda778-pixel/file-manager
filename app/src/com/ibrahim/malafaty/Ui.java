@@ -40,12 +40,24 @@ public class Ui {
         return v * Prefs.fontScale(c);
     }
 
+    /** The typeface the owner picked in Settings, so the choice shows everywhere text is drawn. */
+    public static Typeface typeface(Context c, boolean bold) {
+        String fam = Prefs.fontFamily(c);
+        if (fam == null || fam.length() == 0 || "default".equals(fam))
+            return bold ? Typeface.create("sans-serif-medium", Typeface.NORMAL) : Typeface.DEFAULT;
+        try {
+            return Typeface.create(fam, bold ? Typeface.BOLD : Typeface.NORMAL);
+        } catch (Throwable t) {
+            return bold ? Typeface.create("sans-serif-medium", Typeface.NORMAL) : Typeface.DEFAULT;
+        }
+    }
+
     public static TextView text(Context c, String s, float sizeSp, int color, boolean bold) {
         TextView t = new TextView(c);
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp(c, sizeSp));
         t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setTypeface(typeface(c, bold));
         t.setIncludeFontPadding(false);
         t.setGravity(grav() | Gravity.CENTER_VERTICAL);
         return t;
@@ -269,6 +281,9 @@ public class Ui {
 
     /** How many guarded taps have thrown. Tests assert this stays at zero. */
     public static int guardFailures = 0;
+    /** how many times a settings screen refreshed itself without relaunching, and how many had to fall back */
+    public static int inPlaceUpdates = 0;
+    public static int recreateFallbacks = 0;
 
     /** Every exception a guarded tap caught, with the row that threw it, newest last. */
     public static final java.util.List<String> guardErrors = new java.util.ArrayList<>();

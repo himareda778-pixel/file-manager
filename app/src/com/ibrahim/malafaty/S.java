@@ -237,11 +237,15 @@ public class S {
         p("settings_files", "الملفات", "Files");
         p("settings_save_folder", "مكان الحفظ", "Save location");
         p("settings_save_folder_none", "لم يُحدد", "Not set");
+        p("settings_motion_section", "الحركة", "Motion");
+        p("settings_reduce_motion", "إيقاف حركة الخلفية", "Stop background motion");
+        p("settings_reduce_motion_sub", "تتوقف الفقاعات عند موضعها الحالي وتفضل ثابتة", "The bubbles freeze where they are and stay still");
         p("settings_show_hidden", "إظهار الملفات المخفية", "Show hidden files");
         p("settings_show_hidden_sub", "عرض الملفات التي تبدأ بنقطة", "Show files that start with a dot");
         p("settings_sort", "الترتيب الافتراضي", "Default sorting");
         p("settings_ascending", "ترتيب تصاعدي", "Ascending order");
         p("settings_ascending_sub", "تصاعدي بدل تنازلي", "Ascending instead of descending");
+        p("settings_view_home", "شكل العرض في الرئيسية", "Home view mode");
         p("settings_view", "طريقة العرض", "View mode");
         p("view_grid", "شبكة", "Grid");
         p("view_list", "قائمة", "List");

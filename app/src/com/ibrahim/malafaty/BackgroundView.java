@@ -27,6 +27,9 @@ public class BackgroundView extends View {
     private RadialGradient bubbleShader;
     private long startedAt = 0;
     private boolean running = false;
+    /** when the owner turned the motion off, the drift stops on the frame he was looking at */
+    private boolean motionOff = false;
+    private long frozenElapsedMs = 0;
     private float forcedPhase = -1f;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -69,6 +72,9 @@ public class BackgroundView extends View {
         bubbleShader = null;
     }
 
+    /** Test hook: run the attach path without a real window. */
+    public void onAttachedToWindowForTest() { resume(); }
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
@@ -97,8 +103,38 @@ public class BackgroundView extends View {
         handler.removeCallbacks(tick);
     }
 
+    /** Follows the owner's setting: off freezes the drift on the current frame, on continues it. */
+    public void setMotionEnabled(boolean enabled) {
+        motionOff = !enabled;
+        if (motionOff) {
+            frozenElapsedMs = elapsedMs();
+            pause();
+            invalidate();
+        } else {
+            startedAt = System.currentTimeMillis() - frozenElapsedMs;
+            frozenElapsedMs = 0;
+            resume();
+        }
+    }
+
+    public boolean motionEnabled() { return !motionOff; }
+
+    private long elapsedMs() {
+        if (motionOff) return frozenElapsedMs;
+        return startedAt == 0 ? 0 : (System.currentTimeMillis() - startedAt) % CYCLE_MS;
+    }
+
     public void resume() {
         if (running) return;
+        if (motionOff || Prefs.reduceMotion(getContext())) {
+            // no ticking at all: one still frame, and it stays still until the setting changes
+            if (!motionOff) {
+                motionOff = true;
+                frozenElapsedMs = elapsedMs();
+            }
+            invalidate();
+            return;
+        }
         running = true;
         if (startedAt == 0) startedAt = System.currentTimeMillis();
         handler.removeCallbacks(tick);
@@ -115,8 +151,8 @@ public class BackgroundView extends View {
         }
         canvas.drawRect(0, 0, w, h, base);
 
-        float elapsedSec = (forcedPhase >= 0f ? forcedPhase : (startedAt == 0 ? 0f
-                : ((System.currentTimeMillis() - startedAt) % CYCLE_MS) / (float) CYCLE_MS)) * (CYCLE_MS / 1000f);
+        float elapsedSec = (forcedPhase >= 0f ? forcedPhase
+                : elapsedMs() / (float) CYCLE_MS) * (CYCLE_MS / 1000f);
 
         if (!bubblesVisible) return;
         for (int i = 0; i < BUBBLES; i++) {

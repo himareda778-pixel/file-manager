@@ -31,6 +31,8 @@ public class ViewerActivity extends Activity {
 
     private Theme th;
     private String path, mime, name;
+    /** set when another app handed us its file: the read grant is on the uri, not on a path */
+    private Uri dataUri;
     private MediaPlayer player;
     private final Handler tick = new Handler(Looper.getMainLooper());
     private SeekBar seek;
@@ -50,6 +52,24 @@ public class ViewerActivity extends Activity {
         path = getIntent().getStringExtra(EXTRA_PATH);
         mime = getIntent().getStringExtra(EXTRA_MIME);
         name = getIntent().getStringExtra(EXTRA_NAME);
+        // opened from the phone's own chooser: the file arrives as a content:// or file:// uri.
+        // a content uri from another app can only be read through the resolver with the grant that
+        // came with the intent, so it is kept as a uri and never turned into a path.
+        if (getIntent().getData() != null) {
+            Uri u = getIntent().getData();
+            if ("file".equals(u.getScheme())) {
+                if (path == null) path = u.getPath();
+            } else {
+                dataUri = u;
+            }
+            if (getIntent().getType() != null && !getIntent().getType().isEmpty()) mime = getIntent().getType();
+            if (name == null) name = displayName(u);
+        }
+        if (path == null && dataUri == null) {
+            Ui.toast(this, S.t("viewer_error"));
+            finish();
+            return;
+        }
         if (name == null && path != null) name = new File(path).getName();
         name = ltrName(name);
 
@@ -118,11 +138,54 @@ public class ViewerActivity extends Activity {
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         iv.setBackground(Ui.round(this, th.dark ? 0x22FFFFFF : 0x11000000, 18));
         try {
-            iv.setImageBitmap(decode(path));
+            Bitmap bmp = dataUri != null ? decodeUri(dataUri) : decode(path);
+            if (bmp != null) iv.setImageBitmap(bmp);
+            else Ui.toast(this, S.t("viewer_error"));
         } catch (Throwable t) {
             Ui.toast(this, S.t("viewer_error"));
         }
         return iv;
+    }
+
+    /** The same down-scaled decode, but from a stream the provider gave us. */
+    private Bitmap decodeUri(Uri u) throws Exception {
+        BitmapFactory.Options probe = new BitmapFactory.Options();
+        probe.inJustDecodeBounds = true;
+        try (java.io.InputStream in = getContentResolver().openInputStream(u)) {
+            BitmapFactory.decodeStream(in, null, probe);
+        }
+        int sample = 1;
+        while (probe.outWidth / sample > 2048 || probe.outHeight / sample > 2048) sample *= 2;
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inSampleSize = sample;
+        try (java.io.InputStream in = getContentResolver().openInputStream(u)) {
+            return BitmapFactory.decodeStream(in, null, o);
+        }
+    }
+
+    /** The name the sending app shows for its file, with the path fallback. */
+    private String displayName(Uri u) {
+        try (android.database.Cursor c = getContentResolver().query(u,
+                new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                String n = c.getString(0);
+                if (n != null && !n.isEmpty()) return n;
+            }
+        } catch (Throwable ignored) { }
+        try {
+            String seg = u.getLastPathSegment();
+            if (seg != null) {
+                int i = seg.lastIndexOf('/');
+                return i >= 0 ? seg.substring(i + 1) : seg;
+            }
+        } catch (Throwable ignored) { }
+        return null;
+    }
+
+    /** What to hand VideoView and MediaPlayer: the granted uri, or our own provider's uri for a path. */
+    private Uri sourceUri() {
+        if (dataUri != null) return dataUri;
+        return FileContentProvider.uriFor(new File(path));
     }
 
     private Bitmap decode(String p) {
@@ -145,8 +208,7 @@ public class ViewerActivity extends Activity {
         vv.setMediaController(mc);
         box.addView(vv, new FrameLayout.LayoutParams(-1, -1));
         try {
-            Uri u = path != null && path.startsWith("content:") ? Uri.parse(path) : FileContentProvider.uriFor(new File(path));
-            vv.setVideoURI(u);
+            vv.setVideoURI(sourceUri());
             vv.setOnPreparedListener(mp -> vv.start());
             vv.setOnErrorListener((mp, what, extra) -> {
                 Ui.toast(this, S.t("viewer_error"));
@@ -213,8 +275,7 @@ public class ViewerActivity extends Activity {
     private void prepare() {
         try {
             player = new MediaPlayer();
-            Uri u = path != null && path.startsWith("content:") ? Uri.parse(path) : FileContentProvider.uriFor(new File(path));
-            player.setDataSource(this, u);
+            player.setDataSource(this, sourceUri());
             player.setOnPreparedListener(mp -> {
                 seek.setMax(Math.max(1, mp.getDuration()));
                 total.setText(clock(mp.getDuration()));
@@ -281,5 +342,16 @@ public class ViewerActivity extends Activity {
         i.putExtra(EXTRA_MIME, mime);
         i.putExtra(EXTRA_NAME, name);
         c.startActivity(i);
+    }
+
+    private String nameFromUri(android.net.Uri u) {
+        try {
+            String p = u.getLastPathSegment();
+            if (p != null) {
+                int i = p.lastIndexOf('/');
+                return i >= 0 ? p.substring(i + 1) : p;
+            }
+        } catch (Throwable ignored) { }
+        return null;
     }
 }

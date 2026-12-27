@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         th = Theme.current(this);
-        themeKey = Prefs.themeId(this) + "|" + th.id;
+        themeKey = lookKey();
         Ui.edgeToEdge(this, th);
         build();
         permState = permissionFingerprint();
@@ -76,22 +76,30 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) { }
     }
 
+    /** everything that changes how the home screen looks, so a change made in Settings shows here */
+    private String lookKey() {
+        return Prefs.themeId(this) + "|" + Theme.current(this).id + "|" + Prefs.fontFamily(this) + "|" + Prefs.fontScale(this)
+                + "|" + Prefs.reduceMotion(this);
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
-        if (!themeKey.equals(Prefs.themeId(this) + "|" + Theme.current(this).id)) {
-            // the palette or the mode changed elsewhere: rebuild here instead of restarting
+        if (!themeKey.equals(lookKey())) {
+            // the palette, the mode or the font changed elsewhere: rebuild here instead of restarting
             th = Theme.current(this);
-            themeKey = Prefs.themeId(this) + "|" + th.id;
+            themeKey = lookKey();
             Ui.edgeToEdge(this, th);
             build();
             refresh();
             return;
         }
-        if (bg != null) bg.resume();
-        if (pendingAfterPermission != null && allFilesGranted()) {
+        if (bg != null) bg.setMotionEnabled(!Prefs.reduceMotion(this));
+        if (pendingAfterPermission != null
+                && (pendingNeedsUsage ? StorageUtils.usageAccessGranted(this) : allFilesGranted())) {
             Runnable r = pendingAfterPermission;
             pendingAfterPermission = null;
+            pendingNeedsUsage = false;
             r.run();
         }
         String now = permissionFingerprint();
@@ -413,7 +421,7 @@ public class MainActivity extends Activity {
     /** Rebuilds the home screen in place after a look-and-feel change. */
     private void rebuild() {
         th = Theme.current(this);
-        themeKey = Prefs.themeId(this) + "|" + th.id;
+        themeKey = lookKey();
         Ui.edgeToEdge(this, th);
         build();
         refresh();
@@ -539,6 +547,7 @@ public class MainActivity extends Activity {
     }
 
     private Runnable pendingAfterPermission;
+    private boolean pendingNeedsUsage = false;
 
     private boolean allFilesGranted() {
         return StorageUtils.allFilesGranted(this);
@@ -580,6 +589,8 @@ public class MainActivity extends Activity {
                     .setTitle(S.t("perm_need_usage_title"))
                     .setMessage(S.t("perm_need_usage_body"))
                     .setPositiveButton(S.t("perms_grant"), (d, w) -> {
+                        pendingAfterPermission = () -> openPartNow(1);
+                        pendingNeedsUsage = true;
                         try {
                             startActivity(new Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS));
                         } catch (Throwable ignored) { }

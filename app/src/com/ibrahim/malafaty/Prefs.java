@@ -60,6 +60,10 @@ public class Prefs {
     public static void setFontScale(Context c, float v) { sp(c).edit().putFloat("font", v).commit(); }
 
     // ---- files ----
+    // ---- background motion ----
+    public static boolean reduceMotion(Context c) { return sp(c).getBoolean("reduceMotion", false); }
+    public static void setReduceMotion(Context c, boolean v) { sp(c).edit().putBoolean("reduceMotion", v).commit(); }
+
     public static boolean showHidden(Context c) { return sp(c).getBoolean("showHidden", false); }
     public static void setShowHidden(Context c, boolean v) { sp(c).edit().putBoolean("showHidden", v).commit(); }
 
@@ -71,6 +75,24 @@ public class Prefs {
 
     public static boolean gridView(Context c) { return sp(c).getBoolean("grid", true); }
     public static void setGridView(Context c, boolean v) { sp(c).edit().putBoolean("grid", v).commit(); }
+
+    /** Each section keeps its own shape; a section that was never set follows the home default. */
+    public static String viewMode(Context c, String section) {
+        String v = sp(c).getString("view_" + section, null);
+        if (v != null) return v;
+        return gridView(c) ? "grid" : "list";
+    }
+
+    public static void setViewMode(Context c, String section, String mode) {
+        sp(c).edit().putString("view_" + section, mode).commit();
+    }
+
+    /** Forgets every per-section choice, used when the owner resets the app. */
+    public static void clearSectionViews(Context c) {
+        SharedPreferences.Editor e = sp(c).edit();
+        for (String k : sp(c).getAll().keySet()) if (k.startsWith("view_")) e.remove(k);
+        e.commit();
+    }
 
     // ---- lock ----
     public static boolean lockEnabled(Context c) { return sp(c).getBoolean("lockOn", false); }

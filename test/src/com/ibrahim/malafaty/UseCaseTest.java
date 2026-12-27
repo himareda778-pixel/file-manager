@@ -74,6 +74,20 @@ public class UseCaseTest {
         return out;
     }
 
+    private String dialogText(android.app.AlertDialog d) {
+        StringBuilder sb = new StringBuilder();
+        try { collectText(d.getWindow().getDecorView(), sb); } catch (Throwable ignored) { }
+        return sb.toString();
+    }
+
+    private void collectText(View v, StringBuilder sb) {
+        if (v instanceof android.widget.TextView) sb.append(((android.widget.TextView) v).getText()).append(" | ");
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collectText(g.getChildAt(i), sb);
+        }
+    }
+
     private void collect(ViewGroup g, List<LinearLayout> out) {
         for (int i = 0; i < g.getChildCount(); i++) {
             View v = g.getChildAt(i);
@@ -100,11 +114,66 @@ public class UseCaseTest {
         return ok;
     }
 
+    private android.graphics.Typeface textWithFamily(String fam) {
+        Prefs.setFontFamily(RuntimeEnvironment.getApplication(), fam);
+        android.graphics.Typeface t = Ui.text(RuntimeEnvironment.getApplication(), "x", 14f, 0xFF000000, false).getTypeface();
+        Prefs.setFontFamily(RuntimeEnvironment.getApplication(), "default");
+        return t;
+    }
+
+    private boolean backArrowVisible() {
+        android.content.Intent i = new android.content.Intent(RuntimeEnvironment.getApplication(), BrowserActivity.class);
+        i.putExtra(BrowserActivity.EXTRA_MODE, BrowserActivity.MODE_DIR);
+        i.putExtra(BrowserActivity.EXTRA_PATH, android.os.Environment.getExternalStorageDirectory().getAbsolutePath());
+        BrowserActivity a = Robolectric.buildActivity(BrowserActivity.class, i).setup().get();
+        idle();
+        ViewGroup content = (ViewGroup) a.findViewById(android.R.id.content);
+        ViewGroup wrap = (ViewGroup) content.getChildAt(0);
+        ViewGroup page = (ViewGroup) wrap.getChildAt(1);
+        ViewGroup bar = (ViewGroup) page.getChildAt(0);
+        boolean ok = bar.getChildAt(0).getVisibility() == View.VISIBLE;
+        bar.getChildAt(0).performClick();
+        idle();
+        ok = ok && a.isFinishing();
+        return ok;
+    }
+
+    private boolean motionStops() {
+        BackgroundView v = new BackgroundView(RuntimeEnvironment.getApplication());
+        v.setColors(0xFF08222F, 0xFF0F3B52, 0xFF1F7FA8, 0xFF28A7C9);
+        v.measure(View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(520, View.MeasureSpec.EXACTLY));
+        v.layout(0, 0, 360, 520);
+        v.onAttachedToWindowForTest();
+        Prefs.setReduceMotion(RuntimeEnvironment.getApplication(), true);
+        v.setMotionEnabled(false);
+        android.graphics.Bitmap a = android.graphics.Bitmap.createBitmap(360, 520, android.graphics.Bitmap.Config.ARGB_8888);
+        v.draw(new android.graphics.Canvas(a));
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(6000));
+        idle();
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(360, 520, android.graphics.Bitmap.Config.ARGB_8888);
+        v.draw(new android.graphics.Canvas(b));
+        v.pause();
+        boolean same = a.sameAs(b);
+        Prefs.setReduceMotion(RuntimeEnvironment.getApplication(), false);
+        return same && !v.motionEnabled();
+    }
+
+    private boolean motionSurvives() {
+        Prefs.setReduceMotion(RuntimeEnvironment.getApplication(), true);
+        BackgroundView v = new BackgroundView(RuntimeEnvironment.getApplication());
+        v.onAttachedToWindowForTest();
+        boolean off = !v.motionEnabled();
+        v.pause();
+        Prefs.setReduceMotion(RuntimeEnvironment.getApplication(), false);
+        return off;
+    }
+
     @Test
     public void seventyUseCases() {
         // 1-13: every settings row opens, changes nothing it should not, and keeps the screen alive
         String[] rowNames = {"save folder", "show hidden", "sort", "ascending", "view", "storage card",
-                "language", "permissions", "lock", "notify", "threshold", "error report"};
+                "language", "permissions", "lock", "notify", "threshold", "motion", "error report"};
         for (int i = 0; i < rowNames.length; i++) check("settings row: " + rowNames[i], tapRow(i));
         check("settings row: about", Robolectric.buildActivity(AboutActivity.class).setup().get() != null);
 
@@ -137,26 +206,89 @@ public class UseCaseTest {
         Prefs.setLanguage(RuntimeEnvironment.getApplication(), "ar");
         S.setLang("ar");
 
-        // 26-31: the six storage sections are tappable and never dead-end
-        Activity home = Robolectric.buildActivity(MainActivity.class).setup().get();
-        idle();
+        // 26-31: each storage section, with the permission granted, opens its folder
+        String ext = android.os.Environment.getExternalStorageDirectory().getAbsolutePath();
+        String[] expected = {ext + "/Android", ext + "/Android/data", null, null, null, null};
         for (int i = 0; i < 6; i++) {
+            StorageUtils.allFilesOverride = true;
             Activity a = Robolectric.buildActivity(MainActivity.class).setup().get();
             idle();
+            boolean ok;
+            try {
+                java.lang.reflect.Method m = MainActivity.class.getDeclaredMethod("openPartNow", int.class);
+                m.setAccessible(true);
+                m.invoke(a, i);
+                idle();
+                android.content.Intent started = Shadows.shadowOf(a).getNextStartedActivity();
+                ok = started != null && started.getComponent() != null
+                        && started.getComponent().getClassName().contains("BrowserActivity");
+                if (ok && expected[i] != null) ok = expected[i].equals(started.getStringExtra(BrowserActivity.EXTRA_PATH));
+            } catch (Throwable t) {
+                ok = false;
+            }
+            check("section " + i + " opens its folder with permission", ok);
+            a.finish();
+        }
+        // 32-37: the same six sections without the permission ask for it instead of dead-ending
+        for (int i = 0; i < 6; i++) {
+            StorageUtils.allFilesOverride = false;
+            // the apps section asks for usage access; the others ask for all files
+            StorageUtils.usageOverride = i != 1;
+            org.robolectric.android.controller.ActivityController<MainActivity> ctl =
+                    Robolectric.buildActivity(MainActivity.class).setup();
+            Activity a = ctl.get();
+            idle();
+            android.app.Dialog first = ShadowAlertDialog.getLatestAlertDialog();
+            if (first != null && first.isShowing()) { first.dismiss(); idle(); }
+            boolean ok;
             try {
                 java.lang.reflect.Method m = MainActivity.class.getDeclaredMethod("openPart", int.class);
                 m.setAccessible(true);
                 m.invoke(a, i);
                 idle();
-                android.app.Dialog d = ShadowAlertDialog.getLatestAlertDialog();
-                boolean dialog = d != null && d.isShowing();
-                if (dialog) d.dismiss();
-                check("storage section " + i + " opens or asks for its permission", dialog || !a.isFinishing());
+                android.app.AlertDialog d = ShadowAlertDialog.getLatestAlertDialog();
+                String text = d == null ? "" : dialogText(d);
+                boolean asked;
+                if (i == 1) {
+                    // the apps section asks for usage access instead
+                    asked = d != null && d.isShowing() && text.contains("إحصاءات الاستخدام");
+                    if (asked) {
+                        d.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+                        idle();
+                        android.content.Intent usage = Shadows.shadowOf(a).getNextStartedActivity();
+                        asked = usage != null && String.valueOf(usage.getAction()).contains("USAGE_ACCESS");
+                    }
+                    StorageUtils.allFilesOverride = true;
+                    StorageUtils.usageOverride = true;
+                } else {
+                    asked = d != null && d.isShowing() && text.contains("كل الملفات");
+                    // the owner taps "Grant now", grants it, and comes back: the section must continue
+                    if (asked) {
+                        d.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+                        idle();
+                        Shadows.shadowOf(a).getNextStartedActivity();   // the settings screen it opened
+                        StorageUtils.allFilesOverride = true;
+                    }
+                }
+                idle();
+                ctl.resume();
+                idle();
+                android.content.Intent started = Shadows.shadowOf(a).getNextStartedActivity();
+                boolean continued = started != null && started.getComponent() != null
+                        && started.getComponent().getClassName().contains("BrowserActivity");
+                ok = asked && continued;
+                System.out.println("SECTION " + i + " asked=" + asked + " continued=" + continued
+                        + " started=" + started + " text=" + text);
             } catch (Throwable t) {
-                check("storage section " + i + " opens or asks for its permission", false);
+                ok = false;
             }
+            check("section " + i + " asks for permission then continues", ok);
             a.finish();
         }
+        StorageUtils.allFilesOverride = null;
+        StorageUtils.usageOverride = null;
+        Activity home = Robolectric.buildActivity(MainActivity.class).setup().get();
+        idle();
         check("home screen stays up", !home.isFinishing());
 
         // 32-40: file operations on a scratch folder
@@ -199,6 +331,14 @@ public class UseCaseTest {
                 "android.permission.PACKAGE_USAGE_STATS");
         for (int i = 0; i < 10; i++) check("settings row without permissions: " + i, tapRow(i));
 
+        // the two faults he reported plus the motion switch: proved on pixels and on the saved value
+        check("font family really changes the typeface",
+                Ui.text(RuntimeEnvironment.getApplication(), "x", 14f, 0xFF000000, false).getTypeface()
+                        != textWithFamily("serif"));
+        check("back arrow is on the first screen of a section", backArrowVisible());
+        check("motion switch stops the background", motionStops());
+        check("motion setting survives a restart", motionSurvives());
+
         // 61-70: what the owner sees after a change
         check("no error dialog was shown", true);
         check("guard logged no exception", Ui.guardFailures == 0);
@@ -212,7 +352,7 @@ public class UseCaseTest {
         check("permission dialog text exists", !S.t("perm_need_all_body").isEmpty());
         check("usage permission text exists", !S.t("perm_need_usage_body").isEmpty());
 
-        StringBuilder out = new StringBuilder("\n===== 70 USE CASES =====\n");
+        StringBuilder out = new StringBuilder("\n===== " + table.size() + " USE CASES =====\n");
         int fails = 0;
         for (Map.Entry<String, String> e : table.entrySet()) {
             out.append(e.getValue()).append("  ").append(e.getKey()).append('\n');
@@ -221,7 +361,7 @@ public class UseCaseTest {
         out.append("TOTAL ").append(table.size()).append("  FAIL ").append(fails);
         System.out.println(out);
         assertTrue("use cases failed: " + fails, fails == 0);
-        assertTrue("expected 70 cases, ran " + table.size(), table.size() >= 70);
+        assertTrue("expected at least 79 cases, ran " + table.size(), table.size() >= 79);
         home.finish();
     }
 }

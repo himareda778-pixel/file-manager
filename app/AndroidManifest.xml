@@ -49,8 +49,21 @@
         <activity android:name=".ThemeActivity" android:exported="false" />
         <activity android:name=".FontActivity" android:exported="false" />
         <activity android:name=".SearchActivity" android:exported="false" />
-        <activity android:name=".ViewerActivity" android:exported="false"
-            android:configChanges="keyboardHidden|orientation|screenSize" />
+        <!-- Malafaty offers itself as one of the choices when the phone asks what to open a
+             picture, a video or a sound with. The system chooser stays in charge. -->
+        <activity android:name=".ViewerActivity" android:exported="true"
+            android:label="@string/app_name"
+            android:configChanges="keyboardHidden|orientation|screenSize">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+        </activity>
         <activity android:name=".LockActivity" android:exported="false"
             android:windowSoftInputMode="stateVisible|adjustResize" />
 
